@@ -4,12 +4,14 @@ import com.nutrisphere.assignment.DietitianPatientRepository;
 import com.nutrisphere.assignment.DoctorPatientRepository;
 import com.nutrisphere.exception.ResourceNotFoundException;
 import com.nutrisphere.nutrition.dietplan.*;
+import com.nutrisphere.nutrition.food.FoodCompositionService;
 import com.nutrisphere.nutrition.hydration.WaterLogRepository;
 import com.nutrisphere.nutrition.logging.dto.*;
 import com.nutrisphere.patient.PatientProfile;
 import com.nutrisphere.patient.PatientRepository;
 import com.nutrisphere.user.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,16 +33,45 @@ public class FoodLogService {
     private final DoctorPatientRepository doctorPatientRepo;
     private final DietitianPatientRepository dietitianPatientRepo;
 
+    @Autowired(required = false)
+    private FoodCompositionService foodCompositionService;
+
     @Transactional
     public FoodLogResponse logFood(Long patientUserId, FoodLogRequest req) {
         assertMealBelongsToPatient(req.getDietPlanMealId(), patientUserId);
+
+        Double calories = req.getCalories();
+        Double proteinG = req.getProteinG();
+        Double carbsG = req.getCarbsG();
+        Double fatG = req.getFatG();
+        Double fiberG = req.getFiberG();
+        Long foodItemId = req.getFoodItemId();
+
+        // Calculate nutritional values dynamically from ICMR-NIN food composition database
+        if ((calories == null || calories == 0.0) && req.getFoodName() != null && foodCompositionService != null) {
+            double qty = (req.getQuantityG() != null && req.getQuantityG() > 0) ? req.getQuantityG() : 100.0;
+            var resolved = foodCompositionService.resolveNutrients(req.getFoodName(), qty);
+            calories = resolved.getCalories();
+            proteinG = resolved.getProteinG();
+            carbsG = resolved.getCarbsG();
+            fatG = resolved.getFatG();
+            fiberG = resolved.getFiberG();
+            if (foodItemId == null) {
+                foodItemId = resolved.getFoodItemId();
+            }
+        }
+
         FoodLog log = FoodLog.builder()
-            .patientUserId(patientUserId).foodItemId(req.getFoodItemId())
+            .patientUserId(patientUserId).foodItemId(foodItemId)
             .foodName(req.getFoodName()).logDate(req.getLogDate())
-            .logTime(req.getLogTime()).mealType(req.getMealType())
-            .quantityG(req.getQuantityG()).calories(req.getCalories())
-            .proteinG(req.getProteinG()).carbsG(req.getCarbsG())
-            .fatG(req.getFatG()).fiberG(req.getFiberG())
+            .logTime(req.getLogTime() != null ? req.getLogTime() : LocalTime.now())
+            .mealType(req.getMealType() != null ? req.getMealType() : "SNACK")
+            .quantityG(req.getQuantityG() != null ? req.getQuantityG() : 100.0)
+            .calories(calories != null ? calories : 0.0)
+            .proteinG(proteinG != null ? proteinG : 0.0)
+            .carbsG(carbsG != null ? carbsG : 0.0)
+            .fatG(fatG != null ? fatG : 0.0)
+            .fiberG(fiberG != null ? fiberG : 0.0)
             .notes(req.getNotes()).dietPlanMealId(req.getDietPlanMealId())
             .difficultyReason(req.getDifficultyReason())
             .difficultyRating(req.getDifficultyRating())
@@ -99,11 +130,6 @@ public class FoodLogService {
         }
         if (req.getFoodName() != null && !req.getFoodName().isBlank()) log.setFoodName(req.getFoodName());
         if (req.getMealType() != null) log.setMealType(req.getMealType());
-        if (req.getCalories() != null) log.setCalories(req.getCalories());
-        if (req.getProteinG() != null) log.setProteinG(req.getProteinG());
-        if (req.getCarbsG() != null) log.setCarbsG(req.getCarbsG());
-        if (req.getFatG() != null) log.setFatG(req.getFatG());
-        if (req.getFiberG() != null) log.setFiberG(req.getFiberG());
         if (req.getQuantityG() != null) log.setQuantityG(req.getQuantityG());
         if (req.getNotes() != null) log.setNotes(req.getNotes());
         if (req.getLogDate() != null) log.setLogDate(req.getLogDate());
@@ -111,6 +137,24 @@ public class FoodLogService {
         if (req.getDifficultyReason() != null) log.setDifficultyReason(req.getDifficultyReason());
         if (req.getDifficultyRating() != null) log.setDifficultyRating(req.getDifficultyRating());
         if (req.getSymptomsReported() != null) log.setSymptomsReported(req.getSymptomsReported());
+
+        if (req.getCalories() != null && req.getCalories() > 0) {
+            log.setCalories(req.getCalories());
+            log.setProteinG(req.getProteinG());
+            log.setCarbsG(req.getCarbsG());
+            log.setFatG(req.getFatG());
+            log.setFiberG(req.getFiberG());
+        } else if (foodCompositionService != null && log.getFoodName() != null) {
+            double qty = log.getQuantityG() != null && log.getQuantityG() > 0 ? log.getQuantityG() : 100.0;
+            var resolved = foodCompositionService.resolveNutrients(log.getFoodName(), qty);
+            log.setCalories(resolved.getCalories());
+            log.setProteinG(resolved.getProteinG());
+            log.setCarbsG(resolved.getCarbsG());
+            log.setFatG(resolved.getFatG());
+            log.setFiberG(resolved.getFiberG());
+            if (log.getFoodItemId() == null) log.setFoodItemId(resolved.getFoodItemId());
+        }
+
         return toResponse(logRepo.save(log));
     }
 

@@ -36,7 +36,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/api/auth/**").permitAll()
-                .requestMatchers("/api/files/upload-license", "/api/files/download/**").permitAll()
+                .requestMatchers("/api/files/upload-license", "/api/files/public/**").permitAll()
                 .requestMatchers("/api/health").permitAll()
                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
@@ -50,6 +50,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/hotel/profile/**").hasRole("HOTEL")
                 .requestMatchers("/api/orders", "/api/orders/**").authenticated()
                 .requestMatchers("/api/assignments/**").authenticated()
+                .requestMatchers("/api/care-team/**").authenticated()
                 .requestMatchers("/api/doctors/**").hasAnyRole("DOCTOR", "ADMIN")
                 .requestMatchers("/api/dietitians/**").hasAnyRole("DIETITIAN", "ADMIN")
                 .requestMatchers("/api/patients/**", "/api/patient/**").authenticated()

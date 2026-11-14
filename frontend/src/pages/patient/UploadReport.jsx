@@ -128,7 +128,7 @@ export default function UploadReport() {
   };
 
   return (
-    <div style={{ maxWidth: "840px", margin: "0 auto", display: "grid", gap: "1.5rem" }}>
+    <div style={{ maxWidth: "800px", margin: "0 auto", display: "grid", gap: "1.5rem" }}>
       <button
         onClick={() => navigate("/patient/profile?tab=blood-reports")}
         className="btn btn-outline"
@@ -219,37 +219,35 @@ export default function UploadReport() {
             />
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-            <div>
-              <label className="form-label">Report Category</label>
-              <select
-                className="input-field"
-                value={reportType}
-                onChange={(e) => setReportType(e.target.value)}
-                style={{ width: "100%" }}
-              >
-                <option value="LAB_REPORT">Blood Panel / Laboratory Test</option>
-                <option value="METABOLIC">Metabolic & Endocrine Panel</option>
-                <option value="LIPID">Lipid Profile Assessment</option>
-                <option value="MICRONUTRIENT">Micronutrient & Vitamin Panel</option>
-                <option value="OTHER">Other Health Document</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="form-label">Date of Test / Blood Draw *</label>
-              <input
-                type="date"
-                className="input-field"
-                required
-                value={reportDate}
-                onChange={(e) => setReportDate(e.target.value)}
-                style={{ width: "100%" }}
-              />
-            </div>
+          <div>
+            <label className="form-label">Report Category</label>
+            <select
+              className="input-field"
+              value={reportType}
+              onChange={(e) => setReportType(e.target.value)}
+              style={{ width: "100%" }}
+            >
+              <option value="LAB_REPORT">Blood Panel / Laboratory Test</option>
+              <option value="METABOLIC">Metabolic & Endocrine Panel</option>
+              <option value="LIPID">Lipid Profile Assessment</option>
+              <option value="MICRONUTRIENT">Micronutrient & Vitamin Panel</option>
+              <option value="OTHER">Other Health Document</option>
+            </select>
           </div>
 
-          {/* Biomarker Values Inputs */}
+          <div>
+            <label className="form-label">Date of Test / Blood Draw *</label>
+            <input
+              type="date"
+              className="input-field"
+              required
+              value={reportDate}
+              onChange={(e) => setReportDate(e.target.value)}
+              style={{ width: "100%" }}
+            />
+          </div>
+
+          {/* Biomarker Values Inputs - Single Column Stack */}
           <div style={{ background: "rgba(255, 255, 255, 0.02)", border: "1px solid var(--border-color)", padding: "1.25rem", borderRadius: "10px" }}>
             <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#0284c7", marginBottom: "0.4rem", display: "flex", alignItems: "center", gap: "0.4rem" }}>
               <Sparkles size={16} /> Key Biomarker Values for AI Nutrition Analysis
@@ -258,9 +256,9 @@ export default function UploadReport() {
               Enter your tested values to trigger automated deficiency identification and whole-food recommendations:
             </p>
 
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "0.85rem" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
               <div>
-                <label className="form-label" style={{ fontSize: "0.78rem" }}>Vitamin D3 (ng/mL)</label>
+                <label className="form-label" style={{ fontSize: "0.8rem", marginBottom: "0.25rem" }}>Vitamin D3 (ng/mL)</label>
                 <input
                   type="number"
                   step="0.1"
@@ -273,7 +271,7 @@ export default function UploadReport() {
               </div>
 
               <div>
-                <label className="form-label" style={{ fontSize: "0.78rem" }}>Vitamin B12 (pg/mL)</label>
+                <label className="form-label" style={{ fontSize: "0.8rem", marginBottom: "0.25rem" }}>Vitamin B12 (pg/mL)</label>
                 <input
                   type="number"
                   className="input-field"
@@ -285,7 +283,7 @@ export default function UploadReport() {
               </div>
 
               <div>
-                <label className="form-label" style={{ fontSize: "0.78rem" }}>Fasting Glucose (mg/dL)</label>
+                <label className="form-label" style={{ fontSize: "0.8rem", marginBottom: "0.25rem" }}>Fasting Glucose (mg/dL)</label>
                 <input
                   type="number"
                   className="input-field"
@@ -297,7 +295,7 @@ export default function UploadReport() {
               </div>
 
               <div>
-                <label className="form-label" style={{ fontSize: "0.78rem" }}>HbA1c (%)</label>
+                <label className="form-label" style={{ fontSize: "0.8rem", marginBottom: "0.25rem" }}>HbA1c (%)</label>
                 <input
                   type="number"
                   step="0.1"
@@ -310,7 +308,7 @@ export default function UploadReport() {
               </div>
 
               <div>
-                <label className="form-label" style={{ fontSize: "0.78rem" }}>LDL Cholesterol (mg/dL)</label>
+                <label className="form-label" style={{ fontSize: "0.8rem", marginBottom: "0.25rem" }}>LDL Cholesterol (mg/dL)</label>
                 <input
                   type="number"
                   className="input-field"
@@ -322,7 +320,7 @@ export default function UploadReport() {
               </div>
 
               <div>
-                <label className="form-label" style={{ fontSize: "0.78rem" }}>Serum Ferritin (ng/mL)</label>
+                <label className="form-label" style={{ fontSize: "0.8rem", marginBottom: "0.25rem" }}>Serum Ferritin (ng/mL)</label>
                 <input
                   type="number"
                   className="input-field"

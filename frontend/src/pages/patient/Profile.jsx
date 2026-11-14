@@ -3,11 +3,11 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { AuthContext } from "../../context/AuthContext";
 import { 
   User, 
-  Edit3, 
+  Edit3,
+  Save, 
   Droplet, 
   Flame, 
   Target, 
-  ShieldAlert, 
   HeartPulse, 
   Activity, 
   Stethoscope, 
@@ -15,7 +15,6 @@ import {
   FileText, 
   Upload, 
   Calendar, 
-  Clock, 
   Pill, 
   Dna, 
   CheckCircle2, 
@@ -34,8 +33,28 @@ import {
   ChevronUp
 } from "lucide-react";
 import api from "../../services/api";
+import FormField from "../../components/common/FormField";
+
+
+const DIETARY_OPTIONS = [
+  { value: "VEGETARIAN", label: "Vegetarian" },
+  { value: "VEGAN", label: "Vegan" },
+  { value: "NON_VEGETARIAN", label: "Non-Vegetarian" },
+  { value: "EGGETARIAN", label: "Eggetarian" },
+  { value: "JAIN", label: "Jain Vegetarian" },
+  { value: "PESCATARIAN", label: "Pescatarian" },
+];
+
+const ACTIVITY_OPTIONS = [
+  { value: "SEDENTARY", label: "Sedentary (Desk job, little to no regular exercise)" },
+  { value: "LIGHTLY_ACTIVE", label: "Lightly Active (Light exercise / walks 1-3 days/week)" },
+  { value: "MODERATELY_ACTIVE", label: "Moderately Active (Moderate workouts / jogging 3-5 days/week)" },
+  { value: "VERY_ACTIVE", label: "Very Active (Intense sports / gym training 6-7 days/week)" },
+  { value: "EXTRA_ACTIVE", label: "Extra Active (Strenuous physical labor / 2x daily training)" },
+];
 
 export default function Profile() {
+
   const { user } = useContext(AuthContext);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -51,6 +70,129 @@ export default function Profile() {
   const [bloodReports, setBloodReports] = useState([]);
   const [longitudinalData, setLongitudinalData] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  const isEditing = searchParams.get("edit") === "true";
+  const toggleEdit = (mode) => {
+    const params = new URLSearchParams(searchParams);
+    if (mode) {
+      params.set("edit", "true");
+      params.set("tab", "overview");
+    } else {
+      params.delete("edit");
+    }
+    setSearchParams(params);
+  };
+
+  const [editFormData, setEditFormData] = useState({
+    firstName: "",
+    lastName: "",
+    dateOfBirth: "",
+    gender: "",
+    bloodType: "",
+    phoneNumber: "",
+    occupation: "",
+    emergencyContactName: "",
+    emergencyContactPhone: "",
+    heightCm: "",
+    weightKg: "",
+    bloodPressure: "",
+    restingHeartRate: "",
+    activityLevel: "SEDENTARY",
+    exerciseType: "",
+    exerciseFrequencyDuration: "",
+    smokingTobacco: "Non-smoker",
+    alcoholConsumption: "Non-drinker",
+    dietaryPreference: "VEGETARIAN",
+    currentWaterIntakeLiters: "2.5",
+    foodIntolerances: "",
+    mealsPerDay: "3 meals, 1 snack",
+    mealTimings: "",
+    typicalFoodIntake: "",
+    allergies: "",
+    diagnosedConditions: "",
+    currentSymptoms: "",
+    previousSurgeries: "",
+    familyMedicalHistory: "",
+    currentMedications: "",
+    vitaminsSupplements: "",
+    healthGoals: "",
+    nutritionalRequirements: "",
+    targetDailyCalories: "",
+    targetDailyWaterMl: "",
+  });
+
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [saveProfileError, setSaveProfileError] = useState("");
+
+  useEffect(() => {
+    if (profileData && Object.keys(profileData).length > 0) {
+      setEditFormData({
+        firstName: profileData.firstName || user?.firstName || "",
+        lastName: profileData.lastName || user?.lastName || "",
+        dateOfBirth: profileData.dateOfBirth || "",
+        gender: profileData.gender || "",
+        bloodType: profileData.bloodType || "",
+        phoneNumber: profileData.phoneNumber || user?.phoneNumber || "",
+        occupation: profileData.occupation || "",
+        emergencyContactName: profileData.emergencyContactName || "",
+        emergencyContactPhone: profileData.emergencyContactPhone || "",
+        heightCm: profileData.heightCm != null ? String(profileData.heightCm) : "",
+        weightKg: profileData.weightKg != null ? String(profileData.weightKg) : "",
+        bloodPressure: profileData.bloodPressure || "",
+        restingHeartRate: profileData.restingHeartRate != null ? String(profileData.restingHeartRate) : "",
+        activityLevel: profileData.activityLevel || "SEDENTARY",
+        exerciseType: profileData.exerciseType || "",
+        exerciseFrequencyDuration: profileData.exerciseFrequencyDuration || "",
+        smokingTobacco: profileData.smokingTobacco || "Non-smoker",
+        alcoholConsumption: profileData.alcoholConsumption || "Non-drinker",
+        dietaryPreference: profileData.dietaryPreference || "VEGETARIAN",
+        currentWaterIntakeLiters: profileData.currentWaterIntakeLiters != null ? String(profileData.currentWaterIntakeLiters) : "2.5",
+        foodIntolerances: profileData.foodIntolerances || "",
+        mealsPerDay: profileData.mealsPerDay || "3 meals, 1 snack",
+        mealTimings: profileData.mealTimings || "",
+        typicalFoodIntake: profileData.typicalFoodIntake || "",
+        allergies: profileData.allergies || "",
+        diagnosedConditions: profileData.diagnosedConditions || "",
+        currentSymptoms: profileData.currentSymptoms || "",
+        previousSurgeries: profileData.previousSurgeries || "",
+        familyMedicalHistory: profileData.familyMedicalHistory || "",
+        currentMedications: profileData.currentMedications || "",
+        vitaminsSupplements: profileData.vitaminsSupplements || "",
+        healthGoals: profileData.healthGoals || "",
+        nutritionalRequirements: profileData.nutritionalRequirements || "",
+        targetDailyCalories: profileData.targetDailyCalories != null ? String(profileData.targetDailyCalories) : "",
+        targetDailyWaterMl: profileData.targetDailyWaterMl != null ? String(profileData.targetDailyWaterMl) : "",
+      });
+    }
+  }, [profileData, user]);
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    setProfileSaving(true);
+    setSaveProfileError("");
+    const payload = {
+      ...editFormData,
+      heightCm: editFormData.heightCm ? Number(editFormData.heightCm) : null,
+      weightKg: editFormData.weightKg ? Number(editFormData.weightKg) : null,
+      restingHeartRate: editFormData.restingHeartRate ? Number(editFormData.restingHeartRate) : null,
+      currentWaterIntakeLiters: editFormData.currentWaterIntakeLiters ? Number(editFormData.currentWaterIntakeLiters) : null,
+      targetDailyCalories: editFormData.targetDailyCalories ? Number(editFormData.targetDailyCalories) : null,
+      targetDailyWaterMl: editFormData.targetDailyWaterMl ? Number(editFormData.targetDailyWaterMl) : null,
+    };
+    try {
+      const res = await api.put("/patients/profile", payload);
+      const updated = res.data?.data || res.data || payload;
+      setProfileData((prev) => ({ ...prev, ...updated }));
+      setHistorySuccessMsg("Patient profile updated successfully!");
+      toggleEdit(false);
+    } catch (err) {
+      setSaveProfileError(err.response?.data?.message || "Failed to update profile. Please try again.");
+    } finally {
+      setProfileSaving(false);
+    }
+  };
+
+
 
   // Blood report upload modal state
   const [showUploadModal, setShowUploadModal] = useState(false);
@@ -240,7 +382,7 @@ export default function Profile() {
         // Trigger AI analysis automatically on new upload
         try {
           await api.post(`/medical/laboratory/${reportId}/analyze`);
-        } catch (_aiErr) {}
+        } catch (_aiErr) { /* ignore */ }
       }
 
       setUploadSuccess("Blood report uploaded and AI analysis initiated successfully!");
@@ -498,26 +640,46 @@ export default function Profile() {
               Add Medical Record
             </button>
 
-            <button
-              onClick={() => navigate("/patient/profile/edit")}
-              style={{
-                background: "linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%)",
-                border: "none",
-                color: "#ffffff",
-                padding: "0.65rem 1.25rem",
-                borderRadius: "10px",
-                fontWeight: 600,
-                fontSize: "0.875rem",
-                cursor: "pointer",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "0.5rem",
-                boxShadow: "0 2px 8px rgba(2, 132, 199, 0.25)"
-              }}
-            >
-              <Edit3 size={16} />
-              Edit Profile
-            </button>
+            {isEditing ? (
+              <button
+                onClick={() => toggleEdit(false)}
+                className="btn btn-outline"
+                style={{
+                  padding: "0.65rem 1.25rem",
+                  borderRadius: "10px",
+                  fontWeight: 600,
+                  fontSize: "0.875rem",
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "0.5rem"
+                }}
+              >
+                <X size={16} />
+                Cancel Editing
+              </button>
+            ) : (
+              <button
+                onClick={() => toggleEdit(true)}
+                style={{
+                  background: "linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%)",
+                  border: "none",
+                  color: "#ffffff",
+                  padding: "0.65rem 1.25rem",
+                  borderRadius: "10px",
+                  fontWeight: 600,
+                  fontSize: "0.875rem",
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                  boxShadow: "0 2px 8px rgba(2, 132, 199, 0.25)"
+                }}
+              >
+                <Edit3 size={16} />
+                Edit Profile
+              </button>
+            )}
           </div>
         </div>
 
@@ -595,16 +757,155 @@ export default function Profile() {
       </div>
 
       {/* ============================================================ */}
-      {/* TAB 1: PROFILE & BIOMETRICS (OVERVIEW)                       */}
+      {/* TAB 1: PROFILE & BIOMETRICS (OVERVIEW - SINGLE COLUMN)       */}
       {/* ============================================================ */}
       {activeTab === "overview" && (
+        isEditing ? (
+          <div style={{
+            maxWidth: "800px",
+            margin: "0 auto",
+            width: "100%",
+            display: "flex",
+            flexDirection: "column",
+            gap: "1.75rem"
+          }}>
+
+          <form onSubmit={handleSaveProfile} style={{ display: "flex", flexDirection: "column", gap: "1.75rem", width: "100%" }}>
+            {saveProfileError && (
+              <div style={{ background: "#fef2f2", border: "1px solid #fecdd3", color: "#9f1239", padding: "1rem", borderRadius: "12px", fontSize: "0.875rem" }}>
+                {saveProfileError}
+              </div>
+            )}
+
+            {/* Section 1: Personal Identification */}
+            <div className="glass-panel" style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "16px", padding: "1.75rem" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.5rem", borderBottom: "1px solid #f1f5f9", paddingBottom: "0.75rem" }}>
+                <User size={20} color="#0284c7" />
+                <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 700, color: "#0f172a" }}>
+                  1. Personal Identification
+                </h3>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", width: "100%" }}>
+                <FormField label="First Name" required name="firstName" value={editFormData.firstName} onChange={(e) => setEditFormData({ ...editFormData, firstName: e.target.value })} placeholder="e.g. Rahul" />
+                <FormField label="Last Name" required name="lastName" value={editFormData.lastName} onChange={(e) => setEditFormData({ ...editFormData, lastName: e.target.value })} placeholder="e.g. Sharma" />
+                <FormField label="Date of Birth" type="date" name="dateOfBirth" value={editFormData.dateOfBirth} onChange={(e) => setEditFormData({ ...editFormData, dateOfBirth: e.target.value })} />
+                <FormField label="Biological Gender" type="select" name="gender" value={editFormData.gender} onChange={(e) => setEditFormData({ ...editFormData, gender: e.target.value })} options={[{ value: "", label: "Select Gender" }, { value: "MALE", label: "Male" }, { value: "FEMALE", label: "Female" }, { value: "OTHER", label: "Other / Prefer not to say" }]} />
+                <FormField label="Blood Group" type="select" name="bloodType" value={editFormData.bloodType} onChange={(e) => setEditFormData({ ...editFormData, bloodType: e.target.value })} options={[{ value: "", label: "Select Blood Group" }, "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]} />
+                <FormField label="Contact Phone Number" type="tel" name="phoneNumber" value={editFormData.phoneNumber} onChange={(e) => setEditFormData({ ...editFormData, phoneNumber: e.target.value })} placeholder="+91 98765 43210" />
+                <FormField label="Occupation" name="occupation" value={editFormData.occupation} onChange={(e) => setEditFormData({ ...editFormData, occupation: e.target.value })} placeholder="e.g. Software Engineer, Teacher" />
+                <FormField label="Emergency Contact Name" name="emergencyContactName" value={editFormData.emergencyContactName} onChange={(e) => setEditFormData({ ...editFormData, emergencyContactName: e.target.value })} placeholder="e.g. Priya Sharma (Spouse)" />
+                <FormField label="Emergency Contact Phone" type="tel" name="emergencyContactPhone" value={editFormData.emergencyContactPhone} onChange={(e) => setEditFormData({ ...editFormData, emergencyContactPhone: e.target.value })} placeholder="+91 98765 11111" />
+              </div>
+            </div>
+
+            {/* Section 2: Physical Biometrics & Vital Signs */}
+            <div className="glass-panel" style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "16px", padding: "1.75rem" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.5rem", borderBottom: "1px solid #f1f5f9", paddingBottom: "0.75rem" }}>
+                <HeartPulse size={20} color="#0284c7" />
+                <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 700, color: "#0f172a" }}>
+                  2. Physical Biometrics & Vital Signs
+                </h3>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", width: "100%" }}>
+                <FormField label="Height (cm)" type="number" name="heightCm" value={editFormData.heightCm} onChange={(e) => setEditFormData({ ...editFormData, heightCm: e.target.value })} placeholder="e.g. 175" helperText="Height in centimeters" />
+                <FormField label="Weight (kg)" type="number" step="0.1" name="weightKg" value={editFormData.weightKg} onChange={(e) => setEditFormData({ ...editFormData, weightKg: e.target.value })} placeholder="e.g. 74.5" helperText="Body weight in kilograms" />
+                <FormField label="Blood Pressure (Systolic/Diastolic)" name="bloodPressure" value={editFormData.bloodPressure} onChange={(e) => setEditFormData({ ...editFormData, bloodPressure: e.target.value })} placeholder="e.g. 120/80 mmHg" />
+                <FormField label="Resting Heart Rate (BPM)" type="number" name="restingHeartRate" value={editFormData.restingHeartRate} onChange={(e) => setEditFormData({ ...editFormData, restingHeartRate: e.target.value })} placeholder="e.g. 72" />
+              </div>
+            </div>
+
+            {/* Section 3: Medical Information & Conditions */}
+            <div className="glass-panel" style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "16px", padding: "1.75rem" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.5rem", borderBottom: "1px solid #f1f5f9", paddingBottom: "0.75rem" }}>
+                <Stethoscope size={20} color="#0284c7" />
+                <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 700, color: "#0f172a" }}>
+                  3. Medical Information & Conditions
+                </h3>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", width: "100%" }}>
+                <FormField label="Diagnosed Medical Conditions" type="textarea" rows={2} name="diagnosedConditions" value={editFormData.diagnosedConditions} onChange={(e) => setEditFormData({ ...editFormData, diagnosedConditions: e.target.value })} placeholder="e.g. Type 2 Diabetes, Mild Hypertension" helperText="Separate multiple conditions with commas" />
+                <FormField label="Current Clinical Symptoms" type="textarea" rows={2} name="currentSymptoms" value={editFormData.currentSymptoms} onChange={(e) => setEditFormData({ ...editFormData, currentSymptoms: e.target.value })} placeholder="e.g. Postprandial fatigue, occasional acid reflux" />
+                <FormField label="Past Surgeries & Procedures" type="textarea" rows={2} name="previousSurgeries" value={editFormData.previousSurgeries} onChange={(e) => setEditFormData({ ...editFormData, previousSurgeries: e.target.value })} placeholder="e.g. Appendectomy (2018)" />
+                <FormField label="Family Medical & Hereditary History" type="textarea" rows={2} name="familyMedicalHistory" value={editFormData.familyMedicalHistory} onChange={(e) => setEditFormData({ ...editFormData, familyMedicalHistory: e.target.value })} placeholder="e.g. Paternal Type 2 Diabetes, Maternal Hypertension" />
+                <FormField label="Current Prescription Medications" type="textarea" rows={2} name="currentMedications" value={editFormData.currentMedications} onChange={(e) => setEditFormData({ ...editFormData, currentMedications: e.target.value })} placeholder="e.g. Metformin 500mg (OD after breakfast)" />
+                <FormField label="Vitamins & Dietary Supplements" type="textarea" rows={2} name="vitaminsSupplements" value={editFormData.vitaminsSupplements} onChange={(e) => setEditFormData({ ...editFormData, vitaminsSupplements: e.target.value })} placeholder="e.g. Vitamin D3 60,000 IU (weekly), Methylcobalamin B12" />
+              </div>
+            </div>
+
+            {/* Section 4: Dietary Information & Allergies */}
+            <div className="glass-panel" style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "16px", padding: "1.75rem" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.5rem", borderBottom: "1px solid #f1f5f9", paddingBottom: "0.75rem" }}>
+                <Flame size={20} color="#0284c7" />
+                <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 700, color: "#0f172a" }}>
+                  4. Dietary Information & Allergies
+                </h3>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", width: "100%" }}>
+                <FormField label="Dietary Preference" type="select" name="dietaryPreference" value={editFormData.dietaryPreference} onChange={(e) => setEditFormData({ ...editFormData, dietaryPreference: e.target.value })} options={DIETARY_OPTIONS} />
+                <FormField label="Known Allergies (Food / Environmental)" name="allergies" value={editFormData.allergies} onChange={(e) => setEditFormData({ ...editFormData, allergies: e.target.value })} placeholder="e.g. Peanuts, Shellfish, Dairy / Lactose, Gluten" helperText="Crucial for clinical allergen safety engine filtering" />
+                <FormField label="Food Intolerances & Dislikes" type="textarea" rows={2} name="foodIntolerances" value={editFormData.foodIntolerances} onChange={(e) => setEditFormData({ ...editFormData, foodIntolerances: e.target.value })} placeholder="e.g. Bitter gourd, excessive oily gravies" />
+                <FormField label="Daily Water Intake (Liters)" type="number" step="0.1" name="currentWaterIntakeLiters" value={editFormData.currentWaterIntakeLiters} onChange={(e) => setEditFormData({ ...editFormData, currentWaterIntakeLiters: e.target.value })} placeholder="e.g. 2.5" />
+                <FormField label="Daily Meal Pattern & Frequency" name="mealsPerDay" value={editFormData.mealsPerDay} onChange={(e) => setEditFormData({ ...editFormData, mealsPerDay: e.target.value })} placeholder="e.g. 3 main meals + 2 snacks" />
+                <FormField label="Typical Daily Food Intake Description" type="textarea" rows={3} name="typicalFoodIntake" value={editFormData.typicalFoodIntake} onChange={(e) => setEditFormData({ ...editFormData, typicalFoodIntake: e.target.value })} placeholder="e.g. Oats with milk for breakfast, roti dal sabzi for lunch, khichdi for dinner" />
+              </div>
+            </div>
+
+            {/* Section 5: Lifestyle & Physical Activity */}
+            <div className="glass-panel" style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "16px", padding: "1.75rem" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.5rem", borderBottom: "1px solid #f1f5f9", paddingBottom: "0.75rem" }}>
+                <Activity size={20} color="#0284c7" />
+                <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 700, color: "#0f172a" }}>
+                  5. Lifestyle & Physical Activity
+                </h3>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", width: "100%" }}>
+                <FormField label="Physical Activity Level" type="select" name="activityLevel" value={editFormData.activityLevel} onChange={(e) => setEditFormData({ ...editFormData, activityLevel: e.target.value })} options={ACTIVITY_OPTIONS} helperText="Used for Harris-Benedict & Mifflin-St Jeor TDEE calculations" />
+                <FormField label="Primary Exercise Modality" name="exerciseType" value={editFormData.exerciseType} onChange={(e) => setEditFormData({ ...editFormData, exerciseType: e.target.value })} placeholder="e.g. Morning Brisk Walking & Hatha Yoga" />
+                <FormField label="Exercise Frequency & Duration" name="exerciseFrequencyDuration" value={editFormData.exerciseFrequencyDuration} onChange={(e) => setEditFormData({ ...editFormData, exerciseFrequencyDuration: e.target.value })} placeholder="e.g. 45 minutes, 5 days per week" />
+                <FormField label="Tobacco & Smoking Habits" name="smokingTobacco" value={editFormData.smokingTobacco} onChange={(e) => setEditFormData({ ...editFormData, smokingTobacco: e.target.value })} placeholder="e.g. Non-smoker" />
+                <FormField label="Alcohol Consumption" name="alcoholConsumption" value={editFormData.alcoholConsumption} onChange={(e) => setEditFormData({ ...editFormData, alcoholConsumption: e.target.value })} placeholder="e.g. Occasional social drinking / Non-drinker" />
+              </div>
+            </div>
+
+            {/* Section 6: Health Goals & Target Requirements */}
+            <div className="glass-panel" style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "16px", padding: "1.75rem" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.5rem", borderBottom: "1px solid #f1f5f9", paddingBottom: "0.75rem" }}>
+                <Target size={20} color="#0284c7" />
+                <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 700, color: "#0f172a" }}>
+                  6. Nutritional Goals & Target Requirements
+                </h3>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", width: "100%" }}>
+                <FormField label="Primary Health & Fitness Goals" type="textarea" rows={2} name="healthGoals" value={editFormData.healthGoals} onChange={(e) => setEditFormData({ ...editFormData, healthGoals: e.target.value })} placeholder="e.g. Glycemic stability, HbA1c below 6.0%, gradual 4kg weight management" />
+                <FormField label="Clinical Nutritional Requirements" type="textarea" rows={2} name="nutritionalRequirements" value={editFormData.nutritionalRequirements} onChange={(e) => setEditFormData({ ...editFormData, nutritionalRequirements: e.target.value })} placeholder="e.g. High fiber (35g+), controlled glycemic load, adequate hydration" />
+                <FormField label="Target Daily Calories (kcal)" type="number" name="targetDailyCalories" value={editFormData.targetDailyCalories} onChange={(e) => setEditFormData({ ...editFormData, targetDailyCalories: e.target.value })} placeholder="e.g. 1850" helperText="Clinical calorie allowance calculated from TDEE" />
+                <FormField label="Target Daily Water Intake (ml)" type="number" name="targetDailyWaterMl" value={editFormData.targetDailyWaterMl} onChange={(e) => setEditFormData({ ...editFormData, targetDailyWaterMl: e.target.value })} placeholder="e.g. 2500" />
+              </div>
+            </div>
+
+            {/* Form Action Controls */}
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "1rem", marginTop: "0.5rem" }}>
+              <button type="button" className="btn btn-outline" onClick={() => toggleEdit(false)} disabled={profileSaving}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={profileSaving} style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}>
+                <Save size={16} />
+                {profileSaving ? "Saving Profile..." : "Save Profile Changes"}
+              </button>
+            </div>
+          </form>
+
+          </div>
+        ) : (
         <div style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(520px, 1fr))",
-          gap: "1.75rem",
-          alignItems: "start"
+          maxWidth: "800px",
+          margin: "0 auto",
+          width: "100%",
+          display: "flex",
+          flexDirection: "column",
+          gap: "1.75rem"
         }}>
-          {/* Card 1: Personal Demographics & Contact */}
+          {/* Section 1: Personal Information */}
           <div className="glass-panel" style={{
             background: "#ffffff",
             border: "1px solid #e2e8f0",
@@ -612,59 +913,59 @@ export default function Profile() {
             padding: "1.75rem",
             boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.05)"
           }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.25rem" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.5rem", borderBottom: "1px solid #f1f5f9", paddingBottom: "0.75rem" }}>
               <User size={20} color="#0284c7" />
               <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 700, color: "#0f172a" }}>
-                1. Personal Identity & Contact
+                1. Personal Information
               </h3>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-              <div>
-                <span className="text-muted" style={{ fontSize: "0.78rem", display: "block" }}>First Name</span>
-                <strong style={{ fontSize: "0.95rem", color: "#1e293b" }}>
-                  {profileData?.firstName || user?.firstName || "--"}
+            <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Full Name</span>
+                <strong style={{ fontSize: "1.05rem", color: "#1e293b" }}>
+                  {profileData?.firstName || user?.firstName || "--"} {profileData?.lastName || user?.lastName || ""}
                 </strong>
               </div>
-              <div>
-                <span className="text-muted" style={{ fontSize: "0.78rem", display: "block" }}>Last Name</span>
-                <strong style={{ fontSize: "0.95rem", color: "#1e293b" }}>
-                  {profileData?.lastName || user?.lastName || "--"}
-                </strong>
-              </div>
-              <div>
-                <span className="text-muted" style={{ fontSize: "0.78rem", display: "block" }}>Date of Birth / Age</span>
-                <strong style={{ fontSize: "0.95rem", color: "#1e293b" }}>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Date of Birth / Age</span>
+                <strong style={{ fontSize: "1rem", color: "#1e293b" }}>
                   {profileData?.dateOfBirth ? `${profileData.dateOfBirth} (${profileData.age ? `${profileData.age} yrs` : ""})` : "Not specified"}
                 </strong>
               </div>
-              <div>
-                <span className="text-muted" style={{ fontSize: "0.78rem", display: "block" }}>Biological Sex</span>
-                <strong style={{ fontSize: "0.95rem", color: "#1e293b" }}>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Gender / Biological Sex</span>
+                <strong style={{ fontSize: "1rem", color: "#1e293b" }}>
                   {profileData?.gender || "Not specified"}
                 </strong>
               </div>
-              <div style={{ gridColumn: "span 2" }}>
-                <span className="text-muted" style={{ fontSize: "0.78rem", display: "block" }}>Registered Email Address</span>
-                <strong style={{ fontSize: "0.95rem", color: "#0284c7" }}>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Registered Email Address</span>
+                <strong style={{ fontSize: "1rem", color: "#0284c7" }}>
                   {user?.email || profileData?.email || "--"}
                 </strong>
               </div>
-              <div>
-                <span className="text-muted" style={{ fontSize: "0.78rem", display: "block" }}>Phone Number</span>
-                <strong style={{ fontSize: "0.95rem", color: "#1e293b" }}>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Phone Number</span>
+                <strong style={{ fontSize: "1rem", color: "#1e293b" }}>
                   {profileData?.phoneNumber || user?.phoneNumber || "Not provided"}
                 </strong>
               </div>
-              <div>
-                <span className="text-muted" style={{ fontSize: "0.78rem", display: "block" }}>Occupation / Status</span>
-                <strong style={{ fontSize: "0.95rem", color: "#1e293b" }}>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Occupation / Status</span>
+                <strong style={{ fontSize: "1rem", color: "#1e293b" }}>
                   {profileData?.occupation || "Not specified"}
                 </strong>
               </div>
-              <div style={{ gridColumn: "span 2" }}>
-                <span className="text-muted" style={{ fontSize: "0.78rem", display: "block" }}>Emergency Contact</span>
-                <strong style={{ fontSize: "0.95rem", color: "#1e293b" }}>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Emergency Contact</span>
+                <strong style={{ fontSize: "1rem", color: "#1e293b" }}>
                   {profileData?.emergencyContactName ? (
                     `${profileData.emergencyContactName} ${profileData.emergencyContactPhone ? `(${profileData.emergencyContactPhone})` : ""}`
                   ) : "None specified"}
@@ -673,7 +974,7 @@ export default function Profile() {
             </div>
           </div>
 
-          {/* Card 2: Biometrics & Vital Signs */}
+          {/* Section 2: Physical Biometrics & Vital Signs */}
           <div className="glass-panel" style={{
             background: "#ffffff",
             border: "1px solid #e2e8f0",
@@ -681,54 +982,59 @@ export default function Profile() {
             padding: "1.75rem",
             boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.05)"
           }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.25rem" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.5rem", borderBottom: "1px solid #f1f5f9", paddingBottom: "0.75rem" }}>
               <HeartPulse size={20} color="#0284c7" />
               <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 700, color: "#0f172a" }}>
                 2. Physical Biometrics & Vital Signs
               </h3>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "1rem" }}>
-              <div style={{ background: "#f8fafc", padding: "0.85rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
-                <span className="text-muted" style={{ fontSize: "0.75rem", display: "block" }}>Height</span>
-                <strong style={{ fontSize: "1.05rem", color: "#0f172a" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Height</span>
+                <strong style={{ fontSize: "1.1rem", color: "#0f172a" }}>
                   {profileData?.heightCm ? `${profileData.heightCm} cm` : "--"}
                 </strong>
               </div>
-              <div style={{ background: "#f8fafc", padding: "0.85rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
-                <span className="text-muted" style={{ fontSize: "0.75rem", display: "block" }}>Current Weight</span>
-                <strong style={{ fontSize: "1.05rem", color: "#0f172a" }}>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Current Weight</span>
+                <strong style={{ fontSize: "1.1rem", color: "#0f172a" }}>
                   {profileData?.weightKg ? `${profileData.weightKg} kg` : "--"}
                 </strong>
               </div>
-              <div style={{ background: "#f8fafc", padding: "0.85rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
-                <span className="text-muted" style={{ fontSize: "0.75rem", display: "block" }}>Body Mass Index</span>
-                <strong style={{ fontSize: "1.05rem", color: profileData?.bmi > 25 ? "#f59e0b" : "#10B981" }}>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Body Mass Index (BMI)</span>
+                <strong style={{ fontSize: "1.1rem", color: profileData?.bmi > 25 ? "#f59e0b" : "#10B981" }}>
                   {profileData?.bmi ? `${profileData.bmi} kg/m²` : "--"}
                 </strong>
               </div>
-              <div style={{ background: "#f8fafc", padding: "0.85rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
-                <span className="text-muted" style={{ fontSize: "0.75rem", display: "block" }}>Blood Pressure</span>
-                <strong style={{ fontSize: "1rem", color: "#0f172a" }}>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Blood Pressure</span>
+                <strong style={{ fontSize: "1.05rem", color: "#0f172a" }}>
                   {profileData?.bloodPressure || "--"}
                 </strong>
               </div>
-              <div style={{ background: "#f8fafc", padding: "0.85rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
-                <span className="text-muted" style={{ fontSize: "0.75rem", display: "block" }}>Resting Heart Rate</span>
-                <strong style={{ fontSize: "1rem", color: "#0f172a" }}>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Resting Heart Rate</span>
+                <strong style={{ fontSize: "1.05rem", color: "#0f172a" }}>
                   {profileData?.restingHeartRate ? `${profileData.restingHeartRate} bpm` : "--"}
                 </strong>
               </div>
-              <div style={{ background: "#f8fafc", padding: "0.85rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
-                <span className="text-muted" style={{ fontSize: "0.75rem", display: "block" }}>Blood Group</span>
-                <strong style={{ fontSize: "1rem", color: "#dc2626" }}>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Blood Group</span>
+                <strong style={{ fontSize: "1.05rem", color: "#dc2626" }}>
                   {profileData?.bloodGroup || profileData?.bloodType || "Not specified"}
                 </strong>
               </div>
             </div>
           </div>
 
-          {/* Card 3: Physical Activity & Habits */}
+          {/* Section 3: Medical Information */}
           <div className="glass-panel" style={{
             background: "#ffffff",
             border: "1px solid #e2e8f0",
@@ -736,48 +1042,59 @@ export default function Profile() {
             padding: "1.75rem",
             boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.05)"
           }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.25rem" }}>
-              <Flame size={20} color="#0284c7" />
+            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.5rem", borderBottom: "1px solid #f1f5f9", paddingBottom: "0.75rem" }}>
+              <Stethoscope size={20} color="#0284c7" />
               <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 700, color: "#0f172a" }}>
-                3. Physical Activity & Habits
+                3. Medical Information
               </h3>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-              <div style={{ gridColumn: "span 2" }}>
-                <span className="text-muted" style={{ fontSize: "0.78rem", display: "block" }}>Activity Level</span>
-                <strong style={{ fontSize: "0.95rem", color: "#0f172a" }}>
-                  {profileData?.activityLevel || "Not specified"}
+            <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Existing Medical Conditions</span>
+                <strong style={{ fontSize: "1rem", color: "#0f172a" }}>
+                  {profileData?.diagnosedConditions || profileData?.activeCondition || "No clinical conditions reported"}
                 </strong>
               </div>
-              <div>
-                <span className="text-muted" style={{ fontSize: "0.78rem", display: "block" }}>Type of Exercise</span>
-                <strong style={{ fontSize: "0.95rem", color: "#0f172a" }}>
-                  {profileData?.exerciseType || "Not specified"}
-                </strong>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Current Symptoms</span>
+                <span style={{ fontSize: "0.95rem", color: "#334155" }}>
+                  {profileData?.currentSymptoms || "No acute symptoms reported"}
+                </span>
               </div>
-              <div>
-                <span className="text-muted" style={{ fontSize: "0.78rem", display: "block" }}>Frequency & Duration</span>
-                <strong style={{ fontSize: "0.95rem", color: "#0f172a" }}>
-                  {profileData?.exerciseFrequencyDuration || "Not specified"}
-                </strong>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Previous Medical History & Surgeries</span>
+                <span style={{ fontSize: "0.95rem", color: "#334155" }}>
+                  {profileData?.previousSurgeries || "None reported"}
+                </span>
               </div>
-              <div>
-                <span className="text-muted" style={{ fontSize: "0.78rem", display: "block" }}>Smoking / Tobacco</span>
-                <strong style={{ fontSize: "0.95rem", color: "#0f172a" }}>
-                  {profileData?.smokingTobacco || "None / Non-smoker"}
-                </strong>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Current Medications</span>
+                <span style={{ fontSize: "0.95rem", color: "#334155" }}>
+                  {profileData?.currentMedications || "None prescribed"}
+                </span>
               </div>
-              <div>
-                <span className="text-muted" style={{ fontSize: "0.78rem", display: "block" }}>Alcohol Consumption</span>
-                <strong style={{ fontSize: "0.95rem", color: "#0f172a" }}>
-                  {profileData?.alcoholConsumption || "None"}
-                </strong>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Vitamins & Supplements</span>
+                <span style={{ fontSize: "0.95rem", color: "#334155" }}>
+                  {profileData?.vitaminsSupplements || "None reported"}
+                </span>
+              </div>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Family Medical History</span>
+                <span style={{ fontSize: "0.95rem", color: "#334155" }}>
+                  {profileData?.familyMedicalHistory || "None recorded"}
+                </span>
               </div>
             </div>
           </div>
 
-          {/* Card 4: Dietary Patterns & Hydration */}
+          {/* Section 4: Dietary Information & Allergies */}
           <div className="glass-panel" style={{
             background: "#ffffff",
             border: "1px solid #e2e8f0",
@@ -785,44 +1102,35 @@ export default function Profile() {
             padding: "1.75rem",
             boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.05)"
           }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.25rem" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.5rem", borderBottom: "1px solid #f1f5f9", paddingBottom: "0.75rem" }}>
               <Droplet size={20} color="#0284c7" />
               <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 700, color: "#0f172a" }}>
-                4. Dietary Preferences & Intake Patterns
+                4. Dietary Information & Allergies
               </h3>
             </div>
 
-            <div style={{ display: "grid", gap: "1.1rem" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-                <div>
-                  <span className="text-muted" style={{ fontSize: "0.78rem", display: "block" }}>Dietary Preference</span>
-                  <span style={{
-                    display: "inline-block",
-                    marginTop: "0.2rem",
-                    padding: "0.25rem 0.75rem",
-                    borderRadius: "8px",
-                    background: "#ecfdf5",
-                    color: "#059669",
-                    fontWeight: 700,
-                    fontSize: "0.85rem"
-                  }}>
-                    {profileData?.dietaryPreference || "Not specified"}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-muted" style={{ fontSize: "0.78rem", display: "block" }}>Daily Water Intake</span>
-                  <strong style={{ fontSize: "0.95rem", color: "#0284c7" }}>
-                    {profileData?.currentWaterIntakeLiters ? `${profileData.currentWaterIntakeLiters} L/day` : "Not specified"}
-                  </strong>
-                </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Dietary Preference</span>
+                <span style={{
+                  display: "inline-block",
+                  padding: "0.25rem 0.75rem",
+                  borderRadius: "8px",
+                  background: "#ecfdf5",
+                  color: "#059669",
+                  fontWeight: 700,
+                  fontSize: "0.9rem"
+                }}>
+                  {profileData?.dietaryPreference || "Not specified"}
+                </span>
               </div>
 
-              <div>
-                <span className="text-muted" style={{ fontSize: "0.78rem", display: "block", marginBottom: "0.35rem" }}>
-                  Food Allergies
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.4rem" }}>
+                  Known Allergies
                 </span>
                 {allergyList.length > 0 ? (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
                     {allergyList.map((alg) => (
                       <span
                         key={alg}
@@ -830,9 +1138,9 @@ export default function Profile() {
                           background: "#fef2f2",
                           border: "1px solid #fecaca",
                           color: "#dc2626",
-                          padding: "0.2rem 0.65rem",
+                          padding: "0.25rem 0.75rem",
                           borderRadius: "8px",
-                          fontSize: "0.8rem",
+                          fontSize: "0.85rem",
                           fontWeight: 600
                         }}
                       >
@@ -841,16 +1149,16 @@ export default function Profile() {
                     ))}
                   </div>
                 ) : (
-                  <span style={{ fontSize: "0.85rem", color: "#64748b" }}>No known food allergies reported</span>
+                  <span style={{ fontSize: "0.9rem", color: "#64748b" }}>No known food allergies reported</span>
                 )}
               </div>
 
-              <div>
-                <span className="text-muted" style={{ fontSize: "0.78rem", display: "block", marginBottom: "0.35rem" }}>
-                  Food Intolerances
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.4rem" }}>
+                  Food Allergies and Restrictions (Intolerances)
                 </span>
                 {intoleranceList.length > 0 ? (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
                     {intoleranceList.map((item) => (
                       <span
                         key={item}
@@ -858,9 +1166,9 @@ export default function Profile() {
                           background: "#fffbeb",
                           border: "1px solid #fde68a",
                           color: "#d97706",
-                          padding: "0.2rem 0.65rem",
+                          padding: "0.25rem 0.75rem",
                           borderRadius: "8px",
-                          fontSize: "0.8rem",
+                          fontSize: "0.85rem",
                           fontWeight: 600
                         }}
                       >
@@ -869,48 +1177,157 @@ export default function Profile() {
                     ))}
                   </div>
                 ) : (
-                  <span style={{ fontSize: "0.85rem", color: "#64748b" }}>
+                  <span style={{ fontSize: "0.9rem", color: "#64748b" }}>
                     {profileData?.foodIntolerances || "None reported"}
                   </span>
                 )}
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-                <div>
-                  <span className="text-muted" style={{ fontSize: "0.78rem", display: "block" }}>Meals Per Day</span>
-                  <strong style={{ fontSize: "0.95rem", color: "#0f172a" }}>
-                    {profileData?.mealsPerDay || "Not specified"}
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-muted" style={{ fontSize: "0.78rem", display: "block" }}>Usual Meal Timings</span>
-                  <strong style={{ fontSize: "0.95rem", color: "#0f172a" }}>
-                    {profileData?.mealTimings || "Not specified"}
-                  </strong>
-                </div>
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Daily Water Intake</span>
+                <strong style={{ fontSize: "1rem", color: "#0284c7" }}>
+                  {profileData?.currentWaterIntakeLiters ? `${profileData.currentWaterIntakeLiters} L/day` : "Not specified"}
+                </strong>
+              </div>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Number of Meals Per Day</span>
+                <strong style={{ fontSize: "1rem", color: "#0f172a" }}>
+                  {profileData?.mealsPerDay || "Not specified"}
+                </strong>
+              </div>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Usual Meal Timings</span>
+                <strong style={{ fontSize: "1rem", color: "#0f172a" }}>
+                  {profileData?.mealTimings || "Not specified"}
+                </strong>
+              </div>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Typical Daily Food Intake</span>
+                <p style={{ margin: 0, fontSize: "0.92rem", color: "#334155", lineHeight: 1.5 }}>
+                  {profileData?.typicalFoodIntake || "Not provided"}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 5: Lifestyle & Activity Information */}
+          <div className="glass-panel" style={{
+            background: "#ffffff",
+            border: "1px solid #e2e8f0",
+            borderRadius: "16px",
+            padding: "1.75rem",
+            boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.05)"
+          }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.5rem", borderBottom: "1px solid #f1f5f9", paddingBottom: "0.75rem" }}>
+              <Flame size={20} color="#0284c7" />
+              <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 700, color: "#0f172a" }}>
+                5. Lifestyle & Activity Information
+              </h3>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Daily Activity Level</span>
+                <strong style={{ fontSize: "1rem", color: "#0f172a" }}>
+                  {profileData?.activityLevel || "Not specified"}
+                </strong>
+              </div>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Type of Exercise</span>
+                <strong style={{ fontSize: "1rem", color: "#0f172a" }}>
+                  {profileData?.exerciseType || "Not specified"}
+                </strong>
+              </div>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Exercise Frequency & Duration</span>
+                <strong style={{ fontSize: "1rem", color: "#0f172a" }}>
+                  {profileData?.exerciseFrequencyDuration || "Not specified"}
+                </strong>
+              </div>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Smoking / Tobacco</span>
+                <strong style={{ fontSize: "1rem", color: "#0f172a" }}>
+                  {profileData?.smokingTobacco || "None / Non-smoker"}
+                </strong>
+              </div>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Alcohol Consumption</span>
+                <strong style={{ fontSize: "1rem", color: "#0f172a" }}>
+                  {profileData?.alcoholConsumption || "None"}
+                </strong>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 6: Nutritional Goals */}
+          <div className="glass-panel" style={{
+            background: "#ffffff",
+            border: "1px solid #e2e8f0",
+            borderRadius: "16px",
+            padding: "1.75rem",
+            boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.05)"
+          }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.5rem", borderBottom: "1px solid #f1f5f9", paddingBottom: "0.75rem" }}>
+              <Target size={20} color="#0284c7" />
+              <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 700, color: "#0f172a" }}>
+                6. Nutritional Goals & Requirements
+              </h3>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Nutritional Goals</span>
+                <strong style={{ fontSize: "1rem", color: "#0f172a" }}>
+                  {profileData?.healthGoals || "Metabolic Health & Optimization"}
+                </strong>
+              </div>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Target Daily Calories</span>
+                <strong style={{ fontSize: "1.1rem", color: "#0284c7" }}>
+                  {profileData?.targetDailyCalories ? `${Math.round(profileData.targetDailyCalories)} kcal/day` : "Calculated from assessment"}
+                </strong>
+              </div>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Target Daily Hydration</span>
+                <strong style={{ fontSize: "1.1rem", color: "#0ea5e9" }}>
+                  {profileData?.targetDailyWaterMl ? `${(profileData.targetDailyWaterMl / 1000).toFixed(1)} L/day` : "2.5 L/day"}
+                </strong>
+              </div>
+
+              <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Nutritional Protocol Notes</span>
+                <p style={{ margin: 0, fontSize: "0.92rem", color: "#334155", lineHeight: 1.5 }}>
+                  {profileData?.nutritionalRequirements || "Personalized clinical macronutrient distribution configured in Diet Plan."}
+                </p>
               </div>
             </div>
           </div>
         </div>
+        )
       )}
 
       {/* ============================================================ */}
-      {/* TAB 2: MEDICAL & FAMILY HISTORY                              */}
+      {/* TAB 2: MEDICAL & FAMILY HISTORY (SINGLE COLUMN)              */}
       {/* ============================================================ */}
       {activeTab === "medical-history" && (
-        <div style={{ display: "grid", gap: "1.75rem" }}>
-          {/* Clinical Profile Summary Cards */}
-          <div style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))",
-            gap: "1.5rem"
-          }}>
+        <div style={{ maxWidth: "800px", margin: "0 auto", width: "100%", display: "flex", flexDirection: "column", gap: "1.75rem" }}>
+          {/* Clinical Profile Summary Cards - Single Column Stack */}
+          <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
             {/* Card A: Active Conditions & Symptoms */}
             <div className="glass-panel" style={{
               background: "#ffffff",
               border: "1px solid #e2e8f0",
               borderRadius: "16px",
-              padding: "1.5rem",
+              padding: "1.75rem",
               boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.05)"
             }}>
               <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1rem" }}>
@@ -919,20 +1336,20 @@ export default function Profile() {
                   Active Clinical Conditions
                 </h3>
               </div>
-              <div style={{ display: "grid", gap: "0.85rem" }}>
-                <div>
-                  <span className="text-muted" style={{ fontSize: "0.78rem", display: "block", marginBottom: "0.2rem" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+                <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                  <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>
                     Diagnosed Conditions
                   </span>
-                  <p style={{ margin: 0, fontSize: "0.92rem", color: "#0f172a", fontWeight: 600 }}>
+                  <p style={{ margin: 0, fontSize: "0.95rem", color: "#0f172a", fontWeight: 600 }}>
                     {profileData?.diagnosedConditions || profileData?.activeCondition || "No clinical conditions reported"}
                   </p>
                 </div>
-                <div>
-                  <span className="text-muted" style={{ fontSize: "0.78rem", display: "block", marginBottom: "0.2rem" }}>
+                <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                  <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>
                     Current Symptoms
                   </span>
-                  <p style={{ margin: 0, fontSize: "0.88rem", color: "#334155" }}>
+                  <p style={{ margin: 0, fontSize: "0.92rem", color: "#334155" }}>
                     {profileData?.currentSymptoms || "No acute symptoms reported"}
                   </p>
                 </div>
@@ -944,7 +1361,7 @@ export default function Profile() {
               background: "#ffffff",
               border: "1px solid #e2e8f0",
               borderRadius: "16px",
-              padding: "1.5rem",
+              padding: "1.75rem",
               boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.05)"
             }}>
               <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1rem" }}>
@@ -953,20 +1370,20 @@ export default function Profile() {
                   Hereditary & Family Genetics
                 </h3>
               </div>
-              <div style={{ display: "grid", gap: "0.85rem" }}>
-                <div>
-                  <span className="text-muted" style={{ fontSize: "0.78rem", display: "block", marginBottom: "0.2rem" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+                <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                  <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>
                     Family Hereditary Background
                   </span>
-                  <p style={{ margin: 0, fontSize: "0.88rem", color: "#334155" }}>
+                  <p style={{ margin: 0, fontSize: "0.92rem", color: "#334155" }}>
                     {profileData?.familyMedicalHistory || "No hereditary risk factors recorded"}
                   </p>
                 </div>
-                <div>
-                  <span className="text-muted" style={{ fontSize: "0.78rem", display: "block", marginBottom: "0.2rem" }}>
+                <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                  <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>
                     Previous Surgeries & Procedures
                   </span>
-                  <p style={{ margin: 0, fontSize: "0.88rem", color: "#334155" }}>
+                  <p style={{ margin: 0, fontSize: "0.92rem", color: "#334155" }}>
                     {profileData?.previousSurgeries || "None reported"}
                   </p>
                 </div>
@@ -978,7 +1395,7 @@ export default function Profile() {
               background: "#ffffff",
               border: "1px solid #e2e8f0",
               borderRadius: "16px",
-              padding: "1.5rem",
+              padding: "1.75rem",
               boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.05)"
             }}>
               <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1rem" }}>
@@ -987,20 +1404,20 @@ export default function Profile() {
                   Medications & Vitamins
                 </h3>
               </div>
-              <div style={{ display: "grid", gap: "0.85rem" }}>
-                <div>
-                  <span className="text-muted" style={{ fontSize: "0.78rem", display: "block", marginBottom: "0.2rem" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+                <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                  <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>
                     Active Prescriptions
                   </span>
-                  <p style={{ margin: 0, fontSize: "0.88rem", color: "#334155", fontWeight: 500 }}>
+                  <p style={{ margin: 0, fontSize: "0.92rem", color: "#334155", fontWeight: 500 }}>
                     {profileData?.currentMedications || "No prescription medications active"}
                   </p>
                 </div>
-                <div>
-                  <span className="text-muted" style={{ fontSize: "0.78rem", display: "block", marginBottom: "0.2rem" }}>
+                <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+                  <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>
                     Vitamins & Supplements Taken
                   </span>
-                  <p style={{ margin: 0, fontSize: "0.88rem", color: "#334155", fontWeight: 500 }}>
+                  <p style={{ margin: 0, fontSize: "0.92rem", color: "#334155", fontWeight: 500 }}>
                     {profileData?.vitaminsSupplements || "None reported"}
                   </p>
                 </div>
@@ -1232,10 +1649,10 @@ export default function Profile() {
       )}
 
       {/* ============================================================ */}
-      {/* TAB 3: BLOOD REPORTS & AI                                    */}
+      {/* TAB 3: BLOOD REPORTS & AI (SINGLE COLUMN)                    */}
       {/* ============================================================ */}
       {activeTab === "blood-reports" && (
-        <div style={{ display: "grid", gap: "1.75rem" }}>
+        <div style={{ maxWidth: "800px", margin: "0 auto", width: "100%", display: "flex", flexDirection: "column", gap: "1.75rem" }}>
           <div className="glass-panel" style={{
             background: "#ffffff",
             border: "1px solid #e2e8f0",
@@ -1503,10 +1920,10 @@ export default function Profile() {
       )}
 
       {/* ============================================================ */}
-      {/* TAB 4: LONGITUDINAL LAB TRENDS                               */}
+      {/* TAB 4: LONGITUDINAL LAB TRENDS (SINGLE COLUMN)               */}
       {/* ============================================================ */}
       {activeTab === "longitudinal" && (
-        <div style={{ display: "grid", gap: "1.75rem" }}>
+        <div style={{ maxWidth: "800px", margin: "0 auto", width: "100%", display: "flex", flexDirection: "column", gap: "1.75rem" }}>
           {/* Header */}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
             <div>
@@ -1867,71 +2284,69 @@ export default function Profile() {
                 />
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "0.75rem" }}>
-                <div>
-                  <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, color: "#334155", marginBottom: "0.35rem" }}>
-                    Diagnosis Date
-                  </label>
-                  <input
-                    type="date"
-                    value={historyForm.diagnosisDate}
-                    onChange={(e) => setHistoryForm({ ...historyForm, diagnosisDate: e.target.value })}
-                    style={{
-                      width: "100%",
-                      padding: "0.6rem 0.75rem",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: "10px",
-                      fontSize: "0.85rem",
-                      boxSizing: "border-box"
-                    }}
-                  />
-                </div>
+              <div>
+                <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, color: "#334155", marginBottom: "0.35rem" }}>
+                  Diagnosis Date
+                </label>
+                <input
+                  type="date"
+                  value={historyForm.diagnosisDate}
+                  onChange={(e) => setHistoryForm({ ...historyForm, diagnosisDate: e.target.value })}
+                  style={{
+                    width: "100%",
+                    padding: "0.6rem 0.75rem",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "10px",
+                    fontSize: "0.85rem",
+                    boxSizing: "border-box"
+                  }}
+                />
+              </div>
 
-                <div>
-                  <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, color: "#334155", marginBottom: "0.35rem" }}>
-                    Severity
-                  </label>
-                  <select
-                    value={historyForm.severity}
-                    onChange={(e) => setHistoryForm({ ...historyForm, severity: e.target.value })}
-                    style={{
-                      width: "100%",
-                      padding: "0.6rem 0.75rem",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: "10px",
-                      fontSize: "0.85rem",
-                      boxSizing: "border-box"
-                    }}
-                  >
-                    <option value="MILD">Mild</option>
-                    <option value="MODERATE">Moderate</option>
-                    <option value="SEVERE">Severe</option>
-                    <option value="CRITICAL">Critical</option>
-                  </select>
-                </div>
+              <div>
+                <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, color: "#334155", marginBottom: "0.35rem" }}>
+                  Severity
+                </label>
+                <select
+                  value={historyForm.severity}
+                  onChange={(e) => setHistoryForm({ ...historyForm, severity: e.target.value })}
+                  style={{
+                    width: "100%",
+                    padding: "0.6rem 0.75rem",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "10px",
+                    fontSize: "0.85rem",
+                    boxSizing: "border-box"
+                  }}
+                >
+                  <option value="MILD">Mild</option>
+                  <option value="MODERATE">Moderate</option>
+                  <option value="SEVERE">Severe</option>
+                  <option value="CRITICAL">Critical</option>
+                </select>
+              </div>
 
-                <div>
-                  <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, color: "#334155", marginBottom: "0.35rem" }}>
-                    Status
-                  </label>
-                  <select
-                    value={historyForm.status}
-                    onChange={(e) => setHistoryForm({ ...historyForm, status: e.target.value })}
-                    style={{
-                      width: "100%",
-                      padding: "0.6rem 0.75rem",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: "10px",
-                      fontSize: "0.85rem",
-                      boxSizing: "border-box"
-                    }}
-                  >
-                    <option value="ACTIVE">Active</option>
-                    <option value="CHRONIC">Chronic</option>
-                    <option value="IN_REMISSION">In Remission</option>
-                    <option value="RESOLVED">Resolved</option>
-                  </select>
-                </div>
+              <div>
+                <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, color: "#334155", marginBottom: "0.35rem" }}>
+                  Status
+                </label>
+                <select
+                  value={historyForm.status}
+                  onChange={(e) => setHistoryForm({ ...historyForm, status: e.target.value })}
+                  style={{
+                    width: "100%",
+                    padding: "0.6rem 0.75rem",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "10px",
+                    fontSize: "0.85rem",
+                    boxSizing: "border-box"
+                  }}
+                >
+                  <option value="ACTIVE">Active</option>
+                  <option value="CHRONIC">Chronic</option>
+                  <option value="IN_REMISSION">In Remission</option>
+                  <option value="RESOLVED">Resolved</option>
+                </select>
               </div>
 
               <div>
@@ -1954,45 +2369,44 @@ export default function Profile() {
                 />
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-                <div>
-                  <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, color: "#334155", marginBottom: "0.35rem" }}>
-                    Medications & Dosages
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Metformin 500mg BID"
-                    value={historyForm.medications}
-                    onChange={(e) => setHistoryForm({ ...historyForm, medications: e.target.value })}
-                    style={{
-                      width: "100%",
-                      padding: "0.6rem 0.75rem",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: "10px",
-                      fontSize: "0.85rem",
-                      boxSizing: "border-box"
-                    }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, color: "#334155", marginBottom: "0.35rem" }}>
-                    Ongoing Treatments / Therapy
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Physiotherapy, Insulin therapy"
-                    value={historyForm.ongoingTreatments}
-                    onChange={(e) => setHistoryForm({ ...historyForm, ongoingTreatments: e.target.value })}
-                    style={{
-                      width: "100%",
-                      padding: "0.6rem 0.75rem",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: "10px",
-                      fontSize: "0.85rem",
-                      boxSizing: "border-box"
-                    }}
-                  />
-                </div>
+              <div>
+                <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, color: "#334155", marginBottom: "0.35rem" }}>
+                  Medications & Dosages
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Metformin 500mg BID"
+                  value={historyForm.medications}
+                  onChange={(e) => setHistoryForm({ ...historyForm, medications: e.target.value })}
+                  style={{
+                    width: "100%",
+                    padding: "0.6rem 0.75rem",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "10px",
+                    fontSize: "0.85rem",
+                    boxSizing: "border-box"
+                  }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, color: "#334155", marginBottom: "0.35rem" }}>
+                  Ongoing Treatments / Therapy
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Physiotherapy, Insulin therapy"
+                  value={historyForm.ongoingTreatments}
+                  onChange={(e) => setHistoryForm({ ...historyForm, ongoingTreatments: e.target.value })}
+                  style={{
+                    width: "100%",
+                    padding: "0.6rem 0.75rem",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "10px",
+                    fontSize: "0.85rem",
+                    boxSizing: "border-box"
+                  }}
+                />
               </div>
 
               <div>
@@ -2015,45 +2429,44 @@ export default function Profile() {
                 />
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-                <div>
-                  <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, color: "#334155", marginBottom: "0.35rem" }}>
-                    Family Members Affected
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Father, Maternal Grandmother"
-                    value={historyForm.familyMembersAffected}
-                    onChange={(e) => setHistoryForm({ ...historyForm, familyMembersAffected: e.target.value })}
-                    style={{
-                      width: "100%",
-                      padding: "0.6rem 0.75rem",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: "10px",
-                      fontSize: "0.85rem",
-                      boxSizing: "border-box"
-                    }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, color: "#334155", marginBottom: "0.35rem" }}>
-                    Hereditary Risk Factors
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Early onset CAD, Genetic Diabetes"
-                    value={historyForm.hereditaryRiskFactors}
-                    onChange={(e) => setHistoryForm({ ...historyForm, hereditaryRiskFactors: e.target.value })}
-                    style={{
-                      width: "100%",
-                      padding: "0.6rem 0.75rem",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: "10px",
-                      fontSize: "0.85rem",
-                      boxSizing: "border-box"
-                    }}
-                  />
-                </div>
+              <div>
+                <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, color: "#334155", marginBottom: "0.35rem" }}>
+                  Family Members Affected
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Father, Maternal Grandmother"
+                  value={historyForm.familyMembersAffected}
+                  onChange={(e) => setHistoryForm({ ...historyForm, familyMembersAffected: e.target.value })}
+                  style={{
+                    width: "100%",
+                    padding: "0.6rem 0.75rem",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "10px",
+                    fontSize: "0.85rem",
+                    boxSizing: "border-box"
+                  }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, color: "#334155", marginBottom: "0.35rem" }}>
+                  Hereditary Risk Factors
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Early onset CAD, Genetic Diabetes"
+                  value={historyForm.hereditaryRiskFactors}
+                  onChange={(e) => setHistoryForm({ ...historyForm, hereditaryRiskFactors: e.target.value })}
+                  style={{
+                    width: "100%",
+                    padding: "0.6rem 0.75rem",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "10px",
+                    fontSize: "0.85rem",
+                    boxSizing: "border-box"
+                  }}
+                />
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "0.5rem" }}>
@@ -2198,50 +2611,48 @@ export default function Profile() {
                 />
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-                <div>
-                  <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#334155", marginBottom: "0.35rem" }}>
-                    Report Type
-                  </label>
-                  <select
-                    value={reportType}
-                    onChange={(e) => setReportType(e.target.value)}
-                    style={{
-                      width: "100%",
-                      padding: "0.65rem 0.85rem",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: "10px",
-                      fontSize: "0.9rem",
-                      boxSizing: "border-box"
-                    }}
-                  >
-                    <option value="LAB_REPORT">General Blood Panel</option>
-                    <option value="LIPID">Lipid Profile</option>
-                    <option value="METABOLIC">Metabolic Panel (CMP / BMP)</option>
-                    <option value="VITAMINS">Vitamin & Micronutrient Screen</option>
-                    <option value="THYROID">Thyroid Function (TSH, T3, T4)</option>
-                    <option value="DIABETES">Glycemic / HbA1c Panel</option>
-                  </select>
-                </div>
+              <div>
+                <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#334155", marginBottom: "0.35rem" }}>
+                  Report Type
+                </label>
+                <select
+                  value={reportType}
+                  onChange={(e) => setReportType(e.target.value)}
+                  style={{
+                    width: "100%",
+                    padding: "0.65rem 0.85rem",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "10px",
+                    fontSize: "0.9rem",
+                    boxSizing: "border-box"
+                  }}
+                >
+                  <option value="LAB_REPORT">General Blood Panel</option>
+                  <option value="LIPID">Lipid Profile</option>
+                  <option value="METABOLIC">Metabolic Panel (CMP / BMP)</option>
+                  <option value="VITAMINS">Vitamin & Micronutrient Screen</option>
+                  <option value="THYROID">Thyroid Function (TSH, T3, T4)</option>
+                  <option value="DIABETES">Glycemic / HbA1c Panel</option>
+                </select>
+              </div>
 
-                <div>
-                  <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#334155", marginBottom: "0.35rem" }}>
-                    Test Date
-                  </label>
-                  <input
-                    type="date"
-                    value={reportDate}
-                    onChange={(e) => setReportDate(e.target.value)}
-                    style={{
-                      width: "100%",
-                      padding: "0.65rem 0.85rem",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: "10px",
-                      fontSize: "0.9rem",
-                      boxSizing: "border-box"
-                    }}
-                  />
-                </div>
+              <div>
+                <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#334155", marginBottom: "0.35rem" }}>
+                  Test Date
+                </label>
+                <input
+                  type="date"
+                  value={reportDate}
+                  onChange={(e) => setReportDate(e.target.value)}
+                  style={{
+                    width: "100%",
+                    padding: "0.65rem 0.85rem",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "10px",
+                    fontSize: "0.9rem",
+                    boxSizing: "border-box"
+                  }}
+                />
               </div>
 
               <div>
@@ -2265,59 +2676,94 @@ export default function Profile() {
               </div>
 
               <div>
-                <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#334155", marginBottom: "0.4rem" }}>
+                <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "#0f172a", marginBottom: "0.5rem" }}>
                   Key Biomarkers (Auto-feeds AI Deficiency & Longitudinal Progress)
                 </label>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-                  <input
-                    type="text"
-                    placeholder="Fasting Glucose (mg/dL)"
-                    value={biomarkers.fastingGlucose}
-                    onChange={(e) => setBiomarkers({ ...biomarkers, fastingGlucose: e.target.value })}
-                    style={{ padding: "0.55rem 0.75rem", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "0.85rem" }}
-                  />
-                  <input
-                    type="text"
-                    placeholder="HbA1c (%)"
-                    value={biomarkers.hba1c}
-                    onChange={(e) => setBiomarkers({ ...biomarkers, hba1c: e.target.value })}
-                    style={{ padding: "0.55rem 0.75rem", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "0.85rem" }}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Vitamin D3 (ng/mL)"
-                    value={biomarkers.vitaminD}
-                    onChange={(e) => setBiomarkers({ ...biomarkers, vitaminD: e.target.value })}
-                    style={{ padding: "0.55rem 0.75rem", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "0.85rem" }}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Vitamin B12 (pg/mL)"
-                    value={biomarkers.vitaminB12}
-                    onChange={(e) => setBiomarkers({ ...biomarkers, vitaminB12: e.target.value })}
-                    style={{ padding: "0.55rem 0.75rem", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "0.85rem" }}
-                  />
-                  <input
-                    type="text"
-                    placeholder="LDL Cholesterol (mg/dL)"
-                    value={biomarkers.ldlCholesterol}
-                    onChange={(e) => setBiomarkers({ ...biomarkers, ldlCholesterol: e.target.value })}
-                    style={{ padding: "0.55rem 0.75rem", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "0.85rem" }}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Serum Ferritin (ng/mL)"
-                    value={biomarkers.ferritin}
-                    onChange={(e) => setBiomarkers({ ...biomarkers, ferritin: e.target.value })}
-                    style={{ padding: "0.55rem 0.75rem", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "0.85rem" }}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Hemoglobin (g/dL)"
-                    value={biomarkers.hemoglobin}
-                    onChange={(e) => setBiomarkers({ ...biomarkers, hemoglobin: e.target.value })}
-                    style={{ padding: "0.55rem 0.75rem", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "0.85rem", gridColumn: "span 2" }}
-                  />
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "0.25rem" }}>
+                      Fasting Glucose (mg/dL)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 95"
+                      value={biomarkers.fastingGlucose}
+                      onChange={(e) => setBiomarkers({ ...biomarkers, fastingGlucose: e.target.value })}
+                      style={{ width: "100%", padding: "0.6rem 0.85rem", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "0.85rem", boxSizing: "border-box" }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "0.25rem" }}>
+                      HbA1c (%)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 5.6"
+                      value={biomarkers.hba1c}
+                      onChange={(e) => setBiomarkers({ ...biomarkers, hba1c: e.target.value })}
+                      style={{ width: "100%", padding: "0.6rem 0.85rem", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "0.85rem", boxSizing: "border-box" }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "0.25rem" }}>
+                      Vitamin D3 (ng/mL)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 28"
+                      value={biomarkers.vitaminD}
+                      onChange={(e) => setBiomarkers({ ...biomarkers, vitaminD: e.target.value })}
+                      style={{ width: "100%", padding: "0.6rem 0.85rem", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "0.85rem", boxSizing: "border-box" }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "0.25rem" }}>
+                      Vitamin B12 (pg/mL)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 350"
+                      value={biomarkers.vitaminB12}
+                      onChange={(e) => setBiomarkers({ ...biomarkers, vitaminB12: e.target.value })}
+                      style={{ width: "100%", padding: "0.6rem 0.85rem", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "0.85rem", boxSizing: "border-box" }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "0.25rem" }}>
+                      LDL Cholesterol (mg/dL)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 110"
+                      value={biomarkers.ldlCholesterol}
+                      onChange={(e) => setBiomarkers({ ...biomarkers, ldlCholesterol: e.target.value })}
+                      style={{ width: "100%", padding: "0.6rem 0.85rem", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "0.85rem", boxSizing: "border-box" }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "0.25rem" }}>
+                      Serum Ferritin (ng/mL)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 65"
+                      value={biomarkers.ferritin}
+                      onChange={(e) => setBiomarkers({ ...biomarkers, ferritin: e.target.value })}
+                      style={{ width: "100%", padding: "0.6rem 0.85rem", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "0.85rem", boxSizing: "border-box" }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "0.25rem" }}>
+                      Hemoglobin (g/dL)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 14.2"
+                      value={biomarkers.hemoglobin}
+                      onChange={(e) => setBiomarkers({ ...biomarkers, hemoglobin: e.target.value })}
+                      style={{ width: "100%", padding: "0.6rem 0.85rem", border: "1px solid #cbd5e1", borderRadius: "8px", fontSize: "0.85rem", boxSizing: "border-box" }}
+                    />
+                  </div>
                 </div>
               </div>
 

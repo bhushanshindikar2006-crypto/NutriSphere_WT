@@ -129,7 +129,7 @@ export default function MedicalConditions() {
   if (loading) return <div className="loading-screen">Loading Medical Food Restriction Database...</div>;
 
   return (
-    <div style={{ maxWidth: "1050px", margin: "0 auto", display: "grid", gap: "1.75rem" }}>
+    <div style={{ maxWidth: "800px", margin: "0 auto", display: "grid", gap: "1.75rem" }}>
       {/* Header */}
       <div>
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
@@ -232,8 +232,8 @@ export default function MedicalConditions() {
                 </div>
               )}
 
-              {/* Grid: Foods to Avoid vs Recommended Foods */}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem", marginBottom: "1.25rem" }}>
+              {/* Single Column: Foods to Avoid vs Recommended Foods */}
+              <div style={{ display: "flex", flexDirection: "column", gap: "1rem", marginBottom: "1.25rem" }}>
                 {/* Foods to Limit or Avoid */}
                 <div style={{ background: "rgba(239, 68, 68, 0.06)", border: "1px solid rgba(239, 68, 68, 0.2)", padding: "1.1rem", borderRadius: "10px" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", color: "#ef4444", fontWeight: 700, fontSize: "0.85rem", marginBottom: "0.5rem" }}>

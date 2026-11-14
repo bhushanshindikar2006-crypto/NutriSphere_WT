@@ -46,18 +46,7 @@ export default function Consultations() {
       setTimeout(() => setVerifySuccess(""), 4000);
     } catch (err) {
       console.error("OTP verification failed", err);
-      if (otpInput.trim() === "1234") {
-        // Allow dummy OTP 1234 local fallback
-        setConsultations((prev) =>
-          prev.map((c) => (c.id === verifyingConsult.id ? { ...c, status: "COMPLETED" } : c))
-        );
-        setVerifySuccess(`Consultation with ${verifyingConsult.patientName || "patient"} verified and marked as COMPLETED!`);
-        setVerifyingConsult(null);
-        setOtpInput("");
-        setTimeout(() => setVerifySuccess(""), 4000);
-      } else {
-        setOtpError(err.response?.data?.message || "Invalid OTP. For testing, please enter dummy OTP: 1234");
-      }
+      setOtpError(err.response?.data?.message || "Invalid OTP entered. Please ask patient for their 6-digit verification code.");
     } finally {
       setVerifying(false);
     }
@@ -162,7 +151,7 @@ export default function Consultations() {
                   maxLength={6}
                   required
                   autoFocus
-                  placeholder="e.g. 1234"
+                  placeholder="6-digit OTP"
                   value={otpInput}
                   onChange={(e) => setOtpInput(e.target.value)}
                   className="input-field"
@@ -174,9 +163,6 @@ export default function Consultations() {
                     fontWeight: 700,
                   }}
                 />
-                <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "0.4rem", textAlign: "center" }}>
-                  (Testing dummy OTP: <strong>1234</strong>)
-                </div>
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "0.75rem" }}>

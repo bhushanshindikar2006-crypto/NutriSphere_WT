@@ -7,6 +7,7 @@ import com.nutrisphere.nutrition.dietplan.DietPlanRepository;
 import com.nutrisphere.nutrition.dietplan.DietPlanStatus;
 import com.nutrisphere.nutrition.dietplan.MealItemRepository;
 import com.nutrisphere.nutrition.food.FoodRepository;
+import com.nutrisphere.nutrition.safety.AllergenSafetyService;
 import com.nutrisphere.patient.PatientProfile;
 import com.nutrisphere.patient.PatientRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,10 +41,14 @@ class HomeFoodServiceTest {
     @Mock
     private MealItemRepository mealItemRepo;
 
+    private AllergenSafetyService allergenSafetyService;
     private HomeFoodService service;
 
     @BeforeEach
     void setUp() {
+        allergenSafetyService = new AllergenSafetyService();
+        allergenSafetyService.init();
+
         service = new HomeFoodService(
             inventoryRepo,
             foodRepo,
@@ -51,7 +56,8 @@ class HomeFoodServiceTest {
             patientRepo,
             assessmentRepo,
             dietPlanMealRepo,
-            mealItemRepo
+            mealItemRepo,
+            allergenSafetyService
         );
     }
 

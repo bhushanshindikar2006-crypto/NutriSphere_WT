@@ -5,7 +5,7 @@ import { adaptiveService } from "../../services/adaptiveService";
 import api from "../../services/api";
 
 export default function AdaptiveEngine() {
-  const [selectedPatientId, setSelectedPatientId] = useState(101);
+  const [selectedPatientId, setSelectedPatientId] = useState(null);
   const [patients, setPatients] = useState([]);
   const [recommendations, setRecommendations] = useState([]);
   const [evaluating, setEvaluating] = useState(false);
@@ -19,7 +19,7 @@ export default function AdaptiveEngine() {
         const res = await api.get("/dietitians/patients");
         const list = res.data?.data || res.data || [];
         setPatients(list);
-        if (list.length > 0) setSelectedPatientId(list[0].id || list[0].patientUserId || 101);
+        if (list.length > 0) setSelectedPatientId(list[0].id || list[0].patientUserId || null);
       } catch (_err) {
         setPatients([]);
       } finally {
@@ -30,6 +30,10 @@ export default function AdaptiveEngine() {
   }, []);
 
   const fetchRecommendations = async () => {
+    if (!selectedPatientId) {
+      setRecommendations([]);
+      return;
+    }
     try {
       const res = await adaptiveService.getPendingRecommendations(selectedPatientId);
       setRecommendations(res.data?.data || res.data || []);

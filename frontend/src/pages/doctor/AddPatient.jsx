@@ -62,119 +62,116 @@ export default function AddPatient() {
 
       <div className="glass-panel" style={{ padding: "2rem", borderRadius: "var(--radius-lg)" }}>
         <form onSubmit={handleSubmit} style={{ display: "grid", gap: "1.25rem" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-            <div>
-              <label className="form-label">First Name</label>
-              <input
-                type="text"
-                className="input-field"
-                required
-                value={formData.firstName}
-                onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
-                style={{ width: "100%" }}
-              />
-            </div>
-            <div>
-              <label className="form-label">Last Name</label>
-              <input
-                type="text"
-                className="input-field"
-                required
-                value={formData.lastName}
-                onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
-                style={{ width: "100%" }}
-              />
-            </div>
+          <div>
+            <label className="form-label">First Name *</label>
+            <input
+              type="text"
+              className="input-field"
+              required
+              value={formData.firstName}
+              onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+              style={{ width: "100%" }}
+            />
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-            <div>
-              <label className="form-label">Email Address</label>
-              <input
-                type="email"
-                className="input-field"
-                required
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                style={{ width: "100%" }}
-              />
-            </div>
-            <div>
-              <label className="form-label">Date of Birth</label>
-              <input
-                type="date"
-                className="input-field"
-                required
-                value={formData.dateOfBirth}
-                onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
-                style={{ width: "100%" }}
-              />
-            </div>
+          <div>
+            <label className="form-label">Last Name *</label>
+            <input
+              type="text"
+              className="input-field"
+              required
+              value={formData.lastName}
+              onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
+              style={{ width: "100%" }}
+            />
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "1rem" }}>
-            <div>
-              <label className="form-label">Biological Sex</label>
-              <select
-                className="input-field"
-                value={formData.gender}
-                onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                style={{ width: "100%" }}
-              >
-                <option value="MALE">Male</option>
-                <option value="FEMALE">Female</option>
-                <option value="OTHER">Other</option>
-              </select>
-            </div>
-            <div>
-              <label className="form-label">Weight (kg)</label>
-              <input
-                type="number"
-                step="0.1"
-                className="input-field"
-                required
-                value={formData.weightKg}
-                onChange={(e) => setFormData({ ...formData, weightKg: Number(e.target.value) })}
-                style={{ width: "100%" }}
-              />
-            </div>
-            <div>
-              <label className="form-label">Height (cm)</label>
-              <input
-                type="number"
-                className="input-field"
-                required
-                value={formData.heightCm}
-                onChange={(e) => setFormData({ ...formData, heightCm: Number(e.target.value) })}
-                style={{ width: "100%" }}
-              />
-            </div>
+          <div>
+            <label className="form-label">Email Address *</label>
+            <input
+              type="email"
+              className="input-field"
+              required
+              value={formData.email}
+              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              style={{ width: "100%" }}
+            />
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "1rem" }}>
-            <div>
-              <label className="form-label">Primary Diagnosed Health Condition</label>
-              <input
-                type="text"
-                className="input-field"
-                required
-                placeholder="e.g. Type 2 Diabetes Mellitus"
-                value={formData.primaryCondition}
-                onChange={(e) => setFormData({ ...formData, primaryCondition: e.target.value })}
-                style={{ width: "100%" }}
-              />
-            </div>
-            <div>
-              <label className="form-label">ICD-10 Code</label>
-              <input
-                type="text"
-                className="input-field"
-                placeholder="e.g. E11.9"
-                value={formData.icdCode}
-                onChange={(e) => setFormData({ ...formData, icdCode: e.target.value })}
-                style={{ width: "100%" }}
-              />
-            </div>
+          <div>
+            <label className="form-label">Date of Birth *</label>
+            <input
+              type="date"
+              className="input-field"
+              required
+              value={formData.dateOfBirth}
+              onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
+              style={{ width: "100%" }}
+            />
+          </div>
+
+          <div>
+            <label className="form-label">Biological Sex *</label>
+            <select
+              className="input-field"
+              value={formData.gender}
+              onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
+              style={{ width: "100%" }}
+            >
+              <option value="MALE">Male</option>
+              <option value="FEMALE">Female</option>
+              <option value="OTHER">Other</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="form-label">Weight (kg) *</label>
+            <input
+              type="number"
+              step="0.1"
+              className="input-field"
+              required
+              value={formData.weightKg}
+              onChange={(e) => setFormData({ ...formData, weightKg: Number(e.target.value) })}
+              style={{ width: "100%" }}
+            />
+          </div>
+
+          <div>
+            <label className="form-label">Height (cm) *</label>
+            <input
+              type="number"
+              className="input-field"
+              required
+              value={formData.heightCm}
+              onChange={(e) => setFormData({ ...formData, heightCm: Number(e.target.value) })}
+              style={{ width: "100%" }}
+            />
+          </div>
+
+          <div>
+            <label className="form-label">Primary Diagnosed Health Condition *</label>
+            <input
+              type="text"
+              className="input-field"
+              required
+              placeholder="e.g. Type 2 Diabetes Mellitus"
+              value={formData.primaryCondition}
+              onChange={(e) => setFormData({ ...formData, primaryCondition: e.target.value })}
+              style={{ width: "100%" }}
+            />
+          </div>
+
+          <div>
+            <label className="form-label">ICD-10 Code</label>
+            <input
+              type="text"
+              className="input-field"
+              placeholder="e.g. E11.9"
+              value={formData.icdCode}
+              onChange={(e) => setFormData({ ...formData, icdCode: e.target.value })}
+              style={{ width: "100%" }}
+            />
           </div>
 
           <div>

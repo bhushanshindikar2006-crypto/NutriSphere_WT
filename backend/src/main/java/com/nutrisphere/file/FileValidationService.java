@@ -18,6 +18,11 @@ public class FileValidationService {
         "image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf"
     );
 
+    private static final List<String> ALLOWED_LICENSE_TYPES = Arrays.asList(
+        "image/jpeg", "image/png", "image/webp", "application/pdf"
+    );
+    private static final long MAX_LICENSE_SIZE = 5 * 1024 * 1024; // 5MB
+
     public void validate(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new BadRequestException("File is empty");
@@ -33,7 +38,7 @@ public class FileValidationService {
 
         String filename = file.getOriginalFilename();
         if (filename == null || filename.isBlank() || filename.contains("/") || filename.contains("\\") ||
-                filename.contains("..")) {
+                filename.contains("..") || filename.contains("\0")) {
             throw new BadRequestException("Invalid filename");
         }
 
@@ -44,6 +49,35 @@ public class FileValidationService {
             }
         } catch (IOException e) {
             throw new BadRequestException("Unable to inspect uploaded file");
+        }
+    }
+
+    public void validateLicenseFile(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new BadRequestException("License file is empty");
+        }
+        if (file.getSize() > MAX_LICENSE_SIZE) {
+            throw new BadRequestException("License file too large. Max: 5MB");
+        }
+
+        String contentType = file.getContentType();
+        if (contentType == null || !ALLOWED_LICENSE_TYPES.contains(contentType.toLowerCase())) {
+            throw new BadRequestException("License file type not allowed: " + contentType + ". Allowed types: PDF, JPEG, PNG, WEBP");
+        }
+
+        String filename = file.getOriginalFilename();
+        if (filename == null || filename.isBlank() || filename.contains("/") || filename.contains("\\") ||
+                filename.contains("..") || filename.contains("\0")) {
+            throw new BadRequestException("Invalid filename");
+        }
+
+        try {
+            byte[] bytes = file.getBytes();
+            if (!hasExpectedSignature(contentType.toLowerCase(), bytes)) {
+                throw new BadRequestException("License file content does not match the declared type");
+            }
+        } catch (IOException e) {
+            throw new BadRequestException("Unable to inspect uploaded license file");
         }
     }
 

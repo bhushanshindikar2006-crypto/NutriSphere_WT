@@ -24,6 +24,7 @@ public class HomeFoodService {
     private final AssessmentRepository assessmentRepo;
     private final DietPlanMealRepository dietPlanMealRepo;
     private final MealItemRepository mealItemRepo;
+    private final com.nutrisphere.nutrition.safety.AllergenSafetyService allergenSafetyService;
 
     @Transactional
     public HomeFoodInventory addToInventory(Long patientUserId, String foodName, Double quantityG, String unit,

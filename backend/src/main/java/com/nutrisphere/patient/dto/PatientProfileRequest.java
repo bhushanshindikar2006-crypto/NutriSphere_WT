@@ -13,6 +13,7 @@ public class PatientProfileRequest {
     private Gender gender;
     private Double heightCm;
     private Double weightKg;
+    private Double targetWeightKg;
     private String bloodType;
     private ActivityLevel activityLevel;
     private String allergies;

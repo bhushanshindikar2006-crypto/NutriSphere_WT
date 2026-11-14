@@ -4,7 +4,7 @@ import NutritionProgress from "../../components/nutrition/NutritionProgress";
 import api from "../../services/api";
 
 export default function PlannedVsActual() {
-  const [selectedPatientId, setSelectedPatientId] = useState(101);
+  const [selectedPatientId, setSelectedPatientId] = useState(null);
   const [patients, setPatients] = useState([]);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -15,7 +15,7 @@ export default function PlannedVsActual() {
         const res = await api.get("/dietitians/patients");
         const list = res.data?.data || res.data || [];
         setPatients(list);
-        if (list.length > 0) setSelectedPatientId(list[0].id || list[0].patientUserId || 101);
+        if (list.length > 0) setSelectedPatientId(list[0].id || list[0].patientUserId || null);
       } catch (_err) {
         setPatients([]);
       }
@@ -25,6 +25,11 @@ export default function PlannedVsActual() {
 
   useEffect(() => {
     const fetchComparison = async () => {
+      if (!selectedPatientId) {
+        setData(null);
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       try {
         const res = await api.get(`/nutrition/planned-vs-actual?patientId=${selectedPatientId}`);

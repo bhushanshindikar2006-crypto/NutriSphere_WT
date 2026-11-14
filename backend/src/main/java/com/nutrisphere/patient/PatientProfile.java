@@ -28,6 +28,9 @@ public class PatientProfile extends BaseEntity {
     @Column(name = "weight_kg")
     private Double weightKg;
 
+    @Column(name = "target_weight_kg")
+    private Double targetWeightKg;
+
     @Column(name = "blood_type")
     private String bloodType;
 

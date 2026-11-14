@@ -13,8 +13,13 @@ export default function PlanDetails() {
 
   useEffect(() => {
     const fetchPlan = async () => {
+      if (!id) {
+        setLoading(false);
+        setPlan(null);
+        return;
+      }
       try {
-        const res = await api.get(`/nutrition/diet-plans/${id || 201}`);
+        const res = await api.get(`/nutrition/diet-plans/${id}`);
         setPlan(res.data?.data || res.data);
       } catch (_err) {
         setPlan(null);

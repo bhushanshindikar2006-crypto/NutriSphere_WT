@@ -3,7 +3,7 @@ import DigitalTwinComponent from "../../components/intelligence/DigitalTwin";
 import api from "../../services/api";
 
 export default function DigitalTwin() {
-  const [selectedPatientId, setSelectedPatientId] = useState(101);
+  const [selectedPatientId, setSelectedPatientId] = useState(null);
   const [patients, setPatients] = useState([]);
   const [twinData, setTwinData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -14,7 +14,7 @@ export default function DigitalTwin() {
         const res = await api.get("/dietitians/patients");
         const list = res.data?.data || res.data || [];
         setPatients(list);
-        if (list.length > 0) setSelectedPatientId(list[0].id || list[0].patientUserId || 101);
+        if (list.length > 0) setSelectedPatientId(list[0].id || list[0].patientUserId || null);
       } catch (_err) {
         setPatients([]);
       }
@@ -24,6 +24,11 @@ export default function DigitalTwin() {
 
   useEffect(() => {
     const fetchTwin = async () => {
+      if (!selectedPatientId) {
+        setTwinData(null);
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       try {
         const res = await api.get(`/digital-twin?patientId=${selectedPatientId}`);

@@ -26,18 +26,22 @@ public class FileController {
     @PostMapping("/upload-license")
     public ApiResponse<FileUploadResponse> uploadLicense(
             @RequestParam("file") MultipartFile file) {
-        return ApiResponse.success(fileStorageService.store(file, null, "licenses", "LICENSE", null));
+        return ApiResponse.success(fileStorageService.storeLicense(file));
     }
 
     @GetMapping("/download/{id}")
     public ResponseEntity<Resource> downloadFile(@PathVariable Long id) {
-        Long currentUserId = null;
-        try {
-            currentUserId = securityUtils.getCurrentUserId();
-        } catch (Exception ignored) {
-            // Unauthenticated download permitted for public files like licenses and profile images
-        }
+        Long currentUserId = securityUtils.getCurrentUserId();
         Resource resource = fileStorageService.loadAsResource(id, currentUserId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + resource.getFilename() + "\"")
+                .body(resource);
+    }
+
+    @GetMapping("/public/{id}")
+    public ResponseEntity<Resource> downloadPublicFile(@PathVariable Long id) {
+        Resource resource = fileStorageService.loadPublicResource(id);
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + resource.getFilename() + "\"")

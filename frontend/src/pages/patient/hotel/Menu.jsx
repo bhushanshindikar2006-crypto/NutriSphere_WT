@@ -11,7 +11,6 @@ import {
   Sparkles, 
   ShieldCheck, 
   Truck, 
-  FileText, 
   CreditCard, 
   Plus, 
   Clock, 

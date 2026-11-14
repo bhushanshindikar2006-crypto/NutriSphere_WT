@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Award, ShieldCheck, MapPin, Phone, Clock, Utensils, HeartPulse, CheckCircle2, ArrowLeft } from "lucide-react";
+import { ShieldCheck, MapPin, Phone, Clock, Utensils, HeartPulse, CheckCircle2, ArrowLeft } from "lucide-react";
 
 export default function KitchenProfile() {
   const navigate = useNavigate();

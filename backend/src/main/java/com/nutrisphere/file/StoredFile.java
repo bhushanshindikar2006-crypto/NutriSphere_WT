@@ -14,4 +14,7 @@ public class StoredFile extends BaseEntity {
     @Column(name = "entity_type") private String entityType;
     @Column(name = "entity_id") private Long entityId;
     @Column(name = "category") private String category;
+    @Column(name = "is_public", nullable = false)
+    @Builder.Default
+    private boolean isPublic = false;
 }

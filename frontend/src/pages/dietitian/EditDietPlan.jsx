@@ -21,32 +21,27 @@ export default function EditDietPlan() {
 
   useEffect(() => {
     const fetchPlan = async () => {
+      if (!id) {
+        setLoading(false);
+        return;
+      }
       try {
-        const res = await api.get(`/nutrition/diet-plans/${id || 201}`);
+        const res = await api.get(`/nutrition/diet-plans/${id}`);
         const plan = res.data?.data || res.data;
         if (plan) {
           setFormData({
-            name: plan.name || "",
-            dailyCaloriesTarget: plan.dailyCaloriesTarget || 2000,
-            dailyProteinTarget: plan.dailyProteinTarget || 130,
-            dailyCarbsTarget: plan.dailyCarbsTarget || 210,
-            dailyFatTarget: plan.dailyFatTarget || 65,
-            dailyWaterTarget: plan.dailyWaterTarget || 2500,
+            name: plan.title || plan.name || "",
+            dailyCaloriesTarget: plan.targetCalories || plan.dailyCaloriesTarget || 2000,
+            dailyProteinTarget: plan.targetProteinG || plan.dailyProteinTarget || 130,
+            dailyCarbsTarget: plan.targetCarbsG || plan.dailyCarbsTarget || 210,
+            dailyFatTarget: plan.targetFatG || plan.dailyFatTarget || 65,
+            dailyWaterTarget: plan.targetWaterMl || plan.dailyWaterTarget || 2500,
             notes: plan.notes || "",
             status: plan.status || "ACTIVE",
           });
         }
-      } catch (_err) {
-        setFormData({
-          name: "Phase 2 Mediterranean Fat-Loss",
-          dailyCaloriesTarget: 1950,
-          dailyProteinTarget: 140,
-          dailyCarbsTarget: 180,
-          dailyFatTarget: 65,
-          dailyWaterTarget: 2500,
-          notes: "Anti-inflammatory emphasis with low glycemic carbs.",
-          status: "ACTIVE",
-        });
+      } catch (err) {
+        console.error("Failed to load plan", err);
       } finally {
         setLoading(false);
       }
@@ -56,13 +51,14 @@ export default function EditDietPlan() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!id) return;
     setSaving(true);
     try {
-      await api.put(`/nutrition/diet-plans/${id || 201}`, formData);
-      navigate(`/dietitian/plans/${id || 201}`);
+      await api.put(`/nutrition/diet-plans/${id}`, formData);
+      navigate(`/dietitian/plans/${id}`);
     } catch (err) {
       console.error("Failed to update plan", err);
-      navigate(`/dietitian/plans/${id || 201}`);
+      alert(err.response?.data?.message || "Failed to update plan");
     } finally {
       setSaving(false);
     }

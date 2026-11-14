@@ -72,7 +72,7 @@ export default function AddLaboratoryReport() {
   };
 
   return (
-    <div style={{ maxWidth: "900px", margin: "0 auto", display: "grid", gap: "1.5rem" }}>
+    <div style={{ maxWidth: "800px", margin: "0 auto", display: "grid", gap: "1.5rem" }}>
       <button
         onClick={() => navigate("/doctor/laboratory-reports")}
         className="btn btn-outline"
@@ -85,60 +85,57 @@ export default function AddLaboratoryReport() {
 
       <form onSubmit={handleSubmit} style={{ display: "grid", gap: "1.5rem" }}>
         <div className="glass-panel" style={{ padding: "1.75rem", borderRadius: "var(--radius-lg)", display: "grid", gap: "1rem" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-            <div>
-              <label className="form-label">Patient</label>
-              <select
-                className="input-field"
-                value={patientId}
-                onChange={(e) => setPatientId(e.target.value)}
-                style={{ width: "100%" }}
-                required
-              >
-                {patients.map((p) => (
-                  <option key={p.id || p.patientUserId} value={p.id || p.patientUserId}>
-                    {p.patientName || `${p.firstName} ${p.lastName}`} (ID: #{p.id || p.patientUserId})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="form-label">Panel / Test Name</label>
-              <input
-                type="text"
-                className="input-field"
-                required
-                value={testName}
-                onChange={(e) => setTestName(e.target.value)}
-                style={{ width: "100%" }}
-              />
-            </div>
+          <div>
+            <label className="form-label">Patient *</label>
+            <select
+              className="input-field"
+              value={patientId}
+              onChange={(e) => setPatientId(e.target.value)}
+              style={{ width: "100%" }}
+              required
+            >
+              {patients.map((p) => (
+                <option key={p.id || p.patientUserId} value={p.id || p.patientUserId}>
+                  {p.patientName || `${p.firstName} ${p.lastName}`} (ID: #{p.id || p.patientUserId})
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-            <div>
-              <label className="form-label">Date of Phlebotomy / Specimen</label>
-              <input
-                type="date"
-                className="input-field"
-                required
-                value={testDate}
-                onChange={(e) => setTestDate(e.target.value)}
-                style={{ width: "100%" }}
-              />
-            </div>
-            <div>
-              <label className="form-label">Clinical Remarks</label>
-              <input
-                type="text"
-                className="input-field"
-                placeholder="Fasting status, special conditions..."
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                style={{ width: "100%" }}
-              />
-            </div>
+          <div>
+            <label className="form-label">Panel / Test Name *</label>
+            <input
+              type="text"
+              className="input-field"
+              required
+              value={testName}
+              onChange={(e) => setTestName(e.target.value)}
+              style={{ width: "100%" }}
+            />
+          </div>
+
+          <div>
+            <label className="form-label">Date of Phlebotomy / Specimen *</label>
+            <input
+              type="date"
+              className="input-field"
+              required
+              value={testDate}
+              onChange={(e) => setTestDate(e.target.value)}
+              style={{ width: "100%" }}
+            />
+          </div>
+
+          <div>
+            <label className="form-label">Clinical Remarks</label>
+            <input
+              type="text"
+              className="input-field"
+              placeholder="Fasting status, special conditions..."
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              style={{ width: "100%" }}
+            />
           </div>
         </div>
 

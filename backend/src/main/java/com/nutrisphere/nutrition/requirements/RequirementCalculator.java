@@ -61,7 +61,7 @@ public class RequirementCalculator {
             default -> tdee;
         };
 
-        targetCal = Math.max(1200.0, Math.min(4200.0, targetCal));
+        targetCal = Math.max(1200.0, Math.min(4000.0, targetCal));
 
         // 4. Clinical Context Flags
         List<String> conditions = req.getConditions() != null ? req.getConditions() : new ArrayList<>();

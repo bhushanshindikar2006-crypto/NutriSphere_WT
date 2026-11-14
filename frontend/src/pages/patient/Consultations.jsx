@@ -48,13 +48,14 @@ export default function PatientConsultations() {
     setBooking(true);
     setBookSuccess("");
     try {
-      await createConsultation({
+      const res = await createConsultation({
         doctorUserId: Number(bookForm.doctorId),
         chiefComplaint: bookForm.chiefComplaint,
         consultationDate: bookForm.consultationDate,
         status: "PENDING",
       });
-      setBookSuccess("Consultation booked! Your verification OTP is 1234.");
+      const created = res?.data || res;
+      setBookSuccess(`Consultation booked successfully! Your verification OTP is: ${created?.verificationOtp || created?.otp || "generated"}.`);
       setShowBookModal(false);
       setBookForm({
         doctorId: doctors[0]?.userId || "",
@@ -64,19 +65,7 @@ export default function PatientConsultations() {
       fetchConsultations();
     } catch (err) {
       console.error("Booking error:", err);
-      const selectedDoc = doctors.find((d) => (d.userId || d.id) === Number(bookForm.doctorId));
-      const newConsult = {
-        id: Date.now(),
-        physicianName: selectedDoc?.fullName || (selectedDoc ? `Dr. ${selectedDoc.firstName} ${selectedDoc.lastName}` : "Attending Physician"),
-        chiefComplaint: bookForm.chiefComplaint || "Routine Clinical Nutrition Checkup",
-        consultationDate: bookForm.consultationDate,
-        status: "PENDING",
-        otp: "1234",
-        clinicalNotes: "Scheduled consultation. Provide OTP 1234 to doctor during appointment.",
-      };
-      setConsultations((prev) => [newConsult, ...prev]);
-      setShowBookModal(false);
-      setBookSuccess("Consultation booked! Your verification OTP is 1234.");
+      alert(err.response?.data?.message || "Failed to book consultation. Please try again.");
     } finally {
       setBooking(false);
     }
@@ -355,7 +344,7 @@ Follow-up: ${c.followUpDate ? new Date(c.followUpDate).toLocaleDateString() : "A
                           boxShadow: "0 4px 12px rgba(245, 158, 11, 0.2)",
                         }}
                       >
-                        {c.otp || "1234"}
+                        {c.verificationOtp || c.otp || "Pending Generation"}
                       </div>
                     </div>
                   </div>
@@ -433,7 +422,7 @@ Follow-up: ${c.followUpDate ? new Date(c.followUpDate).toLocaleDateString() : "A
               </div>
 
               <div style={{ background: "#f8fafc", padding: "0.85rem", borderRadius: "8px", fontSize: "0.82rem", color: "#64748b" }}>
-                🔒 <strong>Verification OTP:</strong> Once scheduled, you will receive verification OTP <strong>1234</strong> to share with your physician during appointment.
+                🔒 <strong>Verification OTP:</strong> Once scheduled, your unique 6-digit secure verification OTP will be issued to share with your physician during the appointment.
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "0.5rem" }}>

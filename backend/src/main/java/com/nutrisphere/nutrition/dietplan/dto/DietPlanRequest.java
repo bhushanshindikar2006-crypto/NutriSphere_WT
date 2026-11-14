@@ -43,6 +43,7 @@ public class DietPlanRequest {
     @Data
     public static class MealItemDto {
         private String mealType;
+        private String mealName;
         private String time;
         private Double targetCalories;
         private String description;

@@ -12,12 +12,10 @@ import {
   Target,
   Activity,
   HeartPulse,
-  Droplet,
   ShieldAlert,
   Sparkles,
   Save,
-  ArrowRight,
-  Info
+  ArrowRight
 } from "lucide-react";
 import api from "../../services/api";
 
@@ -409,7 +407,7 @@ export default function NutritionCalculator() {
   };
 
   return (
-    <div style={{ maxWidth: "1200px", margin: "0 auto", display: "grid", gap: "1.75rem" }}>
+    <div style={{ maxWidth: "800px", margin: "0 auto", display: "grid", gap: "1.75rem" }}>
       {/* Header */}
       <div style={{
         background: "#ffffff",
@@ -508,12 +506,12 @@ export default function NutritionCalculator() {
       </div>
 
       {/* ========================================================================= */}
-      {/* TAB 1: PERSONALIZED DAILY NUTRITION REQUIREMENT CALCULATOR */}
+      {/* TAB 1: PERSONALIZED DAILY NUTRITION REQUIREMENT CALCULATOR (SINGLE COLUMN) */}
       {/* ========================================================================= */}
       {activeTab === "requirements" && (
-        <div style={{ display: "grid", gridTemplateColumns: "1.05fr 1.35fr", gap: "1.75rem", alignItems: "start" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "1.75rem" }}>
           
-          {/* Left Column: Interactive Inputs */}
+          {/* Interactive Biometric Inputs */}
           <div style={{ display: "grid", gap: "1.25rem" }}>
             <div className="glass-panel" style={{
               background: "#ffffff",
@@ -529,7 +527,7 @@ export default function NutritionCalculator() {
                 </h3>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem", marginBottom: "1rem" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "1rem", marginBottom: "1rem" }}>
                 <div>
                   <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "#475569", display: "block", marginBottom: "0.35rem" }}>
                     Age (Years):
@@ -541,7 +539,7 @@ export default function NutritionCalculator() {
                     value={age}
                     onChange={(e) => setAge(Number(e.target.value))}
                     className="form-control"
-                    style={{ width: "100%", padding: "0.6rem 0.75rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                    style={{ width: "100%", padding: "0.6rem 0.75rem", borderRadius: "8px", border: "1px solid #cbd5e1", boxSizing: "border-box" }}
                   />
                 </div>
 
@@ -553,15 +551,13 @@ export default function NutritionCalculator() {
                     value={gender}
                     onChange={(e) => setGender(e.target.value)}
                     className="form-control"
-                    style={{ width: "100%", padding: "0.6rem 0.75rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                    style={{ width: "100%", padding: "0.6rem 0.75rem", borderRadius: "8px", border: "1px solid #cbd5e1", boxSizing: "border-box" }}
                   >
                     <option value="FEMALE">Female</option>
                     <option value="MALE">Male</option>
                   </select>
                 </div>
-              </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem", marginBottom: "1rem" }}>
                 <div>
                   <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "#475569", display: "block", marginBottom: "0.35rem" }}>
                     Height (cm):
@@ -574,7 +570,7 @@ export default function NutritionCalculator() {
                     value={heightCm}
                     onChange={(e) => setHeightCm(Number(e.target.value))}
                     className="form-control"
-                    style={{ width: "100%", padding: "0.6rem 0.75rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                    style={{ width: "100%", padding: "0.6rem 0.75rem", borderRadius: "8px", border: "1px solid #cbd5e1", boxSizing: "border-box" }}
                   />
                 </div>
 
@@ -590,7 +586,7 @@ export default function NutritionCalculator() {
                     value={weightKg}
                     onChange={(e) => setWeightKg(Number(e.target.value))}
                     className="form-control"
-                    style={{ width: "100%", padding: "0.6rem 0.75rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                    style={{ width: "100%", padding: "0.6rem 0.75rem", borderRadius: "8px", border: "1px solid #cbd5e1", boxSizing: "border-box" }}
                   />
                 </div>
               </div>

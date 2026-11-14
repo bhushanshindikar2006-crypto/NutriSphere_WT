@@ -1,0 +1,91 @@
+{
+  "categories": [
+    {
+      "id": "NUT",
+      "displayName": "Tree Nuts & Peanuts",
+      "userTerms": [
+        "nut", "nuts", "peanut", "peanuts", "tree nut", "tree nuts", "groundnut", "groundnuts",
+        "almond", "almonds", "badam", "cashew", "cashews", "kaju", "walnut", "walnuts", "akhrot",
+        "pistachio", "pistachios", "pista", "hazelnut", "hazelnuts", "pecan", "pecans", "moongphali"
+      ],
+      "dishIngredientKeywords": [
+        "almond", "almonds", "badam", "cashew", "cashews", "kaju", "walnut", "walnuts", "akhrot",
+        "peanut", "peanuts", "pista", "pistachio", "pistachios", "nuts", "kahwa"
+      ]
+    },
+    {
+      "id": "DAIRY",
+      "displayName": "Milk & Dairy",
+      "userTerms": [
+        "dairy", "milk", "lactose", "doodh", "curd", "dahi", "paneer", "cheese", "butter", "makhan",
+        "ghee", "chaas", "buttermilk", "raita", "kadhi", "khoya", "whey", "dairy product", "cow milk"
+      ],
+      "dishIngredientKeywords": [
+        "milk", "dahi", "curd", "paneer", "ghee", "butter", "chaas", "buttermilk", "raita", "cheese", "cow milk"
+      ]
+    },
+    {
+      "id": "GLUTEN",
+      "displayName": "Gluten & Wheat",
+      "userTerms": [
+        "gluten", "wheat", "atta", "gehu", "roti", "rotis", "paratha", "parathas", "phulka", "phulkas",
+        "maida", "suji", "sooji", "rava", "semolina", "dalia", "seviyan", "vermicelli", "barley", "rye"
+      ],
+      "dishIngredientKeywords": [
+        "wheat", "atta", "roti", "rotis", "paratha", "parathas", "phulka", "phulkas", "thepla", "dalia",
+        "rava", "semolina", "seviyan", "vermicelli", "toast", "thalipeeth"
+      ]
+    },
+    {
+      "id": "SOY",
+      "displayName": "Soy & Soya",
+      "userTerms": [
+        "soy", "soya", "soybean", "soybeans", "tofu", "edamame", "soy milk"
+      ],
+      "dishIngredientKeywords": [
+        "soy", "soya", "tofu", "soybean", "soybeans"
+      ]
+    },
+    {
+      "id": "EGG",
+      "displayName": "Eggs",
+      "userTerms": [
+        "egg", "eggs", "anda", "omelette", "omelet", "bhurji", "egg white", "egg yolk"
+      ],
+      "dishIngredientKeywords": [
+        "egg", "eggs", "omelette", "omelet", "shakshuka"
+      ]
+    },
+    {
+      "id": "FISH",
+      "displayName": "Fish & Seafood",
+      "userTerms": [
+        "fish", "seafood", "machli", "salmon", "pomfret", "tuna", "prawn", "prawns", "shrimp", "crab"
+      ],
+      "dishIngredientKeywords": [
+        "fish", "prawn", "prawns", "shrimp", "crab", "salmon", "pomfret"
+      ]
+    },
+    {
+      "id": "SESAME",
+      "displayName": "Sesame Seeds",
+      "userTerms": [
+        "sesame", "til", "sesame seed", "sesame seeds"
+      ],
+      "dishIngredientKeywords": [
+        "sesame", "til"
+      ]
+    },
+    {
+      "id": "MUSTARD",
+      "displayName": "Mustard",
+      "userTerms": [
+        "mustard", "sarson", "rai"
+      ],
+      "dishIngredientKeywords": [
+        "sarson", "mustard"
+      ]
+    }
+  ]
+}
+

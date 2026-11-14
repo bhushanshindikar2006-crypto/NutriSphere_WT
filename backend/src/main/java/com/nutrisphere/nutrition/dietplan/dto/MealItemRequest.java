@@ -1,5 +1,7 @@
 package com.nutrisphere.nutrition.dietplan.dto;
+
 import lombok.Data;
+
 @Data
 public class MealItemRequest {
     private Long foodItemId;
@@ -10,5 +12,8 @@ public class MealItemRequest {
     private Double proteinG;
     private Double carbsG;
     private Double fatG;
+    private Double fiberG;
+    private Double sodiumMg;
     private String notes;
+    private java.util.List<MealItemResponse.IngredientDto> ingredients;
 }

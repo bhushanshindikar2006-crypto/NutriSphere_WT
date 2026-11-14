@@ -406,3 +406,74 @@ tr:hover td {
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+
+/* Calendar and Daily Nutrition Summary Row */
+.calendar-nutrition-row {
+  display: grid;
+  grid-template-columns: minmax(320px, 430px) minmax(460px, 1fr);
+  gap: 1.5rem;
+  align-items: stretch;
+  margin-bottom: 1.5rem;
+}
+
+@media (max-width: 992px) {
+  .calendar-nutrition-row {
+    grid-template-columns: 1fr !important;
+    gap: 1.25rem;
+  }
+}
+
+/* 12 Nutritional Targets Grid: 6x2 (Desktop), 3x4 (Tablet), 2x6 (Mobile) */
+.nutritional-targets-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.75rem;
+  align-items: stretch;
+}
+
+@media (max-width: 1024px) {
+  .nutritional-targets-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 0.75rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .nutritional-targets-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 0.5rem;
+  }
+}
+
+/* Calendar Date Circular Button */
+.calendar-date-btn {
+  transition: all 0.15s ease;
+}
+.calendar-date-btn:hover {
+  background: rgba(2, 132, 199, 0.08) !important;
+}
+
+/* My Progress Overview 6 Summary Cards Grid: 1x6 (Desktop), 2x3 (Tablet), 3x2 (Mobile) */
+.progress-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.85rem;
+  align-items: stretch;
+}
+
+@media (max-width: 1024px) {
+  .progress-summary-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 0.75rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .progress-summary-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 0.5rem;
+  }
+}
+
+
+

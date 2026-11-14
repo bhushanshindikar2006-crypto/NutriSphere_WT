@@ -13,16 +13,10 @@ import {
   Stethoscope, 
   Utensils, 
   ShoppingBag,
-  Calculator,
-  FileText,
   ShieldAlert,
-  CreditCard,
-  Truck,
-  ShieldCheck,
-  Sparkles,
   Target,
-  ChevronDown,
-  ArrowLeft
+  Activity,
+  UserCheck
 } from "lucide-react";
 
 export default function MainLayout() {
@@ -94,14 +88,13 @@ export default function MainLayout() {
       case "PATIENT":
         return [
           { name: "Dashboard", path: "/patient", icon: <LayoutDashboard size={18} /> },
-          { name: "Diet Plan & Calendar", path: "/patient/diet-plan", icon: <ClipboardList size={18} /> },
+          { name: "Nutrition Plan", path: "/patient/diet-plan", icon: <ClipboardList size={18} /> },
           { name: "My Nutritional Requirements", path: "/patient/nutritional-requirements", icon: <Target size={18} /> },
-          { name: "Daily Nutrition Report", path: "/patient/daily-report", icon: <FileText size={18} /> },
-          { name: "Log Food & Water", path: "/patient/log-food", icon: <Apple size={18} /> },
-          { name: "Nutrition Calculator", path: "/patient/nutrition-calculator", icon: <Calculator size={18} /> },
-          { name: "Food Restrictions DB", path: "/patient/food-restrictions", icon: <ShieldAlert size={18} /> },
+          { name: "My Health Records", path: "/patient/health-records", icon: <ShieldAlert size={18} /> },
+          { name: "My Progress", path: "/patient/progress", icon: <Activity size={18} /> },
+          { name: "My Healthcare Team", path: "/patient/healthcare-team", icon: <Users size={18} /> },
           { name: "Consultations & Rx", path: "/patient/consultations", icon: <Stethoscope size={18} /> },
-          { name: "Care Team Directory", path: "/patient/directory", icon: <Users size={18} /> },
+          { name: "Care Team Directory", path: "/patient/directory", icon: <UserCheck size={18} /> },
         ];
       case "DIETITIAN":
         return [

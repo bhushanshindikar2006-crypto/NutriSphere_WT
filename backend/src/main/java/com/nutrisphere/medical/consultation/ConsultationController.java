@@ -95,9 +95,9 @@ public class ConsultationController {
         if (c.getBloodPressure() == null) c.setBloodPressure(request.getBloodPressure());
         if (c.getHeartRate() == null) c.setHeartRate(request.getHeartRate());
         
-        // Status defaults to PENDING (with dummy OTP 1234)
+        // Status defaults to PENDING with cryptographically secure random 6-digit OTP
         c.setStatus(request.getStatus() != null && !request.getStatus().isBlank() ? request.getStatus() : "PENDING");
-        c.setOtp("1234");
+        c.setOtp(String.format("%06d", new java.security.SecureRandom().nextInt(1_000_000)));
 
         Consultation saved = repo.save(c);
         populateTransientFields(List.of(saved));

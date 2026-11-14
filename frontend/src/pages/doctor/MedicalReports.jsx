@@ -6,7 +6,7 @@ import api from "../../services/api";
 
 export default function MedicalReports() {
   const navigate = useNavigate();
-  const [selectedPatientId, setSelectedPatientId] = useState(101);
+  const [selectedPatientId, setSelectedPatientId] = useState(null);
   const [patients, setPatients] = useState([]);
   const [reports, setReports] = useState([]);
 // eslint-disable-next-line unused-imports/no-unused-vars
@@ -18,7 +18,7 @@ export default function MedicalReports() {
         const res = await api.get("/doctors/patients");
         const list = res.data?.data || res.data || [];
         setPatients(list);
-        if (list.length > 0) setSelectedPatientId(list[0].id || list[0].patientUserId || 101);
+        if (list.length > 0) setSelectedPatientId(list[0].id || list[0].patientUserId || null);
       } catch (_err) {
         setPatients([]);
       }
@@ -27,21 +27,17 @@ export default function MedicalReports() {
   }, []);
 
   const fetchReports = async () => {
+    if (!selectedPatientId) {
+      setReports([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const res = await api.get(`/medical/reports?patientId=${selectedPatientId}`);
       setReports(res.data?.data || res.data || []);
     } catch (_err) {
-      setReports([
-        {
-          id: 1,
-          title: "Comprehensive Metabolic Panel (CMP)",
-          reportType: "LAB_REPORT",
-          reportDate: "2026-09-15",
-          summary: "Fasting glucose 94 mg/dL, electrolytes normal, eGFR >90.",
-          fileUrl: "#",
-        },
-      ]);
+      setReports([]);
     } finally {
       setLoading(false);
     }

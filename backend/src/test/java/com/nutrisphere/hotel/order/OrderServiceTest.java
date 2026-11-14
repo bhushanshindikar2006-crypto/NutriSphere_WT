@@ -9,6 +9,7 @@ import com.nutrisphere.hotel.order.dto.OrderRequest;
 import com.nutrisphere.hotel.order.dto.OrderResponse;
 import com.nutrisphere.hotel.order.dto.OrderStatusRequest;
 import com.nutrisphere.notification.NotificationService;
+import com.nutrisphere.nutrition.safety.AllergenSafetyService;
 import com.nutrisphere.patient.PatientProfile;
 import com.nutrisphere.patient.PatientRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,17 +41,22 @@ class OrderServiceTest {
     @Mock
     private PatientRepository patientRepository;
 
+    private AllergenSafetyService allergenSafetyService;
     private OrderService service;
 
     @BeforeEach
     void setUp() {
+        allergenSafetyService = new AllergenSafetyService();
+        allergenSafetyService.init();
+
         service = new OrderService(
             orderRepo,
             itemRepo,
             historyRepo,
             notifService,
             mealRepo,
-            patientRepository
+            patientRepository,
+            allergenSafetyService
         );
     }
 
@@ -145,7 +151,8 @@ class OrderServiceTest {
         when(mealRepo.findById(1L)).thenReturn(Optional.of(meal));
 
         BadRequestException ex = assertThrows(BadRequestException.class, () -> service.placeOrder(10L, req));
-        assertTrue(ex.getMessage().contains("patient allergy: peanuts"));
+        assertTrue(ex.getMessage().contains("patient allergy"));
+        assertTrue(ex.getMessage().contains("Peanut") || ex.getMessage().contains("Nut"));
     }
 
     @Test

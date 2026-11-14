@@ -4,7 +4,7 @@ import { barrierService } from "../../services/barrierService";
 import api from "../../services/api";
 
 export default function BarrierAnalysis() {
-  const [selectedPatientId, setSelectedPatientId] = useState(101);
+  const [selectedPatientId, setSelectedPatientId] = useState(null);
   const [patients, setPatients] = useState([]);
   const [barriers, setBarriers] = useState([]);
   const [counts, setCounts] = useState({});
@@ -17,7 +17,7 @@ export default function BarrierAnalysis() {
         const res = await api.get("/dietitians/patients");
         const list = res.data?.data || res.data || [];
         setPatients(list);
-        if (list.length > 0) setSelectedPatientId(list[0].id || list[0].patientUserId || 101);
+        if (list.length > 0) setSelectedPatientId(list[0].id || list[0].patientUserId || null);
       } catch (_err) {
         setPatients([]);
       }
@@ -26,6 +26,12 @@ export default function BarrierAnalysis() {
   }, []);
 
   const fetchBarriers = async () => {
+    if (!selectedPatientId) {
+      setBarriers([]);
+      setCounts({});
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const res = await barrierService.getPatientBarriers(selectedPatientId);

@@ -1,9 +1,11 @@
 package com.nutrisphere.nutrition.dietplan.dto;
+
 import com.nutrisphere.nutrition.dietplan.DietPlanStatus;
 import lombok.Data;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+
 @Data
 public class DietPlanResponse {
     private Long id;
@@ -11,6 +13,8 @@ public class DietPlanResponse {
     private String patientName;
     private Long dietitianUserId;
     private String dietitianName;
+    private Long doctorUserId;
+    private String doctorName;
     private String title;
     private String description;
     private LocalDate startDate;
@@ -23,7 +27,24 @@ public class DietPlanResponse {
     private Double targetFiberG;
     private Double targetWaterMl;
     private String notes;
+    private String generationModel;
+    private String generationProvider;
+    private Integer version;
+    private String batchStatus;
+    private String failedDates;
+    private Long parentPlanId;
     private LocalDateTime approvedAt;
+    private Long approvedBy;
+    private String approvedByName;
+    private String approvedByRole;
+    private String reviewComments;
+    private String doctorReviewStatus;
+    private String doctorNotes;
+    private String dietitianReviewStatus;
+    private String dietitianNotes;
+    private String reviewStatusMessage;
     private LocalDateTime createdAt;
     private List<DietPlanMealResponse> meals;
+    private List<ClinicalReviewResponse> reviews;
+    private List<PlanVersionSummaryResponse> availableVersions;
 }

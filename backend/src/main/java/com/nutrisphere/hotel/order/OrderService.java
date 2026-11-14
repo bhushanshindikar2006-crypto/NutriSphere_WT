@@ -22,6 +22,7 @@ public class OrderService {
     private final NotificationService notifService;
     private final com.nutrisphere.hotel.menu.HotelMealRepository mealRepo;
     private final PatientRepository patientRepository;
+    private final com.nutrisphere.nutrition.safety.AllergenSafetyService allergenSafetyService;
 
     @Transactional
     public OrderResponse placeOrder(Long patientUserId, OrderRequest req) {
@@ -113,14 +114,7 @@ public class OrderService {
             throw new BadRequestException("Meal conflicts with the patient's vegetarian dietary restriction");
         }
 
-        String allergens = meal.getAllergens() == null ? "" : meal.getAllergens().toLowerCase();
-        String allergies = profile.getAllergies() == null ? "" : profile.getAllergies().toLowerCase();
-        for (String allergy : allergies.split("[,;]")) {
-            String token = allergy.trim();
-            if (!token.isEmpty() && (allergens.contains(token) || meal.getName().toLowerCase().contains(token))) {
-                throw new BadRequestException("Selected meal conflicts with a recorded patient allergy: " + token);
-            }
-        }
+        allergenSafetyService.validateHotelMealAgainstPatientAllergies(meal, profile.getAllergies());
     }
 
     @Transactional

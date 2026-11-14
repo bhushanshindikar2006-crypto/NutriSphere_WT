@@ -19,6 +19,7 @@ public class PatientMapper {
         r.setGender(p.getGender());
         r.setHeightCm(p.getHeightCm());
         r.setWeightKg(p.getWeightKg());
+        r.setTargetWeightKg(p.getTargetWeightKg());
         if (p.getHeightCm() != null && p.getWeightKg() != null && p.getHeightCm() > 0) {
             double h = p.getHeightCm() / 100.0;
             r.setBmi(Math.round((p.getWeightKg() / (h * h)) * 10.0) / 10.0);

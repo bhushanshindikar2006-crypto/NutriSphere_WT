@@ -86,6 +86,7 @@ public class PatientService {
         if (req.getGender() != null) p.setGender(req.getGender());
         if (req.getHeightCm() != null) p.setHeightCm(req.getHeightCm());
         if (req.getWeightKg() != null) p.setWeightKg(req.getWeightKg());
+        if (req.getTargetWeightKg() != null) p.setTargetWeightKg(req.getTargetWeightKg());
         if (req.getBloodType() != null) p.setBloodType(req.getBloodType());
         if (req.getActivityLevel() != null) p.setActivityLevel(req.getActivityLevel());
         if (req.getAllergies() != null) p.setAllergies(req.getAllergies());

@@ -56,6 +56,7 @@ public class FileStorageService {
             Path target = dir.resolve(stored).normalize();
             Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
 
+            boolean isPub = "profile-images".equalsIgnoreCase(category) || "food-images".equalsIgnoreCase(category);
             StoredFile sf = StoredFile.builder()
                 .uploaderUserId(userId)
                 .originalFilename(file.getOriginalFilename())
@@ -66,6 +67,7 @@ public class FileStorageService {
                 .entityType(entityType)
                 .entityId(entityId)
                 .category(category)
+                .isPublic(isPub)
                 .build();
             sf = fileStoredRepository.save(sf);
 
@@ -83,6 +85,49 @@ public class FileStorageService {
         }
     }
 
+    @Transactional
+    public FileUploadResponse storeLicense(MultipartFile file) {
+        validationService.validateLicenseFile(file);
+        try {
+            String ext = getExtension(file.getOriginalFilename());
+            String stored = UUID.randomUUID() + ext;
+            Path dir = Paths.get(uploadDir).toAbsolutePath().normalize().resolve("licenses").normalize();
+
+            if (!dir.startsWith(Paths.get(uploadDir).toAbsolutePath().normalize())) {
+                throw new FileStorageException("Invalid upload path");
+            }
+
+            Files.createDirectories(dir);
+            Path target = dir.resolve(stored).normalize();
+            Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
+
+            StoredFile sf = StoredFile.builder()
+                .uploaderUserId(null)
+                .originalFilename(file.getOriginalFilename())
+                .storedFilename(stored)
+                .filePath(target.toString())
+                .contentType(file.getContentType())
+                .fileSize(file.getSize())
+                .entityType("LICENSE")
+                .category("licenses")
+                .isPublic(false)
+                .build();
+            sf = fileStoredRepository.save(sf);
+
+            FileUploadResponse r = new FileUploadResponse();
+            r.setId(sf.getId());
+            r.setOriginalFilename(file.getOriginalFilename());
+            r.setDownloadUrl("/api/files/download/" + sf.getId());
+            r.setContentType(file.getContentType());
+            r.setFileSize(file.getSize());
+            r.setSuccess(true);
+            r.setMessage("License uploaded successfully");
+            return r;
+        } catch (IOException e) {
+            throw new FileStorageException("Could not store license file", e);
+        }
+    }
+
     private String getExtension(String filename) {
         if (filename == null) return "";
         int idx = filename.lastIndexOf('.');
@@ -90,16 +135,52 @@ public class FileStorageService {
     }
 
     @Transactional(readOnly = true)
-    public Resource loadAsResource(Long fileId, Long userId) {
+    public Resource loadAsResource(Long fileId, Long currentUserId) {
+        if (currentUserId == null) {
+            throw new UnauthorizedException("Authentication required to access files");
+        }
         StoredFile sf = fileStoredRepository.findById(fileId)
             .orElseThrow(() -> new ResourceNotFoundException("File", fileId));
 
-        if (userId != null && sf.getUploaderUserId() != null && !sf.getUploaderUserId().equals(userId)) {
-            if (!"licenses".equalsIgnoreCase(sf.getCategory()) && !"profile-images".equalsIgnoreCase(sf.getCategory()) && !"food-images".equalsIgnoreCase(sf.getCategory())) {
-                authorizeClinicalEntityForUser(sf.getEntityType(), sf.getEntityId(), userId);
-            }
+        if (sf.isPublic()) {
+            return loadFileResource(sf);
         }
 
+        if (securityUtils.hasRole("ADMIN")) {
+            return loadFileResource(sf);
+        }
+
+        if (sf.getUploaderUserId() != null && sf.getUploaderUserId().equals(currentUserId)) {
+            return loadFileResource(sf);
+        }
+
+        String type = sf.getEntityType() != null ? sf.getEntityType().toUpperCase(Locale.ROOT) : "";
+        if ("MEDICAL_REPORT".equals(type) || "LABORATORY_REPORT".equals(type) || "LAB_REPORT".equals(type)
+                || "medical".equalsIgnoreCase(sf.getCategory()) || "lab".equalsIgnoreCase(sf.getCategory())
+                || "reports".equalsIgnoreCase(sf.getCategory())) {
+            authorizeClinicalEntityForUser(sf.getEntityType(), sf.getEntityId(), currentUserId);
+            return loadFileResource(sf);
+        }
+
+        if ("LICENSE".equals(type) || "licenses".equalsIgnoreCase(sf.getCategory())) {
+            throw new ForbiddenException("Not authorized to access clinical license credentials");
+        }
+
+        throw new ForbiddenException("Not authorized to download this file");
+    }
+
+    @Transactional(readOnly = true)
+    public Resource loadPublicResource(Long fileId) {
+        StoredFile sf = fileStoredRepository.findById(fileId)
+            .orElseThrow(() -> new ResourceNotFoundException("File", fileId));
+
+        if (!sf.isPublic()) {
+            throw new ForbiddenException("File is not publicly accessible");
+        }
+        return loadFileResource(sf);
+    }
+
+    private Resource loadFileResource(StoredFile sf) {
         try {
             Path base = Paths.get(uploadDir).toAbsolutePath().normalize();
             Path file = Paths.get(sf.getFilePath()).toAbsolutePath().normalize();

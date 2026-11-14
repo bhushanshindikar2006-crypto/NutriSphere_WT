@@ -1,6 +1,6 @@
 import {  useState, useEffect  } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, ArrowRight } from "lucide-react";
+import { Search, ArrowRight, Utensils } from "lucide-react";
 import PatientCard from "../../components/patient/PatientCard";
 import api from "../../services/api";
 
@@ -118,13 +118,22 @@ export default function Patients() {
                 </div>
               </div>
 
-              <button
-                onClick={() => navigate(`/dietitian/patients/${patient.patientUserId || patient.userId || patient.id}`)}
-                className="btn btn-outline"
-                style={{ width: "100%", display: "flex", justifyContent: "center", alignItems: "center", gap: "0.4rem", fontSize: "0.85rem" }}
-              >
-                Open Patient Profile <ArrowRight size={14} />
-              </button>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
+                <button
+                  onClick={() => navigate(`/dietitian/patients/${patient.patientUserId || patient.userId || patient.id}/diet-plan`)}
+                  className="btn btn-primary"
+                  style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "0.3rem", fontSize: "0.82rem" }}
+                >
+                  <Utensils size={14} /> Review Diet
+                </button>
+                <button
+                  onClick={() => navigate(`/dietitian/patients/${patient.patientUserId || patient.userId || patient.id}`)}
+                  className="btn btn-outline"
+                  style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "0.3rem", fontSize: "0.82rem" }}
+                >
+                  Profile <ArrowRight size={13} />
+                </button>
+              </div>
             </div>
           ))}
         </div>

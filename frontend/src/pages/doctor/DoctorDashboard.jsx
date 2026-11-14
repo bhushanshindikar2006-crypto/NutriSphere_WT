@@ -1,19 +1,21 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import api from "../../services/api";
-import { Users, Stethoscope, UserCheck, Clock, ArrowRight, Bell } from "lucide-react";
+import { Users, Stethoscope, UserCheck, Clock, ArrowRight, ShieldCheck, Utensils } from "lucide-react";
 
 export default function DoctorDashboard() {
   const [stats, setStats] = useState(null);
   const [patients, setPatients] = useState([]);
+  const [pendingPlans, setPendingPlans] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const fetchDoctorData = async () => {
     setLoading(true);
     try {
-      const [statsRes, patientsRes] = await Promise.allSettled([
+      const [statsRes, patientsRes, pendingRes] = await Promise.allSettled([
         api.get("/doctors/dashboard"),
-        api.get("/doctors/patients")
+        api.get("/doctors/patients"),
+        api.get("/nutrition/diet-plans/doctor/pending")
       ]);
 
       if (statsRes.status === "fulfilled" && statsRes.value.data.success) {
@@ -21,6 +23,10 @@ export default function DoctorDashboard() {
       }
       if (patientsRes.status === "fulfilled" && patientsRes.value.data.success) {
         setPatients(patientsRes.value.data.data || []);
+      }
+      if (pendingRes.status === "fulfilled" && pendingRes.value.data) {
+        const pList = pendingRes.value.data.data || pendingRes.value.data || [];
+        setPendingPlans(Array.isArray(pList) ? pList : []);
       }
     } catch (err) {
       console.error("Error fetching doctor dashboard data:", err);
@@ -95,15 +101,76 @@ export default function DoctorDashboard() {
         </div>
 
         <div className="glass-panel" style={{ padding: "1.5rem", display: "flex", alignItems: "center", gap: "1.25rem" }}>
-          <div style={{ background: "#f3e8ff", color: "#9333ea", padding: "1rem", borderRadius: "14px", display: "flex" }}>
-            <Bell size={28} />
+          <div style={{ background: "#fef3c7", color: "#d97706", padding: "1rem", borderRadius: "14px", display: "flex" }}>
+            <ShieldCheck size={28} />
           </div>
           <div>
-            <h3 style={{ fontSize: "1.85rem", margin: 0, fontWeight: 800, color: "#0f172a" }}>{stats?.unreadNotifications || 0}</h3>
-            <p style={{ margin: "0.2rem 0 0 0", color: "#64748b", fontSize: "0.85rem", fontWeight: 600 }}>System Alerts</p>
+            <h3 style={{ fontSize: "1.85rem", margin: 0, fontWeight: 800, color: "#0f172a" }}>{pendingPlans.length}</h3>
+            <p style={{ margin: "0.2rem 0 0 0", color: "#64748b", fontSize: "0.85rem", fontWeight: 600 }}>Diet Plans Awaiting Review</p>
           </div>
         </div>
       </div>
+
+      {/* Diet Plans Awaiting Clinical Review Section */}
+      {pendingPlans.length > 0 && (
+        <div className="glass-panel" style={{ padding: "1.75rem", border: "1.5px solid #fed7aa", background: "#fffdfa" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem" }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: "1.2rem", fontWeight: 700, color: "#0f172a", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                <Clock size={20} color="#ea580c" /> Diet Plans Awaiting Clinical Review ({pendingPlans.length})
+              </h3>
+              <p style={{ margin: "0.2rem 0 0 0", fontSize: "0.85rem", color: "#64748b" }}>
+                AI-generated 30-day dietary regimens awaiting physician evaluation and authorization.
+              </p>
+            </div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "1.25rem" }}>
+            {pendingPlans.map(plan => (
+              <div key={plan.id} style={{
+                padding: "1.35rem",
+                background: "#ffffff",
+                border: "1px solid #fed7aa",
+                borderRadius: "14px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "0.75rem",
+                boxShadow: "0 2px 6px rgba(0, 0, 0, 0.03)"
+              }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                  <div>
+                    <h4 style={{ margin: "0 0 0.2rem 0", fontSize: "1.05rem", fontWeight: 800, color: "#0f172a" }}>
+                      {plan.title || "30-Day Indian Nutrition Protocol"}
+                    </h4>
+                    <p style={{ margin: 0, fontSize: "0.82rem", color: "#64748b" }}>
+                      Patient: <strong>{plan.patientName || `Patient #${plan.patientUserId}`}</strong> (v{plan.version || 1})
+                    </p>
+                  </div>
+                  <span className="badge" style={{ background: "#ffedd5", color: "#c2410c", fontSize: "0.75rem", fontWeight: 700 }}>
+                    {plan.status || "PENDING"}
+                  </span>
+                </div>
+
+                <div style={{ display: "flex", gap: "0.75rem", fontSize: "0.82rem", color: "#64748b" }}>
+                  <span>Calories: <strong style={{ color: "#0284c7" }}>{plan.targetCalories ? Math.round(plan.targetCalories) : "--"} kcal</strong></span>
+                  <span>•</span>
+                  <span>Protein: <strong style={{ color: "#0284c7" }}>{plan.targetProteinG ? Math.round(plan.targetProteinG) : "--"}g</strong></span>
+                  <span>•</span>
+                  <span>Fiber: <strong style={{ color: "#0284c7" }}>{plan.targetFiberG ? Math.round(plan.targetFiberG) : "--"}g</strong></span>
+                </div>
+
+                <Link
+                  to={`/doctor/patients/${plan.patientUserId}/diet-plan`}
+                  className="btn btn-primary"
+                  style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "0.4rem", fontSize: "0.85rem", marginTop: "auto" }}
+                >
+                  <Utensils size={15} /> Review 30-Day Diet Plan
+                </Link>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Patients Roster Section */}
       <div className="glass-panel" style={{ padding: "1.75rem" }}>
@@ -161,22 +228,29 @@ export default function DoctorDashboard() {
                 <div style={{ fontSize: "0.82rem", color: "#64748b" }}>
                   Assigned Date: <strong style={{ color: "#0f172a" }}>{p.assignedDate || "Active"}</strong>
                 </div>
-                <div style={{ display: "flex", gap: "0.5rem", marginTop: "auto" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem", marginTop: "auto" }}>
                   <Link
-                    to={`/doctor/consultations?patientId=${p.patientUserId}`}
+                    to={`/doctor/patients/${p.patientUserId || p.id}/diet-plan`}
                     className="btn btn-outline"
-                    style={{ fontSize: "0.82rem", padding: "0.45rem 0.85rem", flex: 1, textAlign: "center" }}
+                    style={{ fontSize: "0.8rem", padding: "0.45rem 0.5rem", textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: "0.3rem" }}
                   >
-                    Clinical Notes
+                    <Utensils size={14} /> Diet Plan
                   </Link>
                   <Link
-                    to={`/doctor/assign-dietitian?patientId=${p.patientUserId}`}
-                    className="btn btn-primary"
-                    style={{ fontSize: "0.82rem", padding: "0.45rem 0.85rem", flex: 1, textAlign: "center" }}
+                    to={`/doctor/consultations?patientId=${p.patientUserId || p.id}`}
+                    className="btn btn-outline"
+                    style={{ fontSize: "0.8rem", padding: "0.45rem 0.5rem", textAlign: "center" }}
                   >
-                    Assign Dietitian
+                    Consultation
                   </Link>
                 </div>
+                <Link
+                  to={`/doctor/assign-dietitian?patientId=${p.patientUserId || p.id}`}
+                  className="btn btn-primary"
+                  style={{ fontSize: "0.82rem", padding: "0.45rem 0.85rem", width: "100%", textAlign: "center" }}
+                >
+                  Assign Dietitian
+                </Link>
               </div>
             ))}
           </div>

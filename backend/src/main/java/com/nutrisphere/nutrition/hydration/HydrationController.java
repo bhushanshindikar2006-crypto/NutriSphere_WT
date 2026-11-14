@@ -24,6 +24,17 @@ public class HydrationController {
         return ApiResponse.success(hydrationService.getTodayLogs(securityUtils.getCurrentUserId()));
     }
 
+    @GetMapping("/range")
+    @PreAuthorize("hasAnyRole('PATIENT', 'DIETITIAN', 'DOCTOR', 'ADMIN')")
+    public ApiResponse<java.util.List<WaterLog>> getLogsForRange(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(required = false) Long patientUserId) {
+        Long targetPatientId = patientUserId != null ? patientUserId : securityUtils.getCurrentUserId();
+        securityUtils.assertPatientAccess(targetPatientId);
+        return ApiResponse.success(hydrationService.getLogsForRange(targetPatientId, startDate, endDate));
+    }
+
     @GetMapping("/summary")
     @PreAuthorize("hasRole('PATIENT')")
     public ApiResponse<HydrationSummaryResponse> getSummary(

@@ -4,7 +4,7 @@ import { formatDate } from "../../utils/dateUtils";
 import api from "../../services/api";
 
 export default function Measurements() {
-  const [selectedPatientId, setSelectedPatientId] = useState(101);
+  const [selectedPatientId, setSelectedPatientId] = useState(null);
   const [patients, setPatients] = useState([]);
   const [measurements, setMeasurements] = useState([]);
 // eslint-disable-next-line unused-imports/no-unused-vars
@@ -21,7 +21,7 @@ export default function Measurements() {
         const res = await api.get("/dietitians/patients");
         const list = res.data?.data || res.data || [];
         setPatients(list);
-        if (list.length > 0) setSelectedPatientId(list[0].id || list[0].patientUserId || 101);
+        if (list.length > 0) setSelectedPatientId(list[0].id || list[0].patientUserId || null);
       } catch (_err) {
         setPatients([]);
       }
@@ -30,6 +30,11 @@ export default function Measurements() {
   }, []);
 
   const fetchMeasurements = async () => {
+    if (!selectedPatientId) {
+      setMeasurements([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const res = await api.get(`/dietitians/patients/${selectedPatientId}/measurements`);

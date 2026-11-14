@@ -232,83 +232,86 @@ export default function Register() {
               </div>
             )}
 
-            {/* Basic Info */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+            {/* Basic Info - Single Column Layout */}
+            <div>
+              <label className="form-label">First Name *</label>
+              <input
+                type="text"
+                className="form-input"
+                required
+                value={formData.firstName}
+                onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+                placeholder="e.g. Marcus"
+                style={{ width: "100%" }}
+              />
+            </div>
+
+            <div>
+              <label className="form-label">Last Name *</label>
+              <input
+                type="text"
+                className="form-input"
+                required
+                value={formData.lastName}
+                onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
+                placeholder="e.g. Sterling"
+                style={{ width: "100%" }}
+              />
+            </div>
+
+            <div>
+              <label className="form-label">Email Address *</label>
+              <input
+                type="email"
+                className="form-input"
+                required
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                placeholder="user@nutrisphere.com"
+                style={{ width: "100%" }}
+              />
+            </div>
+
+            {selectedRole !== "PATIENT" && (
               <div>
-                <label className="form-label">First Name *</label>
+                <label className="form-label">Phone Number</label>
                 <input
                   type="text"
                   className="form-input"
-                  required
-                  value={formData.firstName}
-                  onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
-                  placeholder="e.g. Marcus"
+                  value={formData.phoneNumber}
+                  onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
+                  placeholder="+91 98765 43210"
+                  style={{ width: "100%" }}
                 />
               </div>
-              <div>
-                <label className="form-label">Last Name *</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  required
-                  value={formData.lastName}
-                  onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
-                  placeholder="e.g. Sterling"
-                />
-              </div>
+            )}
+
+            <div>
+              <label className="form-label">Password *</label>
+              <input
+                type="password"
+                className="form-input"
+                required
+                minLength={6}
+                value={formData.password}
+                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                placeholder="At least 6 characters"
+                style={{ width: "100%" }}
+              />
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: selectedRole === "PATIENT" ? "1fr" : "1fr 1fr", gap: "1rem" }}>
-              <div>
-                <label className="form-label">Email Address *</label>
-                <input
-                  type="email"
-                  className="form-input"
-                  required
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  placeholder="user@nutrisphere.com"
-                />
-              </div>
-              {selectedRole !== "PATIENT" && (
-                <div>
-                  <label className="form-label">Phone Number</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    value={formData.phoneNumber}
-                    onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
-                    placeholder="+91 98765 43210"
-                  />
-                </div>
-              )}
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-              <div>
-                <label className="form-label">Password *</label>
-                <input
-                  type="password"
-                  className="form-input"
-                  required
-                  minLength={6}
-                  value={formData.password}
-                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  placeholder="At least 6 characters"
-                />
-              </div>
-              <div>
-                <label className="form-label">Confirm Password *</label>
-                <input
-                  type="password"
-                  className="form-input"
-                  required
-                  minLength={6}
-                  value={formData.confirmPassword}
-                  onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-                  placeholder="Re-enter password"
-                />
-              </div>
+            <div>
+              <label className="form-label">Confirm Password *</label>
+              <input
+                type="password"
+                className="form-input"
+                required
+                minLength={6}
+                value={formData.confirmPassword}
+                onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
+                placeholder="Re-enter password"
+                style={{ width: "100%" }}
+              />
             </div>
 
             {/* Professional Specific Fields */}
@@ -318,166 +321,169 @@ export default function Register() {
                   <ShieldCheck size={18} /> Professional License & Credentials
                 </h4>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-                  <div>
-                    <label className="form-label">
-                      {selectedRole === "DOCTOR" ? "Medical License Number *" : selectedRole === "DIETITIAN" ? "Dietetic License Number *" : "Culinary/Operating License *"}
-                    </label>
-                    <input
-                      type="text"
-                      className="form-input"
+                <div>
+                  <label className="form-label">
+                    {selectedRole === "DOCTOR" ? "Medical License Number *" : selectedRole === "DIETITIAN" ? "Dietetic License Number *" : "Culinary/Operating License *"}
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    required
+                    value={formData.licenseNumber}
+                    onChange={(e) => setFormData({ ...formData, licenseNumber: e.target.value })}
+                    placeholder={selectedRole === "DOCTOR" ? "MD-98214" : selectedRole === "DIETITIAN" ? "RD-88412" : "FSSAI-2024-88"}
+                    style={{ width: "100%" }}
+                  />
+                </div>
+
+                <div>
+                  {selectedRole === "HOTEL" ? (
+                    <>
+                      <label className="form-label">Cuisine Specialty</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        value={formData.cuisineType}
+                        onChange={(e) => setFormData({ ...formData, cuisineType: e.target.value })}
+                        placeholder="Clinical & Therapeutic"
+                        style={{ width: "100%" }}
+                      />
+                    </>
+                  ) : (
+                    <SearchableSelect
+                      label="Medical Qualifications *"
                       required
-                      value={formData.licenseNumber}
-                      onChange={(e) => setFormData({ ...formData, licenseNumber: e.target.value })}
-                      placeholder={selectedRole === "DOCTOR" ? "MD-98214" : selectedRole === "DIETITIAN" ? "RD-88412" : "FSSAI-2024-88"}
+                      placeholder={selectedRole === "DOCTOR" ? "Search MBBS, MD, MS..." : "Search M.Sc Clinical Nutrition, RD..."}
+                      value={formData.degree}
+                      onChange={(val) => setFormData({ ...formData, degree: val })}
+                      options={
+                        selectedRole === "DOCTOR"
+                          ? [
+                              "MBBS",
+                              "MBBS, MD (Internal Medicine)",
+                              "MBBS, MD (Preventive Cardiology)",
+                              "MBBS, MD (Endocrinology)",
+                              "MBBS, MD (Gastroenterology)",
+                              "MBBS, MD (Pediatrics)",
+                              "MBBS, MS (General Surgery)",
+                              "MBBS, DNB (General Medicine)",
+                              "MBBS, MRCP (UK)",
+                              "MD, PhD",
+                              "DO (Doctor of Osteopathic Medicine)",
+                              "MBBS, Fellowship in Diabetology",
+                            ]
+                          : [
+                              "Registered Dietitian (RD)",
+                              "M.Sc Clinical Nutrition",
+                              "M.Sc Food Science & Nutrition",
+                              "M.Sc Clinical Nutrition & Dietetics, RD",
+                              "B.Sc Clinical Nutrition & Dietetics",
+                              "B.Sc Food & Nutrition",
+                              "PG Diploma in Dietetics & Public Health (PGDDPHN)",
+                              "Certified Diabetes Educator (CDE)",
+                              "Ph.D. in Clinical Nutrition",
+                              "Board Certified Specialist in Renal Nutrition (CSR)",
+                              "Board Certified Specialist in Pediatric Nutrition (CSP)",
+                              "Board Certified Specialist in Sports Dietetics (CSSD)",
+                            ]
+                      }
                     />
-                  </div>
-                  <div>
-                    {selectedRole === "HOTEL" ? (
-                      <>
-                        <label className="form-label">Cuisine Specialty</label>
-                        <input
-                          type="text"
-                          className="form-input"
-                          value={formData.cuisineType}
-                          onChange={(e) => setFormData({ ...formData, cuisineType: e.target.value })}
-                          placeholder="Clinical & Therapeutic"
-                        />
-                      </>
-                    ) : (
-                      <SearchableSelect
-                        label="Medical Qualifications *"
-                        required
-                        placeholder={selectedRole === "DOCTOR" ? "Search MBBS, MD, MS..." : "Search M.Sc Clinical Nutrition, RD..."}
-                        value={formData.degree}
-                        onChange={(val) => setFormData({ ...formData, degree: val })}
-                        options={
-                          selectedRole === "DOCTOR"
-                            ? [
-                                "MBBS",
-                                "MBBS, MD (Internal Medicine)",
-                                "MBBS, MD (Preventive Cardiology)",
-                                "MBBS, MD (Endocrinology)",
-                                "MBBS, MD (Gastroenterology)",
-                                "MBBS, MD (Pediatrics)",
-                                "MBBS, MS (General Surgery)",
-                                "MBBS, DNB (General Medicine)",
-                                "MBBS, MRCP (UK)",
-                                "MD, PhD",
-                                "DO (Doctor of Osteopathic Medicine)",
-                                "MBBS, Fellowship in Diabetology",
-                              ]
-                            : [
-                                "Registered Dietitian (RD)",
-                                "M.Sc Clinical Nutrition",
-                                "M.Sc Food Science & Nutrition",
-                                "M.Sc Clinical Nutrition & Dietetics, RD",
-                                "B.Sc Clinical Nutrition & Dietetics",
-                                "B.Sc Food & Nutrition",
-                                "PG Diploma in Dietetics & Public Health (PGDDPHN)",
-                                "Certified Diabetes Educator (CDE)",
-                                "Ph.D. in Clinical Nutrition",
-                                "Board Certified Specialist in Renal Nutrition (CSR)",
-                                "Board Certified Specialist in Pediatric Nutrition (CSP)",
-                                "Board Certified Specialist in Sports Dietetics (CSSD)",
-                              ]
-                        }
-                      />
-                    )}
-                  </div>
+                  )}
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-                  <div>
-                    {selectedRole === "HOTEL" ? (
-                      <>
-                        <label className="form-label">Cuisine Category</label>
-                        <input
-                          type="text"
-                          className="form-input"
-                          value={formData.specialization}
-                          onChange={(e) => setFormData({ ...formData, specialization: e.target.value })}
-                          placeholder="e.g. Diabetic & Low Sodium Meals"
-                        />
-                      </>
-                    ) : (
-                      <SearchableSelect
-                        label="Specialization"
-                        placeholder={selectedRole === "DOCTOR" ? "Search Cardiology, Endocrinology..." : "Search Clinical Nutrition, Diabetes..."}
+                <div>
+                  {selectedRole === "HOTEL" ? (
+                    <>
+                      <label className="form-label">Cuisine Category</label>
+                      <input
+                        type="text"
+                        className="form-input"
                         value={formData.specialization}
-                        onChange={(val) => setFormData({ ...formData, specialization: val })}
-                        options={
-                          selectedRole === "DOCTOR"
-                            ? [
-                                "Preventive Cardiology",
-                                "Endocrinology & Diabetes Telemetry",
-                                "Gastroenterology & Gut Microbiome",
-                                "Nephrology & Renal Care",
-                                "Metabolic Syndrome & Obesity Medicine",
-                                "Internal Medicine",
-                                "Hypertension & Vascular Health",
-                                "Clinical Lipidology",
-                                "Bariatric Medicine",
-                                "Geriatric Medicine",
-                                "Hepatology",
-                              ]
-                            : [
-                                "Clinical Nutrition & Medical Dietetics",
-                                "Diabetes & Insulin Resistance Protocol",
-                                "Cardiovascular & Lipid Optimization",
-                                "Renal & Kidney Health Nutrition",
-                                "Gastrointestinal, IBS & Gut Microbiome",
-                                "Pediatric & Child Clinical Nutrition",
-                                "Oncology & Immunonutrition",
-                                "Bariatric & Weight Management",
-                                "Sports & Performance Nutrition",
-                                "Autoimmune & Anti-Inflammatory Protocols",
-                                "Geriatric & Sarcopenia Nutrition",
-                              ]
-                        }
+                        onChange={(e) => setFormData({ ...formData, specialization: e.target.value })}
+                        placeholder="e.g. Diabetic & Low Sodium Meals"
+                        style={{ width: "100%" }}
                       />
-                    )}
-                  </div>
-                  <div>
-                    <label className="form-label">Hospital / Clinic / Kitchen Name</label>
-                    <input
-                      type="text"
-                      className="form-input"
-                      value={formData.hospitalOrClinic}
-                      onChange={(e) => setFormData({ ...formData, hospitalOrClinic: e.target.value })}
-                      placeholder="e.g. Boston Medical Center"
+                    </>
+                  ) : (
+                    <SearchableSelect
+                      label="Specialization"
+                      placeholder={selectedRole === "DOCTOR" ? "Search Cardiology, Endocrinology..." : "Search Clinical Nutrition, Diabetes..."}
+                      value={formData.specialization}
+                      onChange={(val) => setFormData({ ...formData, specialization: val })}
+                      options={
+                        selectedRole === "DOCTOR"
+                          ? [
+                              "Preventive Cardiology",
+                              "Endocrinology & Diabetes Telemetry",
+                              "Gastroenterology & Gut Microbiome",
+                              "Nephrology & Renal Care",
+                              "Metabolic Syndrome & Obesity Medicine",
+                              "Internal Medicine",
+                              "Hypertension & Vascular Health",
+                              "Clinical Lipidology",
+                              "Bariatric Medicine",
+                              "Geriatric Medicine",
+                              "Hepatology",
+                            ]
+                          : [
+                              "Clinical Nutrition & Medical Dietetics",
+                              "Diabetes & Insulin Resistance Protocol",
+                              "Cardiovascular & Lipid Optimization",
+                              "Renal & Kidney Health Nutrition",
+                              "Gastrointestinal, IBS & Gut Microbiome",
+                              "Pediatric & Child Clinical Nutrition",
+                              "Oncology & Immunonutrition",
+                              "Bariatric & Weight Management",
+                              "Sports & Performance Nutrition",
+                              "Autoimmune & Anti-Inflammatory Protocols",
+                              "Geriatric & Sarcopenia Nutrition",
+                            ]
+                      }
                     />
-                  </div>
+                  )}
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: selectedRole === "HOTEL" ? "1fr" : "1fr 1fr", gap: "1rem" }}>
+                <div>
+                  <label className="form-label">Hospital / Clinic / Kitchen Name</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    value={formData.hospitalOrClinic}
+                    onChange={(e) => setFormData({ ...formData, hospitalOrClinic: e.target.value })}
+                    placeholder="e.g. Boston Medical Center"
+                    style={{ width: "100%" }}
+                  />
+                </div>
+
+                <div>
+                  <label className="form-label">Years of Clinical Experience</label>
+                  <input
+                    type="number"
+                    min="0"
+                    className="form-input"
+                    value={formData.yearsExperience}
+                    onChange={(e) => setFormData({ ...formData, yearsExperience: e.target.value })}
+                    placeholder="e.g. 8"
+                    style={{ width: "100%" }}
+                  />
+                </div>
+
+                {selectedRole !== "HOTEL" && (
                   <div>
-                    <label className="form-label">Years of Clinical Experience</label>
+                    <label className="form-label">Consultation Fee ($) *</label>
                     <input
                       type="number"
                       min="0"
+                      step="5"
+                      required
                       className="form-input"
-                      value={formData.yearsExperience}
-                      onChange={(e) => setFormData({ ...formData, yearsExperience: e.target.value })}
-                      placeholder="e.g. 8"
+                      placeholder={selectedRole === "DOCTOR" ? "e.g. 150" : "e.g. 75"}
+                      value={formData.consultationFee}
+                      onChange={(e) => setFormData({ ...formData, consultationFee: e.target.value })}
+                      style={{ width: "100%" }}
                     />
                   </div>
-                  {selectedRole !== "HOTEL" && (
-                    <div>
-                      <label className="form-label">Consultation Fee ($) *</label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="5"
-                        required
-                        className="form-input"
-                        placeholder={selectedRole === "DOCTOR" ? "e.g. 150" : "e.g. 75"}
-                        value={formData.consultationFee}
-                        onChange={(e) => setFormData({ ...formData, consultationFee: e.target.value })}
-                      />
-                    </div>
-                  )}
-                </div>
+                )}
 
                 {selectedRole !== "HOTEL" && (
                   <div>

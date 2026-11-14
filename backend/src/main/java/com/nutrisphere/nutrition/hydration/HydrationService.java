@@ -38,6 +38,10 @@ public class HydrationService {
         return waterLogRepo.findByPatientUserIdAndLogDateOrderByLogTime(patientUserId, LocalDate.now());
     }
 
+    public List<WaterLog> getLogsForRange(Long patientUserId, LocalDate startDate, LocalDate endDate) {
+        return waterLogRepo.findByPatientUserIdAndLogDateBetweenOrderByLogDateAscLogTimeAsc(patientUserId, startDate, endDate);
+    }
+
     public HydrationSummaryResponse getSummary(Long patientUserId, LocalDate date) {
         HydrationSummaryResponse r = new HydrationSummaryResponse();
         r.setDate(date);

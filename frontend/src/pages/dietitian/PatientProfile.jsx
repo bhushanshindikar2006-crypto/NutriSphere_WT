@@ -1,6 +1,6 @@
 import {  useState, useEffect  } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, User, Sparkles, Plus } from "lucide-react";
+import { ArrowLeft, User, Sparkles, Plus, Utensils } from "lucide-react";
 import RealityScoreGauge from "../../components/intelligence/RealityScoreGauge";
 import BarrierAnalysisCard from "../../components/intelligence/BarrierAnalysisCard";
 import DigitalTwinSummary from "../../components/intelligence/DigitalTwinSummary";
@@ -58,7 +58,7 @@ export default function PatientProfile() {
   if (!patient) return <div className="glass-panel" style={{ padding: "2rem" }}>Patient not found.</div>;
 
   return (
-    <div style={{ maxWidth: "1100px", margin: "0 auto", display: "grid", gap: "1.5rem" }}>
+    <div style={{ maxWidth: "800px", margin: "0 auto", display: "grid", gap: "1.5rem" }}>
       <button
         onClick={() => navigate("/dietitian/patients")}
         className="btn btn-outline"
@@ -87,7 +87,14 @@ export default function PatientProfile() {
           </div>
         </div>
 
-        <div style={{ display: "flex", gap: "0.75rem" }}>
+        <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+          <button
+            onClick={() => navigate(`/dietitian/patients/${patient.userId || patient.id}/diet-plan`)}
+            className="btn btn-outline"
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", borderColor: "var(--primary)", color: "var(--primary)" }}
+          >
+            <Utensils size={16} /> Review Diet Plan
+          </button>
           <button
             onClick={() => navigate(`/dietitian/create-plan?patientId=${patient.userId || patient.id}`)}
             className="btn btn-outline"
