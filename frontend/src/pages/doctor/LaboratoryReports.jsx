@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import LaboratoryReportCard from "../../components/medical/LaboratoryReportCard";
 import LabValueTable from "../../components/medical/LabValueTable";
 import api from "../../services/api";
+import { normalizeLabReports } from "../../utils/labReports";
 
 export default function LaboratoryReports() {
   const navigate = useNavigate();
@@ -37,8 +38,8 @@ export default function LaboratoryReports() {
     }
     setLoading(true);
     try {
-      const res = await api.get(`/medical/laboratory?patientId=${selectedPatientId}`);
-      const items = res.data?.data || res.data || [];
+      const res = await api.get(`/medical/laboratory/patient/${selectedPatientId}`);
+      const items = normalizeLabReports(res.data?.data || res.data || []);
       setLabPanels(items);
       if (items.length > 0) setSelectedPanel(items[0]);
     } catch (_err) {

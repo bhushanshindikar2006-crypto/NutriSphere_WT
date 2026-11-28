@@ -121,7 +121,17 @@ public class DietPlanService {
     private DailyMealReviewHistoryRepository dailyReviewHistoryRepo;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.nutrition.requirements.RequirementRepository requirementRepo;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private DietPlanReviewRepository dietPlanReviewRepo;
+
+    /** First non-null of: explicit request value, patient's active requirement record, patient profile target. */
+    private static Double pick(Double requested, Double fromRequirement, Double fromProfile) {
+        if (requested != null) return requested;
+        if (fromRequirement != null) return fromRequirement;
+        return fromProfile;
+    }
 
     public void setDietitianPatientRepo(com.nutrisphere.assignment.DietitianPatientRepository repo) {
         this.dietitianPatientRepo = repo;
@@ -909,6 +919,20 @@ public class DietPlanService {
         throw new ForbiddenException("Only users with role DOCTOR, DIETITIAN, or ADMIN are authorized to review diet plans.");
     }
 
+    /** Only the plan's patient or its responsible dietitian may modify it. */
+    private void assertPlanModificationAccess(DietPlan plan, Long currentUserId) {
+        if (java.util.Objects.equals(plan.getPatientUserId(), currentUserId)) return;
+        if (java.util.Objects.equals(plan.getDietitianUserId(), currentUserId)) return;
+        throw new ForbiddenException("You are not allowed to modify this diet plan");
+    }
+
+    /** Unassigned plans can be claimed by the reviewing clinician; assigned plans only by their dietitian. */
+    private void assertPlanReviewAccess(DietPlan plan, Long clinicianUserId) {
+        if (plan.getDietitianUserId() != null && !plan.getDietitianUserId().equals(clinicianUserId)) {
+            throw new ForbiddenException("Only the plan's assigned dietitian can review this diet plan");
+        }
+    }
+
     @Transactional
     public DietPlanResponse approvePlan(Long planId, Long clinicianUserId, PlanApprovalRequest req) {
         DietPlan plan = planRepo.findById(planId)
@@ -918,6 +942,9 @@ public class DietPlanService {
             .orElseThrow(() -> new ResourceNotFoundException("Clinician user not found with ID: " + clinicianUserId));
 
         assertClinicianCanReview(clinician, plan);
+        if (plan.getDietitianUserId() == null && clinician.getRole() == Role.DIETITIAN) {
+            plan.setDietitianUserId(clinicianUserId);
+        }
 
         DietPlanStatus fromStatus = plan.getStatus();
         plan.setStatus(DietPlanStatus.APPROVED);
@@ -932,10 +959,14 @@ public class DietPlanService {
 
         if (clinician.getRole() == Role.DOCTOR) {
             plan.setDoctorReviewStatus("APPROVED");
-            plan.setDoctorNotes((plan.getDoctorNotes() != null ? plan.getDoctorNotes() + "\n\n" : "") + "Doctor Approval: " + approvalNotes);
+            plan.setDoctorNotes((plan.getDoctorNotes() != null ? plan.getDoctorNotes() + "
+
+" : "") + "Doctor Approval: " + approvalNotes);
         } else if (clinician.getRole() == Role.DIETITIAN) {
             plan.setDietitianReviewStatus("APPROVED");
-            plan.setDietitianNotes((plan.getDietitianNotes() != null ? plan.getDietitianNotes() + "\n\n" : "") + "Dietitian Approval: " + approvalNotes);
+            plan.setDietitianNotes((plan.getDietitianNotes() != null ? plan.getDietitianNotes() + "
+
+" : "") + "Dietitian Approval: " + approvalNotes);
         }
         plan = planRepo.save(plan);
         final Long currentApprovedId = plan.getId();
@@ -1058,6 +1089,9 @@ public class DietPlanService {
             .orElseThrow(() -> new ResourceNotFoundException("Clinician user not found with ID: " + clinicianUserId));
 
         assertClinicianCanReview(clinician, plan);
+        if (plan.getDietitianUserId() == null && clinician.getRole() == Role.DIETITIAN) {
+            plan.setDietitianUserId(clinicianUserId);
+        }
 
         DietPlanStatus fromStatus = plan.getStatus();
         plan.setStatus(DietPlanStatus.REJECTED);
@@ -1568,27 +1602,25 @@ public class DietPlanService {
     @Transactional
     public DietPlanResponse updatePlan(Long planId, Long userId, DietPlanRequest req) {
         DietPlan plan = planRepo.findById(planId)
-            .orElseThrow(() -> new ResourceNotFoundException("Diet plan not found with ID: " + planId));
-
-        if (userId != null && !userId.equals(plan.getDietitianUserId()) && !userId.equals(plan.getPatientUserId())) {
-            throw new ForbiddenException("Cannot modify a plan that is not assigned to you");
-        }
+            .orElseThrow(() -> new ResourceNotFoundException("DietPlan", planId));
+        assertPlanModificationAccess(plan, userId);
         if (plan.getStatus() == DietPlanStatus.APPROVED) {
-            throw new BadRequestException("Approved diet plans are immutable. Regenerate a new plan instead.");
+            throw new BadRequestException("Approved diet plans are immutable; create a new plan version instead");
         }
 
-        if (req.getTitle() != null) plan.setTitle(req.getTitle());
+        if (req.getTitle() != null && !req.getTitle().isBlank()) plan.setTitle(req.getTitle());
         if (req.getDescription() != null) plan.setDescription(req.getDescription());
+        if (req.getStartDate() != null) plan.setStartDate(req.getStartDate());
+        if (req.getEndDate() != null) plan.setEndDate(req.getEndDate());
         if (req.getTargetCalories() != null) plan.setTargetCalories(req.getTargetCalories());
         if (req.getTargetProteinG() != null) plan.setTargetProteinG(req.getTargetProteinG());
         if (req.getTargetCarbsG() != null) plan.setTargetCarbsG(req.getTargetCarbsG());
         if (req.getTargetFatG() != null) plan.setTargetFatG(req.getTargetFatG());
         if (req.getTargetFiberG() != null) plan.setTargetFiberG(req.getTargetFiberG());
+        if (req.getTargetWaterMl() != null) plan.setTargetWaterMl(req.getTargetWaterMl());
         if (req.getNotes() != null) plan.setNotes(req.getNotes());
-
         plan.setVersion(plan.getVersion() != null ? plan.getVersion() + 1 : 2);
-        plan = planRepo.save(plan);
-        return toResponse(plan);
+        return toResponse(planRepo.save(plan));
     }
 
     public DietPlanResponse getPlanById(Long id) {
@@ -1712,6 +1744,8 @@ public class DietPlanService {
             throw new ForbiddenException("Meal does not belong to the specified plan");
         }
 
+        assertPlanModificationAccess(plan, userId);
+
         // Allergen Safety Check on meal items
         if (req.getItems() != null && !req.getItems().isEmpty() && allergenSafetyService != null) {
             PatientProfile profile = patientRepo.findByUserId(plan.getPatientUserId()).orElse(null);
@@ -1730,6 +1764,7 @@ public class DietPlanService {
             }
         }
 
+        if (req.getMealType() != null) meal.setMealType(req.getMealType());
         if (req.getMealName() != null) meal.setMealName(req.getMealName());
         if (req.getScheduledTime() != null) meal.setScheduledTime(req.getScheduledTime());
         if (req.getNotes() != null) meal.setNotes(req.getNotes());

@@ -55,6 +55,7 @@ export default function PlanApproval() {
       alert(err.response?.data?.message || "Failed to approve diet plan.");
     } finally {
       setProcessingId(null);
+
     }
   };
 
@@ -72,6 +73,7 @@ export default function PlanApproval() {
       alert(err.response?.data?.message || "Failed to reject diet plan.");
     } finally {
       setProcessingId(null);
+
     }
   };
 

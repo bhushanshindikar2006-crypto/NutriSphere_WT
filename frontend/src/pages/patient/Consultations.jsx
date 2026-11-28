@@ -55,7 +55,7 @@ export default function PatientConsultations() {
         status: "PENDING",
       });
       const created = res?.data || res;
-      setBookSuccess(`Consultation booked successfully! Your verification OTP is: ${created?.verificationOtp || created?.otp || "generated"}.`);
+      setBookSuccess(`Consultation booked! Your 4-digit verification code is: ${created?.verificationOtp || created?.otp || "generated"}.`);
       setShowBookModal(false);
       setBookForm({
         doctorId: doctors[0]?.userId || "",
@@ -65,7 +65,7 @@ export default function PatientConsultations() {
       fetchConsultations();
     } catch (err) {
       console.error("Booking error:", err);
-      alert(err.response?.data?.message || "Failed to book consultation. Please try again.");
+      alert(err.response?.data?.message || "Could not book the consultation. Please try again.");
     } finally {
       setBooking(false);
     }
@@ -344,7 +344,7 @@ Follow-up: ${c.followUpDate ? new Date(c.followUpDate).toLocaleDateString() : "A
                           boxShadow: "0 4px 12px rgba(245, 158, 11, 0.2)",
                         }}
                       >
-                        {c.verificationOtp || c.otp || "Pending Generation"}
+                        {c.verificationOtp || c.otp || "—"}
                       </div>
                     </div>
                   </div>
@@ -422,7 +422,7 @@ Follow-up: ${c.followUpDate ? new Date(c.followUpDate).toLocaleDateString() : "A
               </div>
 
               <div style={{ background: "#f8fafc", padding: "0.85rem", borderRadius: "8px", fontSize: "0.82rem", color: "#64748b" }}>
-                🔒 <strong>Verification OTP:</strong> Once scheduled, your unique 6-digit secure verification OTP will be issued to share with your physician during the appointment.
+                🔒 <strong>Verification OTP:</strong> Once scheduled, a unique 4-digit verification code will appear on this page. Share it with your physician during the appointment.
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "0.5rem" }}>

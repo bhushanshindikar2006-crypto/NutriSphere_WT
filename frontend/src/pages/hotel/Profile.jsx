@@ -12,6 +12,7 @@ import {
   CheckCircle2, 
   Building 
 } from "lucide-react";
+
 import api from "../../services/api";
 import Card from "../../components/common/Card";
 import StatusBadge from "../../components/common/StatusBadge";
@@ -126,6 +127,7 @@ export default function Profile() {
     );
   }
 
+
   return (
     <div style={{ maxWidth: "800px", margin: "0 auto", display: "grid", gap: "1.5rem" }}>
       {/* Header Banner */}
@@ -154,6 +156,7 @@ export default function Profile() {
               <Edit3 size={16} /> Edit Profile
             </button>
           )}
+
         </div>
       </div>
 

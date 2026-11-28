@@ -46,7 +46,7 @@ export default function Consultations() {
       setTimeout(() => setVerifySuccess(""), 4000);
     } catch (err) {
       console.error("OTP verification failed", err);
-      setOtpError(err.response?.data?.message || "Invalid OTP entered. Please ask patient for their 6-digit verification code.");
+      setOtpError(err.response?.data?.message || "Invalid OTP. Ask the patient for the code shown on their Consultations page.");
     } finally {
       setVerifying(false);
     }
@@ -163,6 +163,10 @@ export default function Consultations() {
                     fontWeight: 700,
                   }}
                 />
+                <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "0.4rem", textAlign: "center" }}>
+                  Ask the patient for the 4-digit code shown on their Consultations page.
+                </div>
+
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "0.75rem" }}>

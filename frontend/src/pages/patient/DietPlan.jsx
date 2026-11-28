@@ -544,6 +544,7 @@ export default function DietPlan() {
           };
         }
         return m;
+
       }));
 
       fetchCalendarData(viewYear, viewMonth);
@@ -563,6 +564,7 @@ export default function DietPlan() {
   };
 
   // Save Meal Edit Details
+
   const handleSaveMealEdit = async (e) => {
     e.preventDefault();
     if (!editMealModal) return;

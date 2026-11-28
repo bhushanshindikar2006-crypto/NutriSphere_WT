@@ -407,6 +407,7 @@ export default function Progress() {
     );
   }
 
+
   return (
     <div style={{ maxWidth: "1240px", margin: "0 auto", display: "grid", gap: "1.75rem", paddingBottom: "4rem" }}>
       {/* 1. DASHBOARD HEADER & FILTERS */}

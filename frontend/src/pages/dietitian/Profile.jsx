@@ -91,6 +91,7 @@ export default function Profile() {
   };
 
   useEffect(() => {
+
     fetchProfile();
   }, [user]);
 
@@ -182,6 +183,7 @@ export default function Profile() {
               <Edit3 size={16} /> Edit Profile
             </button>
           )}
+
         </div>
       </div>
 

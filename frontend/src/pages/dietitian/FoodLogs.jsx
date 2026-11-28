@@ -30,7 +30,7 @@ export default function FoodLogs() {
     }
     setLoading(true);
     try {
-      const res = await api.get(`/food-logs?patientId=${selectedPatientId}`);
+      const res = await api.get(`/food-logs/range?from=${new Date(Date.now() - 29 * 864e5).toISOString().slice(0, 10)}&to=${new Date().toISOString().slice(0, 10)}&patientUserId=${selectedPatientId}`);
       setLogs(res.data?.data?.content || res.data?.data || res.data || []);
     } catch (_err) {
       setLogs([]);

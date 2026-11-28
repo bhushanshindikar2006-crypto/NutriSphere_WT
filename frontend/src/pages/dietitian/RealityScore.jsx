@@ -33,7 +33,7 @@ export default function RealityScore() {
     }
     setLoading(true);
     try {
-      const res = await api.get(`/intelligence/reality-score?patientId=${selectedPatientId}`);
+      const res = await api.get(`/reality-score/latest?patientUserId=${selectedPatientId}`);
       setScoreData(res.data?.data || res.data);
     } catch (_err) {
       setScoreData(null);
@@ -51,7 +51,7 @@ export default function RealityScore() {
   const handleRecalculate = async () => {
     setRecalculating(true);
     try {
-      await api.post(`/intelligence/reality-score/calculate?patientId=${selectedPatientId}`);
+      await api.post(`/reality-score/calculate?patientUserId=${selectedPatientId}`);
       await fetchScore();
     } catch (_err) {
       await fetchScore();

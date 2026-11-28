@@ -34,7 +34,7 @@ export default function MedicalReports() {
     }
     setLoading(true);
     try {
-      const res = await api.get(`/medical/reports?patientId=${selectedPatientId}`);
+      const res = await api.get(`/medical/reports/patient/${selectedPatientId}`);
       setReports(res.data?.data || res.data || []);
     } catch (_err) {
       setReports([]);

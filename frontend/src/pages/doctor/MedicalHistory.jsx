@@ -31,7 +31,7 @@ export default function MedicalHistory() {
     }
     setLoading(true);
     try {
-      const res = await api.get(`/medical/history?patientId=${selectedPatientId}`);
+      const res = await api.get(`/medical/history/patient/${selectedPatientId}`);
       setHistoryItems(res.data?.data || res.data || []);
     } catch (_err) {
       setHistoryItems([]);

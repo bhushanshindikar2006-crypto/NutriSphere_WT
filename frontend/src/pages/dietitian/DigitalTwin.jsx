@@ -31,7 +31,7 @@ export default function DigitalTwin() {
       }
       setLoading(true);
       try {
-        const res = await api.get(`/digital-twin?patientId=${selectedPatientId}`);
+        const res = await api.get(`/digital-twin/patient/${selectedPatientId}`);
         setTwinData(res.data?.data || res.data);
       } catch (_err) {
         setTwinData(null);

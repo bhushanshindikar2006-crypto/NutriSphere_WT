@@ -8,14 +8,15 @@ export default function EditDietPlan() {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     name: "",
-    dailyCaloriesTarget: 2000,
-    dailyProteinTarget: 130,
-    dailyCarbsTarget: 210,
-    dailyFatTarget: 65,
-    dailyWaterTarget: 2500,
+    dailyCaloriesTarget: "",
+    dailyProteinTarget: "",
+    dailyCarbsTarget: "",
+    dailyFatTarget: "",
+    dailyWaterTarget: "",
     notes: "",
-    status: "ACTIVE",
+    status: "",
   });
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -30,18 +31,19 @@ export default function EditDietPlan() {
         const plan = res.data?.data || res.data;
         if (plan) {
           setFormData({
-            name: plan.title || plan.name || "",
-            dailyCaloriesTarget: plan.targetCalories || plan.dailyCaloriesTarget || 2000,
-            dailyProteinTarget: plan.targetProteinG || plan.dailyProteinTarget || 130,
-            dailyCarbsTarget: plan.targetCarbsG || plan.dailyCarbsTarget || 210,
-            dailyFatTarget: plan.targetFatG || plan.dailyFatTarget || 65,
-            dailyWaterTarget: plan.targetWaterMl || plan.dailyWaterTarget || 2500,
-            notes: plan.notes || "",
-            status: plan.status || "ACTIVE",
+            name: plan.title ?? "",
+            dailyCaloriesTarget: plan.targetCalories ?? "",
+            dailyProteinTarget: plan.targetProteinG ?? "",
+            dailyCarbsTarget: plan.targetCarbsG ?? "",
+            dailyFatTarget: plan.targetFatG ?? "",
+            dailyWaterTarget: plan.targetWaterMl ?? "",
+            notes: plan.notes ?? "",
+            status: plan.status ?? "",
           });
         }
       } catch (err) {
-        console.error("Failed to load plan", err);
+        setError(err.response?.data?.message || "Could not load this diet plan.");
+
       } finally {
         setLoading(false);
       }
@@ -53,12 +55,22 @@ export default function EditDietPlan() {
     e.preventDefault();
     if (!id) return;
     setSaving(true);
+    const num = (v) => (v === "" || v == null ? null : Number(v));
     try {
-      await api.put(`/nutrition/diet-plans/${id}`, formData);
+      await api.put(`/nutrition/diet-plans/${id}`, {
+        title: formData.name,
+        targetCalories: num(formData.dailyCaloriesTarget),
+        targetProteinG: num(formData.dailyProteinTarget),
+        targetCarbsG: num(formData.dailyCarbsTarget),
+        targetFatG: num(formData.dailyFatTarget),
+        targetWaterMl: num(formData.dailyWaterTarget),
+        notes: formData.notes,
+      });
       navigate(`/dietitian/plans/${id}`);
     } catch (err) {
       console.error("Failed to update plan", err);
-      alert(err.response?.data?.message || "Failed to update plan");
+      setError(err.response?.data?.message || "Failed to save the diet plan.");
+
     } finally {
       setSaving(false);
     }
@@ -79,6 +91,9 @@ export default function EditDietPlan() {
       <h2>Edit Diet Plan</h2>
 
       <div className="glass-panel" style={{ padding: "2rem", borderRadius: "var(--radius-lg)" }}>
+        {error && (
+          <div style={{ color: "#EF4444", marginBottom: "1rem", fontSize: "0.9rem" }}>{error}</div>
+        )}
         <form onSubmit={handleSubmit} style={{ display: "grid", gap: "1.25rem" }}>
           <div>
             <label className="form-label">Plan Title</label>
