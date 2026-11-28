@@ -959,14 +959,10 @@ public class DietPlanService {
 
         if (clinician.getRole() == Role.DOCTOR) {
             plan.setDoctorReviewStatus("APPROVED");
-            plan.setDoctorNotes((plan.getDoctorNotes() != null ? plan.getDoctorNotes() + "
-
-" : "") + "Doctor Approval: " + approvalNotes);
+            plan.setDoctorNotes((plan.getDoctorNotes() != null ? plan.getDoctorNotes() + "\n\n" : "") + "Doctor Approval: " + approvalNotes);
         } else if (clinician.getRole() == Role.DIETITIAN) {
             plan.setDietitianReviewStatus("APPROVED");
-            plan.setDietitianNotes((plan.getDietitianNotes() != null ? plan.getDietitianNotes() + "
-
-" : "") + "Dietitian Approval: " + approvalNotes);
+            plan.setDietitianNotes((plan.getDietitianNotes() != null ? plan.getDietitianNotes() + "\n\n" : "") + "Dietitian Approval: " + approvalNotes);
         }
         plan = planRepo.save(plan);
         final Long currentApprovedId = plan.getId();
