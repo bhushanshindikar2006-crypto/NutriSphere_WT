@@ -11,7 +11,6 @@ import {
   CheckCircle2, 
   AlertCircle, 
   LogOut,
-  ChevronRight,
   Eye,
   EyeOff
 } from "lucide-react";

@@ -16,13 +16,7 @@ import {
   Calculator,
   FileText,
   ShieldAlert,
-  CreditCard,
-  Truck,
-  ShieldCheck,
-  Sparkles,
-  Target,
-  ChevronDown,
-  ArrowLeft
+  Target
 } from "lucide-react";
 
 export default function MainLayout() {

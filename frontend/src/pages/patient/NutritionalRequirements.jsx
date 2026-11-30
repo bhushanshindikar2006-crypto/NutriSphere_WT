@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { 
-  Target, 
   Flame, 
   Droplet, 
   Sparkles, 
@@ -12,13 +11,8 @@ import {
   CheckCircle2, 
   Info, 
   Dna, 
-  Heart, 
-  RefreshCw, 
-  Zap, 
-  ArrowLeft,
-  Calendar,
-  Layers,
-  FileText
+  Zap,
+  Calendar
 } from "lucide-react";
 import api from "../../services/api";
 

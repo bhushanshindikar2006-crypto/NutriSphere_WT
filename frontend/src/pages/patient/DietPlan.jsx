@@ -14,12 +14,8 @@ import {
   FileText,
   Edit2,
   Trash2,
-  Save,
   Plus,
   HeartPulse,
-  Droplet,
-  ShieldAlert,
-  Flame,
   ShieldCheck,
   Target
 } from "lucide-react";

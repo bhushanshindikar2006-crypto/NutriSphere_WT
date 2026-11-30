@@ -6,8 +6,6 @@ import {
   Edit3, 
   Droplet, 
   Flame, 
-  Target, 
-  ShieldAlert, 
   HeartPulse, 
   Activity, 
   Stethoscope, 
@@ -15,7 +13,6 @@ import {
   FileText, 
   Upload, 
   Calendar, 
-  Clock, 
   Pill, 
   Dna, 
   CheckCircle2, 
@@ -240,7 +237,9 @@ export default function Profile() {
         // Trigger AI analysis automatically on new upload
         try {
           await api.post(`/medical/laboratory/${reportId}/analyze`);
-        } catch (_aiErr) {}
+        } catch (_aiErr) {
+          // AI analysis is optional; the report upload already succeeded.
+        }
       }
 
       setUploadSuccess("Blood report uploaded and AI analysis initiated successfully!");

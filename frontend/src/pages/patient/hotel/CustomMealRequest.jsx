@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Utensils, CheckCircle2, ArrowLeft, Send, Sparkles, AlertCircle } from "lucide-react";
+import { CheckCircle2, ArrowLeft, Send, Sparkles, AlertCircle } from "lucide-react";
 
 export default function CustomMealRequest() {
   const navigate = useNavigate();

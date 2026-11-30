@@ -12,12 +12,10 @@ import {
   Target,
   Activity,
   HeartPulse,
-  Droplet,
   ShieldAlert,
   Sparkles,
   Save,
-  ArrowRight,
-  Info
+  ArrowRight
 } from "lucide-react";
 import api from "../../services/api";
 
