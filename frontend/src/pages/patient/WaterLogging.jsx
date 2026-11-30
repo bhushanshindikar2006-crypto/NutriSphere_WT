@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
-import { Droplets, Plus, Edit2, Trash2, Check, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { Droplets, Edit2, Trash2, Check, X, ChevronLeft, ChevronRight, Settings } from "lucide-react";
 import { waterLogService } from "../../services/waterLogService";
-
-const DEFAULT_TARGET_ML = 2500;
+import WaterGlassWidget from "../../components/nutrition/WaterGlassWidget";
+import WaterSettingsModal from "../../components/nutrition/WaterSettingsModal";
+import { loadWaterSettings, saveWaterSettings, formatAmount, unitLabel, unitToMl } from "../../utils/waterSettings";
 
 // Local YYYY-MM-DD (toISOString would shift the date for timezones ahead of UTC, e.g. IST).
 const toLocalDateString = (d) => {
@@ -22,14 +23,15 @@ export default function WaterLogging() {
   const today = toLocalDateString(new Date());
   const [selectedDate, setSelectedDate] = useState(today);
   const [logs, setLogs] = useState([]);
-  const [targetMl, setTargetMl] = useState(DEFAULT_TARGET_ML);
-  const [customMl, setCustomMl] = useState("");
+  const [planTargetMl, setPlanTargetMl] = useState(0);
+  const [settings, setSettings] = useState(loadWaterSettings);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   const [editingId, setEditingId] = useState(null);
-  const [editForm, setEditForm] = useState({ amountMl: "", logTime: "", notes: "" });
+  const [editForm, setEditForm] = useState({ amount: "", logTime: "", notes: "" });
   const [savingEdit, setSavingEdit] = useState(false);
 
   const isToday = selectedDate === today;
@@ -43,8 +45,7 @@ export default function WaterLogging() {
         waterLogService.getWaterSummary(date).catch(() => null),
       ]);
       setLogs(logsRes.data?.data || []);
-      const target = summaryRes?.data?.data?.targetMl;
-      setTargetMl(target && target > 0 ? target : DEFAULT_TARGET_ML);
+      setPlanTargetMl(Number(summaryRes?.data?.data?.targetMl) || 0);
     } catch (err) {
       console.error("Failed to load water logs", err);
       setError("Failed to load hydration entries.");
@@ -58,26 +59,48 @@ export default function WaterLogging() {
     fetchWater(selectedDate);
   }, [selectedDate, fetchWater]);
 
-  const todayTotal = logs.reduce((acc, log) => acc + amountOf(log), 0);
-  const pct = Math.min(100, Math.round((todayTotal / targetMl) * 100));
+  const totalMl = logs.reduce((acc, log) => acc + amountOf(log), 0);
+  const { unit } = settings;
 
-  const handleAddWater = async (amount) => {
-    const ml = Number(amount);
-    if (!ml || ml <= 0) return;
+  const updateSettings = (next) => {
+    setSettings(next);
+    saveWaterSettings(next);
+  };
+
+  // Positive delta logs a new entry; negative delta removes water from the most recent entries.
+  const handleChangeWater = async (deltaMl) => {
+    if (!deltaMl || submitting) return;
     setSubmitting(true);
     setError("");
     try {
-      await waterLogService.logWater({
-        amountMl: ml,
-        logDate: selectedDate,
-        logTime: isToday ? currentTimeHHmm() : "12:00",
-      });
-      await fetchWater(selectedDate);
-      setCustomMl("");
+      if (deltaMl > 0) {
+        await waterLogService.logWater({
+          amountMl: deltaMl,
+          logDate: selectedDate,
+          logTime: isToday ? currentTimeHHmm() : "12:00",
+        });
+      } else {
+        let remaining = -deltaMl;
+        const newestFirst = [...logs].sort((a, b) =>
+          String(b.logTime || "").localeCompare(String(a.logTime || "")) || (b.id || 0) - (a.id || 0)
+        );
+        for (const log of newestFirst) {
+          if (remaining <= 0) break;
+          const amt = amountOf(log);
+          if (amt <= remaining + 0.5) {
+            await waterLogService.deleteWaterLog(log.id);
+            remaining -= amt;
+          } else {
+            await waterLogService.updateWaterLog(log.id, { amountMl: Math.round(amt - remaining) });
+            remaining = 0;
+          }
+        }
+      }
     } catch (err) {
-      console.error("Failed to log water", err);
-      setError(err.response?.data?.message || "Failed to log hydration.");
+      console.error("Failed to update hydration", err);
+      setError(err.response?.data?.message || "Failed to update hydration.");
     } finally {
+      await fetchWater(selectedDate);
       setSubmitting(false);
     }
   };
@@ -85,16 +108,16 @@ export default function WaterLogging() {
   const handleStartEdit = (log) => {
     setEditingId(log.id);
     setEditForm({
-      amountMl: amountOf(log) || 250,
+      amount: formatAmount(amountOf(log), unit),
       logTime: formatTime(log.logTime),
       notes: log.notes || "",
     });
   };
 
   const handleSaveEdit = async (id) => {
-    const ml = Number(editForm.amountMl);
+    const ml = Math.round(unitToMl(Number(editForm.amount), unit));
     if (!ml || ml <= 0) {
-      setError("Amount must be greater than 0 mL.");
+      setError("Amount must be greater than 0.");
       return;
     }
     setSavingEdit(true);
@@ -140,81 +163,43 @@ export default function WaterLogging() {
 
       {error && <div className="alert alert-error">{error}</div>}
 
-      {/* Progress Card */}
-      <div className="glass-panel" style={{ padding: "2rem", borderRadius: "var(--radius-lg)", textAlign: "center" }}>
-        <div style={{ display: "inline-flex", padding: "1rem", borderRadius: "50%", background: "rgba(59, 130, 246, 0.1)", color: "#3B82F6", marginBottom: "1rem" }}>
-          <Droplets size={40} />
-        </div>
-
-        <p className="text-muted" style={{ margin: "0 0 0.25rem 0", fontSize: "0.85rem", fontWeight: 600 }}>{dateLabel}</p>
-        <h3 style={{ fontSize: "2.25rem", margin: "0 0 0.25rem 0", color: "#3B82F6" }}>
-          {todayTotal} <span style={{ fontSize: "1.25rem", color: "var(--text-muted)", fontWeight: 400 }}>/ {targetMl} mL</span>
-        </h3>
-        <p className="text-muted" style={{ margin: 0, fontSize: "0.9rem" }}>
-          {pct}% of daily target reached
-        </p>
-
-        <div style={{ height: "10px", background: "var(--border-color)", borderRadius: "5px", overflow: "hidden", margin: "1.5rem 0 1rem 0" }}>
-          <div
-            style={{
-              height: "100%",
-              width: `${pct}%`,
-              background: "linear-gradient(90deg, #3B82F6, #60A5FA)",
-              borderRadius: "5px",
-              transition: "width 0.4s ease",
-            }}
-          />
-        </div>
-      </div>
-
-      {/* Quick Add Buttons */}
-      <div className="glass-panel" style={{ padding: "1.5rem", borderRadius: "var(--radius-lg)" }}>
-        <h4 style={{ margin: "0 0 1rem 0" }}>
-          Quick Add Hydration {!isToday && <span className="text-muted" style={{ fontWeight: 400, fontSize: "0.85rem" }}>({dateLabel})</span>}
-        </h4>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "1rem", marginBottom: "1.25rem" }}>
-          {[
-            { label: "Glass (250 mL)", amount: 250 },
-            { label: "Bottle (500 mL)", amount: 500 },
-            { label: "Flask (750 mL)", amount: 750 },
-          ].map((item) => (
-            <button
-              key={item.amount}
-              className="btn btn-outline"
-              disabled={submitting}
-              onClick={() => handleAddWater(item.amount)}
-              style={{ padding: "1rem", display: "flex", flexDirection: "column", alignItems: "center", gap: "0.25rem" }}
-            >
-              <Droplets size={20} color="#3B82F6" />
-              <strong style={{ fontSize: "0.9rem" }}>+{item.amount} mL</strong>
-              <span className="text-muted" style={{ fontSize: "0.75rem" }}>{item.label}</span>
-            </button>
-          ))}
-        </div>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            handleAddWater(customMl);
-          }}
-          style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}
-        >
-          <input
-            type="number"
-            min="1"
-            className="input-field"
-            placeholder="Custom amount in mL (e.g. 350)"
-            value={customMl}
-            onChange={(e) => setCustomMl(e.target.value)}
-            style={{ flex: 1, minWidth: "180px" }}
-          />
-          <button type="submit" className="btn btn-primary" disabled={submitting || !customMl}>
-            <Plus size={16} /> Add Custom
+      {settings.showWidget ? (
+        <WaterGlassWidget
+          totalMl={totalMl}
+          planTargetMl={planTargetMl}
+          settings={settings}
+          busy={submitting || loading}
+          onChangeWater={handleChangeWater}
+          onAddCustom={handleChangeWater}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onDismissBanner={() => updateSettings({ ...settings, showInfoBanner: false })}
+        />
+      ) : (
+        <div className="glass-panel" style={{ padding: "1rem 1.5rem", borderRadius: "var(--radius-lg)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem", flexWrap: "wrap" }}>
+          <span className="text-muted">
+            Water widget is hidden. {dateLabel}: {formatAmount(totalMl, unit)} {unitLabel(unit)} logged.
+          </span>
+          <button type="button" className="btn btn-outline" onClick={() => setSettingsOpen(true)}>
+            <Settings size={16} /> Water Settings
           </button>
-        </form>
-      </div>
+        </div>
+      )}
+
+      {!isToday && settings.showWidget && (
+        <p className="text-muted" style={{ margin: "-0.75rem 0 0 0", fontSize: "0.8rem" }}>
+          Showing {dateLabel}. Glasses you add or remove apply to this day.
+        </p>
+      )}
+
+      <WaterSettingsModal
+        isOpen={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        settings={settings}
+        onSave={updateSettings}
+      />
 
       {/* Update Water Logs */}
+      {settings.showEntries && (
       <div className="glass-panel" style={{ padding: "1.5rem", borderRadius: "var(--radius-lg)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1rem" }}>
           <div>
@@ -291,16 +276,16 @@ export default function WaterLogging() {
                     }}
                   >
                     <label style={{ display: "grid", gap: "0.2rem", fontSize: "0.75rem", color: "#64748b" }}>
-                      Amount (mL)
+                      Amount ({unitLabel(unit)})
                       <input
                         type="number"
-                        min="1"
-                        step="10"
+                        min="0"
+                        step="any"
                         required
                         className="form-input"
                         style={{ width: "110px" }}
-                        value={editForm.amountMl}
-                        onChange={(e) => setEditForm({ ...editForm, amountMl: e.target.value })}
+                        value={editForm.amount}
+                        onChange={(e) => setEditForm({ ...editForm, amount: e.target.value })}
                         autoFocus
                       />
                     </label>
@@ -361,7 +346,10 @@ export default function WaterLogging() {
                   <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", minWidth: 0 }}>
                     <Droplets size={16} color="#3B82F6" />
                     <div style={{ minWidth: 0 }}>
-                      <span style={{ fontWeight: 600 }}>{amountOf(log)} mL</span>
+                      <span style={{ fontWeight: 600 }}>
+                        {formatAmount(amountOf(log), unit)} {unitLabel(unit)}
+                        {unit !== "ml" && <span className="text-muted" style={{ fontWeight: 400, fontSize: "0.8rem" }}> ({Math.round(amountOf(log))} mL)</span>}
+                      </span>
                       {log.notes && (
                         <div className="text-muted" style={{ fontSize: "0.78rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           {log.notes}
@@ -397,6 +385,7 @@ export default function WaterLogging() {
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }
