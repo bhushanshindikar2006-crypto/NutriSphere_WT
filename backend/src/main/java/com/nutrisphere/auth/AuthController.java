@@ -53,7 +53,7 @@ public class AuthController {
             @Valid @RequestBody ForgotPasswordRequest req) {
         authService.forgotPassword(req.getEmail());
         return ApiResponse.success(
-            "If account exists, reset instructions will be handled separately",
+            "If the account exists, a password reset link has been sent to the email address",
             null
         );
     }
@@ -70,6 +70,16 @@ public class AuthController {
             @Valid @RequestBody VerifyEmailRequest req) {
         authService.verifyEmail(req.getToken());
         return ApiResponse.success("Email verified", null);
+    }
+
+    @PostMapping("/resend-verification")
+    public ApiResponse<Void> resendVerification(
+            @Valid @RequestBody ResendVerificationRequest req) {
+        authService.resendVerification(req.getEmail());
+        return ApiResponse.success(
+            "If the account exists and is not yet verified, a new verification email has been sent",
+            null
+        );
     }
 
     @GetMapping("/me")

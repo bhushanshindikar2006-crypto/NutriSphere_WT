@@ -50,6 +50,8 @@ class AuthServiceTest {
     private DietitianRepository dietitianRepository;
     @Mock
     private HotelRepository hotelRepository;
+    @Mock
+    private com.nutrisphere.notification.EmailService emailService;
 
     private AuthService authService;
 
@@ -65,7 +67,8 @@ class AuthServiceTest {
             patientRepository,
             doctorRepository,
             dietitianRepository,
-            hotelRepository
+            hotelRepository,
+            emailService
         );
     }
 
@@ -85,17 +88,21 @@ class AuthServiceTest {
         });
         when(userRepository.existsByEmail("patient@example.com")).thenReturn(false);
         when(passwordEncoder.encode("Password@123")).thenReturn("encodedPassword");
-        when(jwtService.generateRefreshToken("patient@example.com")).thenReturn("refresh-token");
-        when(jwtService.generateToken(eq("patient@example.com"), anyMap())).thenReturn("access-token");
 
         TokenResponse response = authService.register(req);
 
         assertNotNull(response);
-        assertEquals("access-token", response.getAccessToken());
-        assertEquals("refresh-token", response.getRefreshToken());
+        assertNull(response.getAccessToken()); // must verify email before receiving tokens
+        assertEquals("VERIFICATION_REQUIRED", response.getStatus());
         assertEquals(Role.PATIENT, response.getRole());
 
-        verify(userRepository, times(2)).save(any(User.class));
+        ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(userCaptor.capture());
+        User saved = userCaptor.getValue();
+        assertFalse(saved.isEmailVerified());
+        assertNotNull(saved.getEmailVerifyToken());
+        assertNotNull(saved.getEmailVerifyExpires());
+        verify(emailService).sendVerificationEmail("patient@example.com", "John", saved.getEmailVerifyToken());
         verify(patientRepository, times(1)).save(any());
         verify(auditService, times(1)).log(any(), eq("REGISTER"), eq("USER"), any(), anyString());
     }
@@ -216,6 +223,7 @@ class AuthServiceTest {
             .lastName("User")
             .role(Role.PATIENT)
             .status(Status.ACTIVE)
+            .emailVerified(true)
             .build();
         user.setId(5L);
 
@@ -404,5 +412,79 @@ class AuthServiceTest {
 
         when(userRepository.findById(99L)).thenReturn(Optional.empty());
         assertThrows(ResourceNotFoundException.class, () -> authService.getMe(99L));
+    }
+
+    @Test
+    void registerPatient_EmailFailure_StillCreatesAccount() {
+        RegisterRequest req = new RegisterRequest();
+        req.setEmail("nomail@example.com");
+        req.setPassword("Password@123");
+        req.setFirstName("Nina");
+        req.setLastName("Mail");
+        req.setRole(Role.PATIENT);
+
+        when(userRepository.existsByEmail("nomail@example.com")).thenReturn(false);
+        when(passwordEncoder.encode(anyString())).thenReturn("encoded");
+        doThrow(new com.nutrisphere.notification.EmailDeliveryException("down", null))
+            .when(emailService).sendVerificationEmail(anyString(), anyString(), anyString());
+
+        TokenResponse response = authService.register(req);
+
+        assertEquals("VERIFICATION_REQUIRED", response.getStatus());
+        assertTrue(response.getMessage().contains("Resend"));
+        verify(patientRepository).save(any());
+    }
+
+    @Test
+    void login_UnverifiedEmail_ThrowsUnauthorized() {
+        LoginRequest req = new LoginRequest();
+        req.setEmail("new@example.com");
+        req.setPassword("Pass@123");
+
+        User user = User.builder()
+            .email("new@example.com")
+            .passwordHash("hash")
+            .status(Status.ACTIVE)
+            .emailVerified(false)
+            .build();
+
+        when(userRepository.findByEmail("new@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("Pass@123", "hash")).thenReturn(true);
+
+        UnauthorizedException ex = assertThrows(UnauthorizedException.class, () -> authService.login(req));
+        assertTrue(ex.getMessage().contains("verify your email"));
+        verify(authManager, never()).authenticate(any());
+    }
+
+    @Test
+    void verifyEmail_ExpiredToken_Throws() {
+        User user = User.builder().email("late@example.com").emailVerifyToken("old")
+            .emailVerifyExpires(LocalDateTime.now().minusHours(1)).build();
+        when(userRepository.findByEmailVerifyToken("old")).thenReturn(Optional.of(user));
+
+        assertThrows(BadRequestException.class, () -> authService.verifyEmail("old"));
+        assertFalse(user.isEmailVerified());
+    }
+
+    @Test
+    void resendVerification_IssuesNewTokenAndSendsEmail() {
+        User user = User.builder().email("again@example.com").firstName("Al").emailVerified(false)
+            .emailVerifyToken("first").build();
+        when(userRepository.findByEmail("again@example.com")).thenReturn(Optional.of(user));
+
+        authService.resendVerification("Again@Example.com ");
+
+        assertNotEquals("first", user.getEmailVerifyToken());
+        verify(emailService).sendVerificationEmail("again@example.com", "Al", user.getEmailVerifyToken());
+    }
+
+    @Test
+    void resendVerification_AlreadyVerified_DoesNothing() {
+        User user = User.builder().email("done@example.com").emailVerified(true).build();
+        when(userRepository.findByEmail("done@example.com")).thenReturn(Optional.of(user));
+
+        authService.resendVerification("done@example.com");
+
+        verifyNoInteractions(emailService);
     }
 }

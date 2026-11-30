@@ -84,4 +84,31 @@ class HydrationServiceTest {
         assertEquals(75.0, summary.getPercentComplete());
         assertEquals(2, summary.getLogCount());
     }
+
+    @Test
+    void updateWaterLog_OnlyAmount_KeepsOriginalDateAndTime() {
+        LocalDate yesterday = LocalDate.now().minusDays(1);
+        java.time.LocalTime morning = java.time.LocalTime.of(8, 30);
+        WaterLog existing = WaterLog.builder().patientUserId(1L).logDate(yesterday).logTime(morning).amountMl(250.0).build();
+        when(waterLogRepo.findById(9L)).thenReturn(Optional.of(existing));
+        when(waterLogRepo.save(any(WaterLog.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        WaterLogRequest req = new WaterLogRequest();
+        req.setAmountMl(400.0);
+        WaterLog result = service.updateWaterLog(9L, 1L, req);
+
+        assertEquals(400.0, result.getAmountMl());
+        assertEquals(yesterday, result.getLogDate());
+        assertEquals(morning, result.getLogTime());
+    }
+
+    @Test
+    void updateWaterLog_OtherPatient_Forbidden() {
+        WaterLog existing = WaterLog.builder().patientUserId(2L).logDate(LocalDate.now()).amountMl(250.0).build();
+        when(waterLogRepo.findById(9L)).thenReturn(Optional.of(existing));
+
+        WaterLogRequest req = new WaterLogRequest();
+        req.setAmountMl(400.0);
+        assertThrows(com.nutrisphere.exception.ForbiddenException.class, () -> service.updateWaterLog(9L, 1L, req));
+    }
 }

@@ -24,6 +24,14 @@ public class HydrationController {
         return ApiResponse.success(hydrationService.getTodayLogs(securityUtils.getCurrentUserId()));
     }
 
+    @GetMapping
+    @PreAuthorize("hasRole('PATIENT')")
+    public ApiResponse<java.util.List<WaterLog>> getLogsForDate(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        if (date == null) date = LocalDate.now();
+        return ApiResponse.success(hydrationService.getLogsForDate(securityUtils.getCurrentUserId(), date));
+    }
+
     @GetMapping("/summary")
     @PreAuthorize("hasRole('PATIENT')")
     public ApiResponse<HydrationSummaryResponse> getSummary(

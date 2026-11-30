@@ -5,25 +5,17 @@ import lombok.Data;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
+/**
+ * Request body for creating or updating a water log.
+ * Fields are left null when not supplied so that updates only change what the client sent.
+ */
 @Data
 public class WaterLogRequest {
-    private LocalDate logDate = LocalDate.now();
-    private LocalTime logTime = LocalTime.now();
+    private LocalDate logDate;
+    private LocalTime logTime;
 
     @JsonAlias({"amount", "waterAmount", "ml"})
     private Double amountMl;
 
     private String notes;
-
-    public LocalDate getLogDate() {
-        return logDate != null ? logDate : LocalDate.now();
-    }
-
-    public Double getAmountMl() {
-        return amountMl != null ? amountMl : 250.0;
-    }
-
-    public Double getAmount() {
-        return getAmountMl();
-    }
 }

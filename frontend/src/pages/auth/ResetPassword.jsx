@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import api from "../../services/api";
 import { CheckCircle, ArrowRight } from "lucide-react";
+import PasswordInput from "../../components/common/PasswordInput";
 
 export default function ResetPassword() {
   const [searchParams] = useSearchParams();
@@ -96,8 +97,7 @@ export default function ResetPassword() {
           <form onSubmit={handleSubmit}>
             <div className="form-group" style={{ marginBottom: "1.25rem" }}>
               <label className="form-label">New Password</label>
-              <input
-                type="password"
+              <PasswordInput
                 className="form-input"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -109,8 +109,7 @@ export default function ResetPassword() {
 
             <div className="form-group" style={{ marginBottom: "1.5rem" }}>
               <label className="form-label">Confirm New Password</label>
-              <input
-                type="password"
+              <PasswordInput
                 className="form-input"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}

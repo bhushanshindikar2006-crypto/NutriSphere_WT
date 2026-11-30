@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { useNavigate, Link, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Stethoscope, Apple, Utensils, User, ShieldCheck, Upload, CheckCircle2, AlertCircle } from "lucide-react";
 import * as authService from "../../services/authService";
 import api from "../../services/api";
 import SearchableSelect from "../../components/common/SearchableSelect";
+import PasswordInput from "../../components/common/PasswordInput";
 
 export default function Register() {
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const emailParam = searchParams.get("email") || "";
 
@@ -78,16 +78,17 @@ export default function Register() {
       };
 
       const res = await authService.register(payload);
+      const data = res?.data || {};
       if (selectedRole === "PATIENT") {
         setSuccessInfo({
-          title: "Registration Complete!",
-          message: "Your patient account is active. Redirecting to login...",
+          title: "Check Your Email",
+          message: data.message ||
+            `We sent a verification link to ${payload.email}. Open it to activate your account, then sign in.`,
         });
-        setTimeout(() => navigate("/login"), 1500);
       } else {
         setSuccessInfo({
           title: "Application Submitted for Review",
-          message: res?.message ||
+          message: data.message ||
             "Your credentials and license have been submitted. An administrator will verify your license before activating your account.",
         });
       }
@@ -287,8 +288,7 @@ export default function Register() {
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
               <div>
                 <label className="form-label">Password *</label>
-                <input
-                  type="password"
+                <PasswordInput
                   className="form-input"
                   required
                   minLength={6}
@@ -299,8 +299,7 @@ export default function Register() {
               </div>
               <div>
                 <label className="form-label">Confirm Password *</label>
-                <input
-                  type="password"
+                <PasswordInput
                   className="form-input"
                   required
                   minLength={6}
