@@ -1,6 +1,7 @@
 package com.nutrisphere.notification;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class EmailService {
     private final JavaMailSender mailSender;
 
@@ -23,7 +25,7 @@ public class EmailService {
 
     public void sendVerificationEmail(String recipient, String firstName, String token) {
         String link = verificationUrl + "?token=" + token;
-        send(
+        send(link,
             recipient,
             "Verify your NutriSphere email",
             "Hello " + firstName + ",\n\n"
@@ -36,7 +38,7 @@ public class EmailService {
 
     public void sendPasswordResetEmail(String recipient, String firstName, String token) {
         String link = passwordResetUrl + "?token=" + token;
-        send(
+        send(link,
             recipient,
             "Reset your NutriSphere password",
             "Hello " + firstName + ",\n\n"
@@ -48,7 +50,7 @@ public class EmailService {
         );
     }
 
-    private void send(String recipient, String subject, String body) {
+    private void send(String link, String recipient, String subject, String body) {
         try {
             SimpleMailMessage message = new SimpleMailMessage();
             message.setFrom(from);
@@ -57,6 +59,8 @@ public class EmailService {
             message.setText(body);
             mailSender.send(message);
         } catch (MailException | IllegalArgumentException ex) {
+            // Log the link so local development keeps working when SMTP is not configured.
+            log.warn("Email '{}' to {} could not be sent ({}). Link: {}", subject, recipient, ex.getMessage(), link);
             throw new EmailDeliveryException("Unable to deliver email", ex);
         }
     }

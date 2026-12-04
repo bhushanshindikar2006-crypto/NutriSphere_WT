@@ -2,6 +2,8 @@ import { useState, useContext } from "react";
 import { AuthContext } from "../../context/AuthContext";
 import { useNavigate, Link } from "react-router-dom";
 import { ArrowRight, Lock, Mail } from "lucide-react";
+import api from "../../services/api";
+import PasswordInput from "../../components/common/PasswordInput";
 
 export default function Login() {
   const { login } = useContext(AuthContext);
@@ -9,16 +11,32 @@ export default function Login() {
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [resendState, setResendState] = useState({ sending: false, message: "" });
+
+  const handleResendVerification = async () => {
+    setResendState({ sending: true, message: "" });
+    try {
+      const res = await api.post("/auth/resend-verification", { email: formData.email });
+      setResendState({ sending: false, message: res.data?.message || "Verification email sent. Please check your inbox." });
+    } catch (err) {
+      setResendState({ sending: false, message: err.response?.data?.message || "Could not resend the verification email." });
+    }
+  };
 
   const handleSubmit = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     setError("");
+    setNeedsVerification(false);
+    setResendState({ sending: false, message: "" });
     setIsLoading(true);
     try {
       await login(formData.email, formData.password);
       navigate("/");
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to sign in. Please verify your credentials.");
+      const message = err.response?.data?.message || "Failed to sign in. Please verify your credentials.";
+      setError(message);
+      setNeedsVerification(/verify your email/i.test(message));
     } finally {
       setIsLoading(false);
     }
@@ -72,6 +90,25 @@ export default function Login() {
         {error && (
           <div className="alert alert-error" style={{ marginBottom: "1.25rem" }}>
             {error}
+            {needsVerification && (
+              <div style={{ marginTop: "0.6rem" }}>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={handleResendVerification}
+                  disabled={resendState.sending || !formData.email}
+                  style={{ fontSize: "0.82rem", padding: "0.4rem 0.8rem" }}
+                >
+                  {resendState.sending ? "Sending..." : "Resend verification email"}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {resendState.message && (
+          <div className="alert alert-success" style={{ marginBottom: "1.25rem" }}>
+            {resendState.message}
           </div>
         )}
 
@@ -99,8 +136,7 @@ export default function Login() {
                 Forgot Password?
               </Link>
             </div>
-            <input
-              type="password"
+            <PasswordInput
               className="form-input"
               value={formData.password}
               onChange={(e) => setFormData({ ...formData, password: e.target.value })}

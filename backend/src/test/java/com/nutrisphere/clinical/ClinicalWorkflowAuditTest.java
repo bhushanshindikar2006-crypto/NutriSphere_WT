@@ -86,7 +86,7 @@ public class ClinicalWorkflowAuditTest {
         AuthService authService = new AuthService(
                 userRepository, passwordEncoder, jwtService, authManager,
                 userMapper, auditService, patientRepository, doctorRepository,
-                dietitianRepository, hotelRepository
+                dietitianRepository, hotelRepository, mock(com.nutrisphere.notification.EmailService.class)
         );
 
         RegisterRequest req = new RegisterRequest();
@@ -103,13 +103,12 @@ public class ClinicalWorkflowAuditTest {
             u.setId(101L);
             return u;
         });
-        when(jwtService.generateToken(any(), any())).thenReturn("mock_token");
-        when(jwtService.generateRefreshToken(any())).thenReturn("mock_refresh");
-
         var response = authService.register(req);
 
         assertNotNull(response);
-        assertEquals("mock_token", response.getAccessToken());
+        // Account is ACTIVE immediately (no admin review) but tokens are only issued after email verification
+        assertEquals("VERIFICATION_REQUIRED", response.getStatus());
+        assertNull(response.getAccessToken());
         verify(userRepository, atLeastOnce()).save(argThat(u -> u.getStatus() == Status.ACTIVE && u.getRole() == Role.PATIENT));
         verify(patientRepository).save(any());
     }
@@ -120,7 +119,7 @@ public class ClinicalWorkflowAuditTest {
         AuthService authService = new AuthService(
                 userRepository, passwordEncoder, jwtService, authManager,
                 userMapper, auditService, patientRepository, doctorRepository,
-                dietitianRepository, hotelRepository
+                dietitianRepository, hotelRepository, mock(com.nutrisphere.notification.EmailService.class)
         );
 
         RegisterRequest docReq = new RegisterRequest();
@@ -153,7 +152,7 @@ public class ClinicalWorkflowAuditTest {
         AuthService authService = new AuthService(
                 userRepository, passwordEncoder, jwtService, authManager,
                 userMapper, auditService, patientRepository, doctorRepository,
-                dietitianRepository, hotelRepository
+                dietitianRepository, hotelRepository, mock(com.nutrisphere.notification.EmailService.class)
         );
 
         User pendingUser = buildUser(201L, "doc1@example.com", Role.DOCTOR, Status.PENDING);

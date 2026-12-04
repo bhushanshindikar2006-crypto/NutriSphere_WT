@@ -30,6 +30,9 @@ public class AuthService {
     private final com.nutrisphere.doctor.DoctorRepository doctorRepository;
     private final com.nutrisphere.dietitian.DietitianRepository dietitianRepository;
     private final com.nutrisphere.hotel.profile.HotelRepository hotelRepository;
+    private final com.nutrisphere.notification.EmailService emailService;
+
+    private static final String PROFESSIONAL_VERIFY_NOTE = " We have also sent a verification link to your email address - please confirm it.";
 
     @Transactional
     public TokenResponse register(RegisterRequest req) {
@@ -57,9 +60,12 @@ public class AuthService {
             .phoneNumber(req.getPhoneNumber())
             .role(targetRole)
             .status(initialStatus)
-            .emailVerified(true)
+            .emailVerified(false)
+            .emailVerifyToken(UUID.randomUUID().toString())
+            .emailVerifyExpires(LocalDateTime.now().plusHours(24))
             .build();
         userRepository.save(user);
+        boolean emailSent = trySendVerificationEmail(user);
 
         if (targetRole == Role.PATIENT) {
             com.nutrisphere.patient.PatientProfile patientProfile = com.nutrisphere.patient.PatientProfile.builder()
@@ -69,7 +75,17 @@ public class AuthService {
                 .build();
             patientRepository.save(patientProfile);
             auditService.log(user.getId(), "REGISTER", "USER", user.getId(), "User registered as PATIENT");
-            return generateTokenResponse(user);
+            return TokenResponse.builder()
+                .userId(user.getId())
+                .email(user.getEmail())
+                .firstName(user.getFirstName())
+                .lastName(user.getLastName())
+                .role(user.getRole())
+                .status("VERIFICATION_REQUIRED")
+                .message(emailSent
+                    ? "Account created. We sent a verification link to " + user.getEmail() + ". Please verify your email before signing in."
+                    : "Account created, but we could not send the verification email right now. Use 'Resend verification email' on the sign-in page.")
+                .build();
         } else if (targetRole == Role.DOCTOR) {
             com.nutrisphere.doctor.DoctorProfile docProfile = com.nutrisphere.doctor.DoctorProfile.builder()
                 .user(user)
@@ -93,7 +109,7 @@ public class AuthService {
                 .lastName(user.getLastName())
                 .role(user.getRole())
                 .status("PENDING")
-                .message("Medical Doctor registration submitted with license. An administrator must verify and approve your medical credentials before account activation.")
+                .message("Medical Doctor registration submitted with license. An administrator must verify and approve your medical credentials before account activation." + PROFESSIONAL_VERIFY_NOTE)
                 .build();
         } else if (targetRole == Role.DIETITIAN) {
             com.nutrisphere.dietitian.DietitianProfile dietProfile = com.nutrisphere.dietitian.DietitianProfile.builder()
@@ -118,7 +134,7 @@ public class AuthService {
                 .lastName(user.getLastName())
                 .role(user.getRole())
                 .status("PENDING")
-                .message("Clinical Dietitian registration submitted with professional credentials. An administrator must verify and approve your license before account activation.")
+                .message("Clinical Dietitian registration submitted with professional credentials. An administrator must verify and approve your license before account activation." + PROFESSIONAL_VERIFY_NOTE)
                 .build();
         } else if (targetRole == Role.HOTEL) {
             com.nutrisphere.hotel.profile.HotelProfile hotelProfile = com.nutrisphere.hotel.profile.HotelProfile.builder()
@@ -141,7 +157,7 @@ public class AuthService {
                 .lastName(user.getLastName())
                 .role(user.getRole())
                 .status("PENDING")
-                .message("Culinary Kitchen registration submitted with food safety license. An administrator must verify and approve your kitchen credentials before account activation.")
+                .message("Culinary Kitchen registration submitted with food safety license. An administrator must verify and approve your kitchen credentials before account activation." + PROFESSIONAL_VERIFY_NOTE)
                 .build();
         }
 
@@ -159,6 +175,13 @@ public class AuthService {
         }
         if (user.getStatus() == Status.SUSPENDED) {
             throw new UnauthorizedException("Your account has been suspended or rejected. Please contact platform administration.");
+        }
+
+        if (!user.isEmailVerified()) {
+            if (!passwordEncoder.matches(req.getPassword(), user.getPasswordHash())) {
+                throw new UnauthorizedException("Invalid email or password");
+            }
+            throw new UnauthorizedException("Please verify your email address before signing in. Check your inbox for the verification link.");
         }
 
         authManager.authenticate(new UsernamePasswordAuthenticationToken(email, req.getPassword()));
@@ -193,14 +216,43 @@ public class AuthService {
 
     @Transactional
     public void forgotPassword(String email) {
-        userRepository.findByEmail(email).ifPresent(user -> {
+        String normalized = email.trim().toLowerCase(java.util.Locale.ROOT);
+        userRepository.findByEmail(normalized).ifPresent(user -> {
             String token = UUID.randomUUID().toString();
             user.setPasswordResetToken(token);
             user.setPasswordResetExpires(LocalDateTime.now().plusHours(1));
             userRepository.save(user);
-            log.info("Password reset token for {}: {}", email, token);
-            // In production: send email with reset link
+            try {
+                emailService.sendPasswordResetEmail(user.getEmail(), user.getFirstName(), token);
+            } catch (com.nutrisphere.notification.EmailDeliveryException ex) {
+                log.warn("Could not send password reset email to {}: {}", user.getEmail(), ex.getMessage());
+            }
         });
+    }
+
+    @Transactional
+    public void resendVerification(String email) {
+        String normalized = email.trim().toLowerCase(java.util.Locale.ROOT);
+        User user = userRepository.findByEmail(normalized).orElse(null);
+        if (user == null || user.isEmailVerified()) {
+            return; // Do not reveal whether the account exists or is already verified
+        }
+        user.setEmailVerifyToken(UUID.randomUUID().toString());
+        user.setEmailVerifyExpires(LocalDateTime.now().plusHours(24));
+        userRepository.save(user);
+        if (!trySendVerificationEmail(user)) {
+            throw new BadRequestException("We could not send the verification email. Please try again later.");
+        }
+    }
+
+    private boolean trySendVerificationEmail(User user) {
+        try {
+            emailService.sendVerificationEmail(user.getEmail(), user.getFirstName(), user.getEmailVerifyToken());
+            return true;
+        } catch (com.nutrisphere.notification.EmailDeliveryException ex) {
+            log.warn("Could not send verification email to {}: {}", user.getEmail(), ex.getMessage());
+            return false;
+        }
     }
 
     @Transactional
@@ -221,9 +273,13 @@ public class AuthService {
     @Transactional
     public void verifyEmail(String token) {
         User user = userRepository.findByEmailVerifyToken(token)
-            .orElseThrow(() -> new BadRequestException("Invalid verification token"));
+            .orElseThrow(() -> new BadRequestException("Invalid or already used verification link"));
+        if (user.getEmailVerifyExpires() != null && user.getEmailVerifyExpires().isBefore(LocalDateTime.now())) {
+            throw new BadRequestException("Verification link has expired. Please request a new one from the sign-in page.");
+        }
         user.setEmailVerified(true);
         user.setEmailVerifyToken(null);
+        user.setEmailVerifyExpires(null);
         userRepository.save(user);
     }
 

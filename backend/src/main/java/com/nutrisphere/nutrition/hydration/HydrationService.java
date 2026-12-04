@@ -17,9 +17,9 @@ public class HydrationService {
 
     @Transactional
     public WaterLog logWater(Long patientUserId, WaterLogRequest req) {
-        LocalDate date = req.getLogDate();
+        LocalDate date = req.getLogDate() != null ? req.getLogDate() : LocalDate.now();
         LocalTime time = req.getLogTime() != null ? req.getLogTime() : LocalTime.now();
-        Double amount = req.getAmountMl() != null ? req.getAmountMl() : req.getAmount();
+        Double amount = req.getAmountMl() != null ? req.getAmountMl() : 250.0;
         if (amount == null || amount <= 0) {
             throw new com.nutrisphere.exception.BadRequestException("Water amount must be greater than zero");
         }
@@ -35,7 +35,11 @@ public class HydrationService {
     }
 
     public List<WaterLog> getTodayLogs(Long patientUserId) {
-        return waterLogRepo.findByPatientUserIdAndLogDateOrderByLogTime(patientUserId, LocalDate.now());
+        return getLogsForDate(patientUserId, LocalDate.now());
+    }
+
+    public List<WaterLog> getLogsForDate(Long patientUserId, LocalDate date) {
+        return waterLogRepo.findByPatientUserIdAndLogDateOrderByLogTime(patientUserId, date);
     }
 
     public List<WaterLog> getLogsForRange(Long patientUserId, LocalDate startDate, LocalDate endDate) {
@@ -63,8 +67,11 @@ public class HydrationService {
         if (!log.getPatientUserId().equals(patientUserId)) {
             throw new com.nutrisphere.exception.ForbiddenException("Cannot edit another patient's water log");
         }
-        Double amount = req.getAmountMl() != null ? req.getAmountMl() : req.getAmount();
-        if (amount != null && amount > 0) {
+        Double amount = req.getAmountMl();
+        if (amount != null) {
+            if (amount <= 0) {
+                throw new com.nutrisphere.exception.BadRequestException("Water amount must be greater than zero");
+            }
             log.setAmountMl(amount);
         }
         if (req.getNotes() != null) {

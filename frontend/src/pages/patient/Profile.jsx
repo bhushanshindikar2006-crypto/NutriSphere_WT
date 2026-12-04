@@ -382,7 +382,9 @@ export default function Profile() {
         // Trigger AI analysis automatically on new upload
         try {
           await api.post(`/medical/laboratory/${reportId}/analyze`);
-        } catch (_aiErr) { /* ignore */ }
+        } catch (_aiErr) {
+          // AI analysis is optional; the report upload already succeeded.
+        }
       }
 
       setUploadSuccess("Blood report uploaded and AI analysis initiated successfully!");
