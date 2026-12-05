@@ -30,6 +30,7 @@ export default function Profile() {
   const [isEditing, setIsEditing] = useState(searchParams.get("edit") === "true");
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
+  const [saveError, setSaveError] = useState("");
 
   const [formData, setFormData] = useState({
     firstName: "",
@@ -53,46 +54,24 @@ export default function Profile() {
         setFormData({
           firstName: p.firstName || user?.firstName || "",
           lastName: p.lastName || user?.lastName || "",
-          specialization: p.specialization || "Internal Medicine & Endocrinology",
+          specialization: p.specialization || "",
           hospital: p.hospitalName || p.hospital || "",
           hospitalName: p.hospitalName || p.hospital || "",
-          phone: p.phoneNumber || p.phone || user?.phoneNumber || "",
+          phone: p.phoneNumber || p.phone || "",
           consultationFee: p.consultationFee != null ? p.consultationFee : 800,
           bio: p.bio || "",
         });
       }
-    } catch (_err) {
-      const fallback = {
-        firstName: user?.firstName || "",
-        lastName: user?.lastName || "",
-        email: user?.email || "",
-        licenseNumber: user?.licenseNumber || "MCI-DOC-99120",
-        specialization: user?.specialization || "Internal Medicine & Endocrinology",
-        phone: user?.phone || "+91 98199 87654",
-        hospital: user?.hospital || "Fortis Medical Institute - Cardiology & Metabolism",
-        hospitalName: user?.hospital || "Fortis Medical Institute - Cardiology & Metabolism",
-        consultationFee: user?.consultationFee || 800,
-        bio: user?.bio || "Attending Physician specializing in metabolic syndrome, glycemic regulation, and cardiovascular prevention.",
-      };
-      setProfile(fallback);
-      setFormData({
-        firstName: fallback.firstName,
-        lastName: fallback.lastName,
-        specialization: fallback.specialization,
-        hospital: fallback.hospital,
-        hospitalName: fallback.hospitalName,
-        phone: fallback.phone,
-        consultationFee: fallback.consultationFee,
-        bio: fallback.bio,
-      });
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to load physician profile.");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-
     fetchProfile();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   useEffect(() => {
@@ -103,36 +82,33 @@ export default function Profile() {
     setIsEditing(mode);
     setSearchParams(mode ? { edit: "true" } : {});
     setSuccessMsg("");
+    setSaveError("");
   };
 
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
     setSuccessMsg("");
+    setSaveError("");
     try {
-      await api.put("/doctors/profile", {
+      const payload = {
         ...formData,
+        phoneNumber: formData.phone,
         hospitalName: formData.hospital || formData.hospitalName,
         consultationFee: Number(formData.consultationFee) || 0,
-      });
-      setProfile((prev) => ({
+      };
+      const res = await api.put("/doctors/profile", payload);
+      const updated = res.data?.data || res.data;
+      setProfile(updated || ((prev) => ({
         ...prev,
-        ...formData,
-        hospitalName: formData.hospital || formData.hospitalName,
-      }));
+        ...payload,
+      })));
       setSuccessMsg("Physician profile successfully updated.");
       setTimeout(() => {
         toggleEdit(false);
-      }, 1000);
-    } catch (_err) {
-      setProfile((prev) => ({
-        ...prev,
-        ...formData,
-      }));
-      setSuccessMsg("Profile saved locally.");
-      setTimeout(() => {
-        toggleEdit(false);
-      }, 1000);
+      }, 800);
+    } catch (err) {
+      setSaveError(err.response?.data?.message || "Failed to update physician profile. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -185,6 +161,12 @@ export default function Profile() {
 
         </div>
       </div>
+
+      {saveError && (
+        <div role="alert" style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", color: "#dc2626", padding: "0.85rem 1.25rem", borderRadius: "10px", fontSize: "0.875rem", fontWeight: 600 }}>
+          {saveError}
+        </div>
+      )}
 
       {successMsg && (
         <div style={{
@@ -333,7 +315,7 @@ export default function Profile() {
 
           {/* SINGLE COLUMN CLINICAL ATTRIBUTES */}
           <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", background: "#f8fafc", padding: "0.85rem 1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", background: "var(--ns-surface-alt)", padding: "0.85rem 1rem", borderRadius: "10px", border: "1px solid var(--ns-border-subtle)" }}>
               <Award size={18} color="var(--primary)" />
               <div style={{ display: "flex", flexDirection: "column" }}>
                 <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Medical Council Registration</span>
@@ -341,7 +323,7 @@ export default function Profile() {
               </div>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", background: "#f8fafc", padding: "0.85rem 1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", background: "var(--ns-surface-alt)", padding: "0.85rem 1rem", borderRadius: "10px", border: "1px solid var(--ns-border-subtle)" }}>
               <DollarSign size={18} color="var(--primary)" />
               <div style={{ display: "flex", flexDirection: "column" }}>
                 <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Consultation Fee</span>
@@ -351,15 +333,15 @@ export default function Profile() {
               </div>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", background: "#f8fafc", padding: "0.85rem 1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", background: "var(--ns-surface-alt)", padding: "0.85rem 1rem", borderRadius: "10px", border: "1px solid var(--ns-border-subtle)" }}>
               <Building size={18} color="var(--primary)" />
               <div style={{ display: "flex", flexDirection: "column" }}>
                 <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Affiliated Hospital / Center</span>
-                <strong style={{ fontSize: "0.95rem" }}>{profile?.hospitalName || profile?.hospital || "Fortis Medical Institute"}</strong>
+                <strong style={{ fontSize: "0.95rem" }}>{profile?.hospitalName || profile?.hospital || "Not specified"}</strong>
               </div>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", background: "#f8fafc", padding: "0.85rem 1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", background: "var(--ns-surface-alt)", padding: "0.85rem 1rem", borderRadius: "10px", border: "1px solid var(--ns-border-subtle)" }}>
               <Mail size={18} color="var(--primary)" />
               <div style={{ display: "flex", flexDirection: "column" }}>
                 <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Registered Email</span>
@@ -367,7 +349,7 @@ export default function Profile() {
               </div>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", background: "#f8fafc", padding: "0.85rem 1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", background: "var(--ns-surface-alt)", padding: "0.85rem 1rem", borderRadius: "10px", border: "1px solid var(--ns-border-subtle)" }}>
               <Phone size={18} color="var(--primary)" />
               <div style={{ display: "flex", flexDirection: "column" }}>
                 <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Clinic Phone</span>

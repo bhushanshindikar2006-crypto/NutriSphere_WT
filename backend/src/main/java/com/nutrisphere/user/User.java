@@ -1,5 +1,6 @@
 package com.nutrisphere.user;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.nutrisphere.common.BaseEntity;
 import com.nutrisphere.common.enums.Status;
 import jakarta.persistence.*;
@@ -15,6 +16,7 @@ public class User extends BaseEntity {
     @Column(nullable = false, unique = true)
     private String email;
 
+    @JsonIgnore
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
@@ -46,20 +48,38 @@ public class User extends BaseEntity {
     @Column(name = "last_login_at")
     private LocalDateTime lastLoginAt;
 
-    @Column(name = "refresh_token")
+    @JsonIgnore
+    @Column(name = "refresh_token", length = 512)
     private String refreshToken;
 
+    @JsonIgnore
     @Column(name = "password_reset_token")
     private String passwordResetToken;
 
     @Column(name = "password_reset_expires")
     private LocalDateTime passwordResetExpires;
 
+    @JsonIgnore
     @Column(name = "email_verify_token")
     private String emailVerifyToken;
 
     @Column(name = "email_verify_expires")
     private LocalDateTime emailVerifyExpires;
+
+    @JsonIgnore
+    @Column(name = "totp_secret")
+    private String totpSecret;
+
+    @Column(name = "totp_enabled", nullable = false)
+    @Builder.Default
+    private boolean totpEnabled = false;
+
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
+
+    @Column(name = "anonymized", nullable = false)
+    @Builder.Default
+    private boolean anonymized = false;
 
     public String getFullName() {
         return firstName + " " + lastName;

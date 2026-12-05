@@ -57,6 +57,17 @@ export default function AdminVerifications() {
     }
   };
 
+  const handleViewLicense = async (url) => {
+    try {
+      const cleaned = url.replace(/^\/?api/, "");
+      const res = await api.get(cleaned, { responseType: "blob" });
+      const blobUrl = URL.createObjectURL(res.data);
+      window.open(blobUrl, "_blank", "noopener,noreferrer");
+    } catch (err) {
+      setFeedback({ type: "error", text: err.response?.data?.message || "Could not open license file." });
+    }
+  };
+
   if (loading) return <div className="loading-screen">Loading License Verification Queue...</div>;
 
   return (
@@ -221,7 +232,7 @@ export default function AdminVerifications() {
                       Consultation Fee
                     </div>
                     <div style={{ color: "#e2e8f0" }}>
-                      ${app.consultationFee}
+                      ₹{app.consultationFee}
                     </div>
                   </div>
                 )}
@@ -244,14 +255,14 @@ export default function AdminVerifications() {
                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                   <FileText size={16} color="var(--primary)" />
                   <span style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>Submitted License File:</span>
-                  <a
-                    href={app.licenseDocumentUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{ color: "var(--primary)", textDecoration: "underline", fontSize: "0.85rem", display: "inline-flex", alignItems: "center", gap: "0.25rem" }}
+                  <button
+                    type="button"
+                    onClick={() => handleViewLicense(app.licenseDocumentUrl)}
+                    className="btn btn-outline btn-sm"
+                    style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
                   >
                     View Document Certificate <ExternalLink size={14} />
-                  </a>
+                  </button>
                 </div>
               )}
             </div>

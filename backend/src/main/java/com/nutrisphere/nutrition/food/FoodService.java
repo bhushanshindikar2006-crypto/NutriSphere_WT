@@ -3,6 +3,7 @@ package com.nutrisphere.nutrition.food;
 import com.nutrisphere.exception.ResourceNotFoundException;
 import com.nutrisphere.nutrition.food.dto.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,6 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service @RequiredArgsConstructor
 public class FoodService {
     private final FoodRepository foodRepository;
+
+    @Autowired(required = false)
+    private UserFavoriteFoodRepository favoriteFoodRepo;
 
     public Page<FoodResponse> search(String query, String category, int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("name"));
@@ -81,8 +85,69 @@ public class FoodService {
             .caloriesPer100g(req.getCaloriesPer100g()).proteinG(req.getProteinG())
             .carbsG(req.getCarbsG()).fatG(req.getFatG()).fiberG(req.getFiberG())
             .sugarG(req.getSugarG()).sodiumMg(req.getSodiumMg())
+            .source(req.getSource() != null && !req.getSource().isBlank() ? req.getSource() : "IFCT_2017")
+            .sourceVersion(req.getSourceVersion() != null && !req.getSourceVersion().isBlank() ? req.getSourceVersion() : "IFCT-2017-v1")
             .build();
         return toResponse(foodRepository.save(item));
+    }
+
+    @Transactional
+    public FoodResponse update(Long id, FoodRequest req) {
+        FoodItem item = foodRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Food item", id));
+        if (req.getName() != null && !req.getName().isBlank()) item.setName(req.getName());
+        if (req.getBrand() != null) item.setBrand(req.getBrand());
+        if (req.getCategory() != null) item.setCategory(req.getCategory());
+        if (req.getServingSizeG() != null) item.setServingSizeG(req.getServingSizeG());
+        if (req.getServingDescription() != null) item.setServingDescription(req.getServingDescription());
+        if (req.getCaloriesPer100g() != null) item.setCaloriesPer100g(req.getCaloriesPer100g());
+        if (req.getProteinG() != null) item.setProteinG(req.getProteinG());
+        if (req.getCarbsG() != null) item.setCarbsG(req.getCarbsG());
+        if (req.getFatG() != null) item.setFatG(req.getFatG());
+        if (req.getFiberG() != null) item.setFiberG(req.getFiberG());
+        if (req.getSugarG() != null) item.setSugarG(req.getSugarG());
+        if (req.getSodiumMg() != null) item.setSodiumMg(req.getSodiumMg());
+        if (req.getSource() != null && !req.getSource().isBlank()) item.setSource(req.getSource());
+        if (req.getSourceVersion() != null && !req.getSourceVersion().isBlank()) item.setSourceVersion(req.getSourceVersion());
+        return toResponse(foodRepository.save(item));
+    }
+
+    @Transactional
+    public void deactivate(Long id) {
+        FoodItem item = foodRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Food item", id));
+        item.setActive(false);
+        foodRepository.save(item);
+    }
+
+    public java.util.List<FoodResponse> getFavorites(Long userId) {
+        if (favoriteFoodRepo == null) return java.util.List.of();
+        java.util.List<UserFavoriteFood> favs = favoriteFoodRepo.findByUserIdOrderByCreatedAtDesc(userId);
+        java.util.List<FoodResponse> result = new java.util.ArrayList<>();
+        for (UserFavoriteFood fav : favs) {
+            foodRepository.findById(fav.getFoodItemId())
+                .filter(FoodItem::isActive)
+                .map(this::toResponse)
+                .ifPresent(result::add);
+        }
+        return result;
+    }
+
+    @Transactional
+    public FoodResponse addFavorite(Long userId, Long foodId) {
+        FoodItem item = foodRepository.findById(foodId)
+            .orElseThrow(() -> new ResourceNotFoundException("Food item", foodId));
+        if (favoriteFoodRepo != null && favoriteFoodRepo.findByUserIdAndFoodItemId(userId, foodId).isEmpty()) {
+            favoriteFoodRepo.save(UserFavoriteFood.builder().userId(userId).foodItemId(foodId).build());
+        }
+        return toResponse(item);
+    }
+
+    @Transactional
+    public void removeFavorite(Long userId, Long foodId) {
+        if (favoriteFoodRepo != null) {
+            favoriteFoodRepo.deleteByUserIdAndFoodItemId(userId, foodId);
+        }
     }
 
     public FoodCalculateResponse calculateNutrition(FoodCalculateRequest req) {
@@ -172,7 +237,10 @@ public class FoodService {
         r.setServingDescription(f.getServingDescription()); r.setCaloriesPer100g(f.getCaloriesPer100g());
         r.setProteinG(f.getProteinG()); r.setCarbsG(f.getCarbsG()); r.setFatG(f.getFatG());
         r.setFiberG(f.getFiberG()); r.setSugarG(f.getSugarG()); r.setSodiumMg(f.getSodiumMg());
-        r.setSource(f.getSource()); r.setExternalId(f.getExternalId()); r.setImageUrl(f.getImageUrl());
+        r.setSource(f.getSource());
+        r.setSourceVersion(f.getSourceVersion() != null ? f.getSourceVersion() : "IFCT-2017-v1");
+        r.setExternalId(f.getExternalId());
+        r.setImageUrl(f.getImageUrl());
         return r;
     }
 }

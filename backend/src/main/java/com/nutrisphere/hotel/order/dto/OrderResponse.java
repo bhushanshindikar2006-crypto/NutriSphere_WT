@@ -7,7 +7,9 @@ import java.util.List;
 public class OrderResponse {
     private Long id;
     private Long patientUserId;
+    private String patientName;
     private Long hotelUserId;
+    private String hotelName;
     private OrderStatus status;
     private Double totalAmount;
     private String deliveryAddress;

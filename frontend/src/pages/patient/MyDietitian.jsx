@@ -31,6 +31,19 @@ export default function MyDietitian() {
     fetchData();
   }, []);
 
+  const handleOpenDocument = async (url) => {
+    if (!url) return;
+    try {
+      const cleaned = url.replace(/^\/api(?=\/)/, "");
+      const res = await api.get(cleaned, { responseType: "blob" });
+      const blobUrl = URL.createObjectURL(res.data);
+      window.open(blobUrl, "_blank", "noopener,noreferrer");
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+    } catch (err) {
+      setActionMsg(err.response?.data?.message || "Unable to open license document.");
+    }
+  };
+
   const handleSelectDietitian = async (dietitianId) => {
     try {
       setSubmittingId(dietitianId);
@@ -137,7 +150,7 @@ export default function MyDietitian() {
                         top: 0,
                         right: 0,
                         background: "var(--primary)",
-                        color: "#0f172a",
+                        color: "var(--ns-text)",
                         fontWeight: 700,
                         fontSize: "0.75rem",
                         padding: "0.3rem 0.8rem",
@@ -288,16 +301,15 @@ export default function MyDietitian() {
                       </button>
                     )}
                     {diet.licenseDocumentUrl && (
-                      <a
-                        href={diet.licenseDocumentUrl}
-                        target="_blank"
-                        rel="noreferrer"
+                      <button
+                        type="button"
+                        onClick={() => handleOpenDocument(diet.licenseDocumentUrl)}
                         className="btn btn-outline"
                         title="View License Certificate"
                         style={{ padding: "0.5rem 0.75rem", display: "inline-flex", alignItems: "center" }}
                       >
                         <ExternalLink size={16} />
-                      </a>
+                      </button>
                     )}
                   </div>
                 </div>

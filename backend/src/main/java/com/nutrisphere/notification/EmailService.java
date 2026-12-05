@@ -50,6 +50,19 @@ public class EmailService {
         );
     }
 
+    public void sendClinicalReminder(String recipient, String subject, String body) {
+        try {
+            SimpleMailMessage message = new SimpleMailMessage();
+            message.setFrom(from);
+            message.setTo(recipient);
+            message.setSubject(subject);
+            message.setText(body);
+            mailSender.send(message);
+        } catch (MailException | IllegalArgumentException ex) {
+            log.debug("Scheduled email '{}' to {} skipped (SMTP unavailable: {})", subject, recipient, ex.getMessage());
+        }
+    }
+
     private void send(String link, String recipient, String subject, String body) {
         try {
             SimpleMailMessage message = new SimpleMailMessage();

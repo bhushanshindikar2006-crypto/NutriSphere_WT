@@ -61,7 +61,7 @@ export default function VerifyEmail() {
           <div>
             <Loader2 size={48} className="spinner" style={{ margin: "0 auto 1rem" }} />
             <h3 style={{ fontSize: "1.3rem", fontWeight: 700, margin: "0 0 0.5rem 0" }}>Verifying Email</h3>
-            <p style={{ color: "#64748b", fontSize: "0.9rem" }}>Please wait while we confirm your clinical credentials...</p>
+            <p style={{ color: "var(--ns-text-muted)", fontSize: "0.9rem" }}>Please wait while we confirm your clinical credentials...</p>
           </div>
         )}
 

@@ -30,6 +30,13 @@ public class AssignmentService {
         assertUserRole(doctorUserId, Role.DOCTOR);
         assertUserRole(req.getPatientUserId(), Role.PATIENT);
         if (doctorPatientRepo.existsByDoctorUserIdAndPatientUserId(doctorUserId, req.getPatientUserId())) {
+            DoctorPatient existing = doctorPatientRepo.findByDoctorUserIdAndPatientUserId(doctorUserId, req.getPatientUserId()).orElse(null);
+            if (existing != null && !existing.isActive()) {
+                existing.setActive(true);
+                existing.setAssignedDate(LocalDate.now());
+                if (req.getNotes() != null) existing.setNotes(req.getNotes());
+                return toDoctorAssignmentResponse(doctorPatientRepo.save(existing));
+            }
             throw new DuplicateResourceException("Patient already assigned to this doctor");
         }
         var assignment = DoctorPatient.builder()
@@ -51,6 +58,13 @@ public class AssignmentService {
         assertUserRole(dietitianUserId, Role.DIETITIAN);
         assertUserRole(req.getPatientUserId(), Role.PATIENT);
         if (dietitianPatientRepo.existsByDietitianUserIdAndPatientUserId(dietitianUserId, req.getPatientUserId())) {
+            DietitianPatient existing = dietitianPatientRepo.findByDietitianUserIdAndPatientUserId(dietitianUserId, req.getPatientUserId()).orElse(null);
+            if (existing != null && !existing.isActive()) {
+                existing.setActive(true);
+                existing.setAssignedDate(LocalDate.now());
+                if (req.getNotes() != null) existing.setNotes(req.getNotes());
+                return toDietitianAssignmentResponse(dietitianPatientRepo.save(existing));
+            }
             throw new DuplicateResourceException("Patient already assigned to this dietitian");
         }
         var assignment = DietitianPatient.builder()
@@ -101,6 +115,37 @@ public class AssignmentService {
         req.setPatientUserId(patientUserId);
         req.setNotes(notes);
         return assignPatientToDoctor(doctorUserId, req);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Object> lookupPatientByEmail(String email) {
+        if (email == null || email.isBlank()) {
+            throw new BadRequestException("Patient email is required");
+        }
+        var user = userRepository.findByEmail(email.trim().toLowerCase())
+            .orElseThrow(() -> new ResourceNotFoundException("No registered patient account matches that email"));
+        if (user.getRole() != Role.PATIENT || user.isAnonymized()) {
+            throw new ResourceNotFoundException("No registered patient account matches that email");
+        }
+        java.util.Map<String, Object> info = new java.util.LinkedHashMap<>();
+        info.put("patientUserId", user.getId());
+        info.put("fullName", user.getFullName());
+        info.put("email", user.getEmail());
+        return info;
+    }
+
+    @Transactional
+    public AssignmentResponse assignPatientToDoctorByEmail(Long doctorUserId, String email, String notes) {
+        var info = lookupPatientByEmail(email);
+        Long patientUserId = (Long) info.get("patientUserId");
+        return assignPatientToDoctor(doctorUserId, patientUserId, notes);
+    }
+
+    @Transactional
+    public AssignmentResponse assignPatientToDietitianByEmail(Long dietitianUserId, String email, String notes) {
+        var info = lookupPatientByEmail(email);
+        Long patientUserId = (Long) info.get("patientUserId");
+        return assignPatientToDietitian(dietitianUserId, patientUserId, notes);
     }
 
     @Transactional

@@ -16,4 +16,6 @@ public class TokenResponse {
     private Role role;
     private String status;
     private String message;
+    private boolean requires2fa;
+    private boolean totpEnabled;
 }

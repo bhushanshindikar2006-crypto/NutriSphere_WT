@@ -34,6 +34,7 @@ public class AdminService {
     private final NotificationService notificationService;
     private final AuditService auditService;
 
+    @Transactional(readOnly = true)
     public List<PendingVerificationDto> getPendingVerifications() {
         List<PendingVerificationDto> result = new ArrayList<>();
 
@@ -168,6 +169,7 @@ public class AdminService {
             "Admin rejected application for user: " + user.getEmail() + ". Reason: " + reason);
     }
 
+    @Transactional(readOnly = true)
     public Map<String, Object> getSystemStats() {
         List<User> all = userRepository.findAll();
         long pending = all.stream().filter(u -> u.getStatus() == Status.PENDING).count();
@@ -186,20 +188,78 @@ public class AdminService {
         return stats;
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> getAllUsers() {
         List<User> all = userRepository.findAll();
         List<Map<String, Object>> result = new ArrayList<>();
         for (User u : all) {
-            Map<String, Object> map = new LinkedHashMap<>();
-            map.put("id", u.getId());
-            map.put("email", u.getEmail());
-            map.put("fullName", u.getFullName());
-            map.put("role", u.getRole().name());
-            map.put("status", u.getStatus().name());
-            map.put("emailVerified", u.isEmailVerified());
-            map.put("createdAt", u.getCreatedAt());
-            result.add(map);
+            result.add(toUserSummaryMap(u));
         }
         return result;
+    }
+
+    @Transactional
+    public Map<String, Object> updateUserStatus(Long userId, String statusStr, Long adminUserId) {
+        if (statusStr == null || statusStr.isBlank()) {
+            throw new com.nutrisphere.exception.BadRequestException("Status is required");
+        }
+        if (userId.equals(adminUserId)) {
+            throw new com.nutrisphere.exception.BadRequestException("Admins cannot change their own account status");
+        }
+        Status newStatus;
+        try {
+            newStatus = Status.valueOf(statusStr.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new com.nutrisphere.exception.BadRequestException("Invalid user status: " + statusStr);
+        }
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("User", userId));
+        if (user.isAnonymized()) {
+            throw new com.nutrisphere.exception.BadRequestException("Cannot reactivate an anonymized account");
+        }
+        user.setStatus(newStatus);
+        if (newStatus == Status.SUSPENDED) {
+            user.setRefreshToken(null);
+        }
+        userRepository.save(user);
+        auditService.log(adminUserId, "UPDATE_USER_STATUS", "USER", userId,
+            "Changed account status to " + newStatus.name() + " for " + user.getEmail());
+        return toUserSummaryMap(user);
+    }
+
+    @Transactional
+    public Map<String, Object> updateUserRole(Long userId, String roleStr, Long adminUserId) {
+        if (roleStr == null || roleStr.isBlank()) {
+            throw new com.nutrisphere.exception.BadRequestException("Role is required");
+        }
+        if (userId.equals(adminUserId)) {
+            throw new com.nutrisphere.exception.BadRequestException("Admins cannot change their own role");
+        }
+        Role newRole;
+        try {
+            newRole = Role.valueOf(roleStr.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new com.nutrisphere.exception.BadRequestException("Invalid role: " + roleStr);
+        }
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("User", userId));
+        Role oldRole = user.getRole();
+        user.setRole(newRole);
+        userRepository.save(user);
+        auditService.log(adminUserId, "UPDATE_USER_ROLE", "USER", userId,
+            "Changed role from " + oldRole + " to " + newRole + " for " + user.getEmail());
+        return toUserSummaryMap(user);
+    }
+
+    private Map<String, Object> toUserSummaryMap(User u) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("id", u.getId());
+        map.put("email", u.getEmail());
+        map.put("fullName", u.getFullName());
+        map.put("role", u.getRole().name());
+        map.put("status", u.getStatus().name());
+        map.put("emailVerified", u.isEmailVerified());
+        map.put("createdAt", u.getCreatedAt());
+        return map;
     }
 }

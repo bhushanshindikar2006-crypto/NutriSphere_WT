@@ -15,6 +15,9 @@ import java.util.stream.Collectors;
 public class AssessmentService {
     private final AssessmentRepository repo;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.user.UserRepository userRepository;
+
     @Transactional
     public AssessmentResponse create(Long dietitianUserId, AssessmentRequest req) {
         Long pId = req.getPatientUserId() != null ? req.getPatientUserId() : req.getPatientId();
@@ -61,12 +64,22 @@ public class AssessmentService {
             .map(this::toResponse).collect(Collectors.toList());
     }
 
+    public List<AssessmentResponse> getForDietitian(Long dietitianUserId) {
+        return repo.findByDietitianUserIdOrderByAssessmentDateDesc(dietitianUserId).stream()
+            .map(this::toResponse)
+            .collect(Collectors.toList());
+    }
+
     private AssessmentResponse toResponse(NutritionAssessment a) {
         AssessmentResponse r = new AssessmentResponse();
         r.setId(a.getId()); 
         r.setPatientUserId(a.getPatientUserId());
+        if (userRepository != null && a.getPatientUserId() != null) {
+            userRepository.findById(a.getPatientUserId()).ifPresent(u -> r.setPatientName(u.getFullName()));
+        }
         r.setDietitianUserId(a.getDietitianUserId()); 
         r.setAssessmentDate(a.getAssessmentDate());
+        r.setAssessmentType("CLINICAL_NUTRITION");
         r.setWeightKg(a.getWeightKg()); 
         r.setHeightCm(a.getHeightCm());
         r.setBmi(a.getBmi()); 

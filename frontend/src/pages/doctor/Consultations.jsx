@@ -126,13 +126,13 @@ export default function Consultations() {
             padding: "1rem",
           }}
         >
-          <div className="glass-panel" style={{ maxWidth: "460px", width: "100%", padding: "2rem", borderRadius: "16px", background: "#ffffff" }}>
+          <div className="glass-panel" style={{ maxWidth: "460px", width: "100%", padding: "2rem", borderRadius: "16px", background: "var(--ns-surface)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "0.75rem", color: "#f59e0b" }}>
               <Key size={24} />
-              <h3 style={{ margin: 0, color: "#0f172a" }}>Verify Patient OTP</h3>
+              <h3 style={{ margin: 0, color: "var(--ns-text)" }}>Verify Patient OTP</h3>
             </div>
 
-            <p style={{ fontSize: "0.875rem", color: "#64748b", margin: "0 0 1.25rem 0", lineHeight: 1.5 }}>
+            <p style={{ fontSize: "0.875rem", color: "var(--ns-text-muted)", margin: "0 0 1.25rem 0", lineHeight: 1.5 }}>
               Ask patient <strong>{verifyingConsult.patientName || "the patient"}</strong> for their 4-digit consultation authorization OTP to mark this visit as completed.
             </p>
 
@@ -151,7 +151,7 @@ export default function Consultations() {
                   maxLength={6}
                   required
                   autoFocus
-                  placeholder="6-digit OTP"
+                  placeholder="4-digit OTP"
                   value={otpInput}
                   onChange={(e) => setOtpInput(e.target.value)}
                   className="input-field"
@@ -163,7 +163,7 @@ export default function Consultations() {
                     fontWeight: 700,
                   }}
                 />
-                <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "0.4rem", textAlign: "center" }}>
+                <div style={{ fontSize: "0.75rem", color: "var(--ns-text-muted)", marginTop: "0.4rem", textAlign: "center" }}>
                   Ask the patient for the 4-digit code shown on their Consultations page.
                 </div>
 

@@ -16,6 +16,7 @@ public class FoodResponse {
     private Double sugarG;
     private Double sodiumMg;
     private String source;
+    private String sourceVersion;
     private String externalId;
     private String imageUrl;
 }

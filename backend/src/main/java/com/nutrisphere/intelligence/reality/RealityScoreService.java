@@ -95,9 +95,12 @@ public class RealityScoreService {
         LocalDate weekAgo = today.minusDays(6);
         DietPlan plan = dietPlanId != null
             ? planRepo.findById(dietPlanId).orElse(null)
-            : planRepo.findByPatientUserIdAndStatus(patientUserId, DietPlanStatus.APPROVED).orElse(null);
+            : planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.APPROVED)
+                .or(() -> planRepo.findByPatientUserIdAndStatus(patientUserId, DietPlanStatus.APPROVED))
+                .orElse(null);
 
-        if (plan == null || plan.getTargetCalories() == null || plan.getTargetCalories() <= 0) {
+        if (plan == null || plan.getTargetCalories() == null || plan.getTargetCalories() <= 0
+                || (dietPlanId != null && plan.getStatus() != null && plan.getStatus() != DietPlanStatus.APPROVED)) {
             return 0.0;
         }
 

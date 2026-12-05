@@ -37,6 +37,19 @@ export default function MyDoctor() {
     fetchData();
   }, []);
 
+  const handleOpenDocument = async (url) => {
+    if (!url) return;
+    try {
+      const cleaned = url.replace(/^\/api(?=\/)/, "");
+      const res = await api.get(cleaned, { responseType: "blob" });
+      const blobUrl = URL.createObjectURL(res.data);
+      window.open(blobUrl, "_blank", "noopener,noreferrer");
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+    } catch (err) {
+      setActionMsg(err.response?.data?.message || "Unable to open license document.");
+    }
+  };
+
   const handleSelectDoctor = async (doctorId) => {
     try {
       setSubmittingId(doctorId);
@@ -143,7 +156,7 @@ export default function MyDoctor() {
                         top: 0,
                         right: 0,
                         background: "var(--primary)",
-                        color: "#0f172a",
+                        color: "var(--ns-text)",
                         fontWeight: 700,
                         fontSize: "0.75rem",
                         padding: "0.3rem 0.8rem",
@@ -207,7 +220,7 @@ export default function MyDoctor() {
                         <ShieldCheck size={16} /> Verified License:
                       </div>
                       <code style={{ background: "rgba(0, 0, 0, 0.2)", padding: "0.2rem 0.4rem", borderRadius: "4px", color: "#e2e8f0" }}>
-                        {doc.licenseNumber || "MD-CLIN-VERIFIED"}
+                        {doc.licenseNumber || "Pending"}
                       </code>
                     </div>
 
@@ -317,16 +330,15 @@ export default function MyDoctor() {
                       </button>
                     )}
                     {doc.licenseDocumentUrl && (
-                      <a
-                        href={doc.licenseDocumentUrl}
-                        target="_blank"
-                        rel="noreferrer"
+                      <button
+                        type="button"
+                        onClick={() => handleOpenDocument(doc.licenseDocumentUrl)}
                         className="btn btn-outline"
                         title="View License Certificate"
                         style={{ padding: "0.5rem 0.75rem", display: "inline-flex", alignItems: "center" }}
                       >
                         <ExternalLink size={16} />
-                      </a>
+                      </button>
                     )}
                   </div>
                 </div>

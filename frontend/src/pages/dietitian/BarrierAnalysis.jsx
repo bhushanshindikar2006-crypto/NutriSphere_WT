@@ -8,8 +8,8 @@ export default function BarrierAnalysis() {
   const [patients, setPatients] = useState([]);
   const [barriers, setBarriers] = useState([]);
   const [counts, setCounts] = useState({});
-// eslint-disable-next-line unused-imports/no-unused-vars
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     const fetchPatients = async () => {
@@ -17,9 +17,15 @@ export default function BarrierAnalysis() {
         const res = await api.get("/dietitians/patients");
         const list = res.data?.data || res.data || [];
         setPatients(list);
-        if (list.length > 0) setSelectedPatientId(list[0].id || list[0].patientUserId || null);
+        if (list.length > 0) {
+          setSelectedPatientId(list[0].patientUserId || list[0].userId || list[0].id || null);
+        } else {
+          setLoading(false);
+        }
       } catch (_err) {
         setPatients([]);
+        setError("Unable to load assigned patients.");
+        setLoading(false);
       }
     };
     fetchPatients();
@@ -59,13 +65,12 @@ export default function BarrierAnalysis() {
   }, [selectedPatientId]);
 
   const handleResolveBarrier = async (id) => {
+    setError("");
     try {
       await barrierService.resolveBarrier(id);
       await fetchBarriers();
-    } catch (_err) {
-      setBarriers((prev) =>
-        prev.map((b) => (b.id === id ? { ...b, resolved: true } : b))
-      );
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to mark barrier as resolved.");
     }
   };
 
@@ -79,23 +84,37 @@ export default function BarrierAnalysis() {
 
         <select
           className="input-field"
-          value={selectedPatientId}
-          onChange={(e) => setSelectedPatientId(Number(e.target.value))}
+          value={selectedPatientId || ""}
+          onChange={(e) => setSelectedPatientId(e.target.value ? Number(e.target.value) : null)}
           style={{ width: "220px" }}
         >
-          {patients.map((p) => (
-            <option key={p.id || p.patientUserId} value={p.id || p.patientUserId}>
-              {p.patientName || `${p.firstName} ${p.lastName}`}
-            </option>
-          ))}
+          {patients.length === 0 && <option value="">No assigned patients</option>}
+          {patients.map((p) => {
+            const pid = p.patientUserId || p.userId || p.id;
+            return (
+              <option key={pid} value={pid}>
+                {p.patientName || `${p.firstName || ""} ${p.lastName || ""}`.trim() || `Patient #${pid}`}
+              </option>
+            );
+          })}
         </select>
       </div>
 
-      <BarrierAnalysisComponent
-        barriers={barriers}
-        barrierCounts={counts}
-        onResolveBarrier={handleResolveBarrier}
-      />
+      {error && (
+        <div role="alert" style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", color: "#dc2626", padding: "0.75rem 1rem", borderRadius: "8px", fontSize: "0.875rem" }}>
+          {error}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="loading-screen">Loading Adherence Barriers...</div>
+      ) : (
+        <BarrierAnalysisComponent
+          barriers={barriers}
+          barrierCounts={counts}
+          onResolveBarrier={handleResolveBarrier}
+        />
+      )}
     </div>
   );
 }

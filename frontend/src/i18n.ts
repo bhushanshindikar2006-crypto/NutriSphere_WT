@@ -1,0 +1,161 @@
+import i18n from "i18next";
+import { initReactI18next } from "react-i18next";
+
+const resources = {
+  en: {
+    translation: {
+      nav: {
+        dashboard: "Dashboard",
+        dietPlan: "Nutrition Plan",
+        nutritionTargets: "Nutrition Targets",
+        healthRecords: "My Health Records",
+        progress: "My Progress",
+        healthcareTeam: "My Healthcare Team",
+        consultations: "Consultations & Rx",
+        directory: "Care Team Directory",
+        settings: "Settings",
+        notifications: "Notifications",
+      },
+      patient: {
+        welcomeTitle: "Your Clinical Nutrition Command Center",
+        nutritionPlanTitle: "Nutrition Plan",
+        nutritionPlanSubtitle: "Your personalized daily meals, nutrition goals, and progress",
+        generatePlan: "Generate My 30-Day Diet Plan",
+        generatingPlan: "Generating 30-Day Plan...",
+        groceryList: "7-Day Grocery List",
+        downloadPdf: "Export Printable PDF",
+        printView: "Print Plan",
+        healthRecordsTitle: "My Health Records",
+        healthRecordsSubtitle: "Medical conditions, food restriction guidelines, clinical history, and laboratory blood reports.",
+        uploadReport: "Upload & Extract Blood Report",
+        streakTitle: "Active Logging Streak",
+        streakDays: "day streak",
+        longestStreak: "Best streak",
+        recentFoods: "Recent Logged Foods",
+        favoriteFoods: "Saved Favorite Foods",
+        quickLog: "Quick Log",
+      },
+      privacy: {
+        consentTitle: "Clinical Consent Preferences (DPDP Act 2023)",
+        consentSubtitle: "Control which care team roles and services can access your laboratory reports, logs, and reminders.",
+        dpdpExportTitle: "Download My Personal & Clinical Data",
+        dpdpDeleteTitle: "Delete & Anonymize Account",
+        twoFactorTitle: "Two-Factor Authentication (TOTP)",
+      },
+      language: {
+        label: "Language",
+        en: "English",
+        hi: "हिन्दी",
+        mr: "मराठी",
+      },
+    },
+  },
+  hi: {
+    translation: {
+      nav: {
+        dashboard: "डैशबोर्ड",
+        dietPlan: "पोषण योजना",
+        nutritionTargets: "पोषण लक्ष्य",
+        healthRecords: "मेरे स्वास्थ्य रिकॉर्ड",
+        progress: "मेरी प्रगति",
+        healthcareTeam: "मेरी स्वास्थ्य देखभाल टीम",
+        consultations: "परामर्श और नुस्खे",
+        directory: "डॉक्टर और आहार विशेषज्ञ निर्देशिका",
+        settings: "सेटिंग्स",
+        notifications: "सूचनाएं",
+      },
+      patient: {
+        welcomeTitle: "आपका क्लिनिकल पोषण डैशबोर्ड",
+        nutritionPlanTitle: "पोषण योजना",
+        nutritionPlanSubtitle: "आपका व्यक्तिगत दैनिक भोजन, पोषण लक्ष्य और प्रगति",
+        generatePlan: "30-दिवसीय आहार योजना बनाएं",
+        generatingPlan: "योजना तैयार हो रही है...",
+        groceryList: "7-दिन की किराना सूची",
+        downloadPdf: "PDF डाउनलोड करें",
+        printView: "प्रिंट करें",
+        healthRecordsTitle: "मेरे स्वास्थ्य रिकॉर्ड",
+        healthRecordsSubtitle: "चिकित्सा स्थितियां, आहार प्रतिबंध और प्रयोगशाला रक्त रिपोर्ट।",
+        uploadReport: "रक्त रिपोर्ट अपलोड करें",
+        streakTitle: "लगातार लॉगिंग स्ट्रीक",
+        streakDays: "दिन की स्ट्रीक",
+        longestStreak: "सर्वश्रेष्ठ स्ट्रीक",
+        recentFoods: "हाल ही में लॉग किए गए भोजन",
+        favoriteFoods: "पसंदीदा भोजन",
+        quickLog: "तुरंत लॉग करें",
+      },
+      privacy: {
+        consentTitle: "डेटा सहमति प्रबंधन (DPDP अधिनियम 2023)",
+        consentSubtitle: "नियंत्रित करें कि कौन आपकी लैब रिपोर्ट, भोजन लॉग और ईमेल रिमाइंडर देख सकता है।",
+        dpdpExportTitle: "मेरा व्यक्तिगत डेटा डाउनलोड करें (JSON)",
+        dpdpDeleteTitle: "खाता हटाएं और गुमनाम करें",
+        twoFactorTitle: "टू-फैक्टर ऑथेंटिकेशन (TOTP)",
+      },
+      language: {
+        label: "भाषा",
+        en: "English",
+        hi: "हिन्दी",
+        mr: "मराठी",
+      },
+    },
+  },
+  mr: {
+    translation: {
+      nav: {
+        dashboard: "डॅशबोर्ड",
+        dietPlan: "पोषण योजना",
+        nutritionTargets: "पोषण उद्दिष्टे",
+        healthRecords: "माझे आरोग्य रेकॉर्ड",
+        progress: "माझी प्रगती",
+        healthcareTeam: "माझी आरोग्य टीम",
+        consultations: "सल्लामसलत आणि प्रिस्क्रिप्शन",
+        directory: "आरोग्य तज्ञ निर्देशिका",
+        settings: "सेटिंग्ज",
+        notifications: "सूचना",
+      },
+      patient: {
+        welcomeTitle: "तुमचे क्लिनिकल पोषण डॅशबोर्ड",
+        nutritionPlanTitle: "पोषण योजना",
+        nutritionPlanSubtitle: "तुमचा वैयक्तिक दैनंदिन आहार, पोषण उद्दिष्टे आणि प्रगती",
+        generatePlan: "३०-दिवसांची आहार योजना तयार करा",
+        generatingPlan: "योजना तयार होत आहे...",
+        groceryList: "७-दिवसांची किराणा यादी",
+        downloadPdf: "PDF डाउनलोड करा",
+        printView: "प्रिंट करा",
+        healthRecordsTitle: "माझे आरोग्य रेकॉर्ड",
+        healthRecordsSubtitle: "वैद्यकीय स्थिती, आहार मार्गदर्शक तत्त्वे आणि प्रयोगशाळा रक्त अहवाल.",
+        uploadReport: "रक्त अहवाल अपलोड करा",
+        streakTitle: "सातत्यपूर्ण लॉगिंग स्ट्रीक",
+        streakDays: "दिवसांची स्ट्रीक",
+        longestStreak: "सर्वोत्तम स्ट्रीक",
+        recentFoods: "अलीकडे लॉग केलेले पदार्थ",
+        favoriteFoods: "आवडते पदार्थ",
+        quickLog: "त्वरित लॉग करा",
+      },
+      privacy: {
+        consentTitle: "संमती व्यवस्थापन (DPDP कायदा २०२३)",
+        consentSubtitle: "तुमचे लॅब अहवाल, नोंदी आणि ईमेल स्मरणपत्रे कोण पाहू शकते ते नियंत्रित करा.",
+        dpdpExportTitle: "माझा वैयक्तिक डेटा डाउनलोड करा (JSON)",
+        dpdpDeleteTitle: "खाते हटवा आणि निनावी करा",
+        twoFactorTitle: "टू-फॅक्टर ऑथेंटिकेशन (TOTP)",
+      },
+      language: {
+        label: "भाषा",
+        en: "English",
+        hi: "हिन्दी",
+        mr: "मराठी",
+      },
+    },
+  },
+};
+
+const savedLng =
+  typeof window !== "undefined" ? localStorage.getItem("nutrisphere_lang") || "en" : "en";
+
+i18n.use(initReactI18next).init({
+  resources,
+  lng: ["en", "hi", "mr"].includes(savedLng) ? savedLng : "en",
+  fallbackLng: "en",
+  interpolation: { escapeValue: false },
+});
+
+export default i18n;

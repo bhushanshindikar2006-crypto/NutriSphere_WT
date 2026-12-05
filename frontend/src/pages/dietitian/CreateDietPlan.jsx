@@ -1,7 +1,8 @@
-import {  useState, useEffect  } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Plus, Trash2, Save } from "lucide-react";
 import api from "../../services/api";
+import { formatISODate } from "../../utils/dateUtils";
 
 export default function CreateDietPlan() {
   const navigate = useNavigate();
@@ -11,10 +12,9 @@ export default function CreateDietPlan() {
   const [patients, setPatients] = useState([]);
   const [patientId, setPatientId] = useState(preselectedPatientId);
   const [name, setName] = useState("");
-  const [startDate, setStartDate] = useState(new Date().toISOString().split("T")[0]);
-  const [endDate, setEndDate] = useState(
-// eslint-disable-next-line react-hooks/purity
-    new Date(Date.now() + 86400000 * 30).toISOString().split("T")[0]
+  const [startDate, setStartDate] = useState(formatISODate(new Date()));
+  const [endDate, setEndDate] = useState(() =>
+    formatISODate(new Date(Date.now() + 86400000 * 30))
   );
   const [dailyCaloriesTarget, setDailyCaloriesTarget] = useState(2000);
   const [dailyProteinTarget, setDailyProteinTarget] = useState(130);
@@ -40,7 +40,7 @@ export default function CreateDietPlan() {
         const list = res.data?.data || res.data || [];
         setPatients(list);
         if (!patientId && list.length > 0) {
-          setPatientId(list[0].id || list[0].patientUserId);
+          setPatientId(String(list[0].patientUserId || list[0].userId || list[0].id || ""));
         }
       } catch (err) {
         console.error("Failed to load dietitian patients", err);
@@ -134,11 +134,14 @@ export default function CreateDietPlan() {
                 style={{ width: "100%" }}
                 required
               >
-                {patients.map((p) => (
-                  <option key={p.id || p.patientUserId} value={p.id || p.patientUserId}>
-                    {p.patientName || `${p.firstName} ${p.lastName}`} (ID: #{p.id || p.patientUserId})
-                  </option>
-                ))}
+                {patients.map((p) => {
+                  const pid = p.patientUserId || p.userId || p.id;
+                  return (
+                    <option key={pid} value={pid}>
+                      {p.patientName || `${p.firstName || ""} ${p.lastName || ""}`.trim() || `Patient #${pid}`} (ID: #{pid})
+                    </option>
+                  );
+                })}
               </select>
             </div>
 

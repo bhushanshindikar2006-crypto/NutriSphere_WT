@@ -5,7 +5,9 @@ import com.nutrisphere.security.SecurityUtils;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -87,5 +89,29 @@ public class AuthController {
         return ApiResponse.success(
             authService.getMe(securityUtils.getCurrentUserId())
         );
+    }
+
+    @PostMapping("/2fa/setup")
+    @PreAuthorize("hasAnyRole('DOCTOR','DIETITIAN','ADMIN')")
+    public ApiResponse<Map<String, Object>> setup2fa() {
+        return ApiResponse.success(authService.setup2fa(securityUtils.getCurrentUserId()));
+    }
+
+    @PostMapping("/2fa/enable")
+    @PreAuthorize("hasAnyRole('DOCTOR','DIETITIAN','ADMIN')")
+    public ApiResponse<Map<String, Object>> enable2fa(@RequestBody Map<String, String> body) {
+        return ApiResponse.success(authService.enable2fa(
+            securityUtils.getCurrentUserId(),
+            body != null ? body.get("code") : null
+        ));
+    }
+
+    @PostMapping("/2fa/disable")
+    @PreAuthorize("hasAnyRole('DOCTOR','DIETITIAN','ADMIN')")
+    public ApiResponse<Map<String, Object>> disable2fa(@RequestBody(required = false) Map<String, String> body) {
+        return ApiResponse.success(authService.disable2fa(
+            securityUtils.getCurrentUserId(),
+            body != null ? body.get("code") : null
+        ));
     }
 }

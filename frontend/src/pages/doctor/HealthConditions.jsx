@@ -1,14 +1,15 @@
-import {  useState, useEffect  } from "react";
+import { useState, useEffect } from "react";
 import { Plus } from "lucide-react";
 import ConditionCard from "../../components/medical/ConditionCard";
 import api from "../../services/api";
+import { formatISODate } from "../../utils/dateUtils";
 
 export default function HealthConditions() {
   const [selectedPatientId, setSelectedPatientId] = useState(null);
   const [patients, setPatients] = useState([]);
   const [conditions, setConditions] = useState([]);
-// eslint-disable-next-line unused-imports/no-unused-vars
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   const [conditionName, setConditionName] = useState("");
   const [icdCode, setIcdCode] = useState("");
@@ -23,9 +24,15 @@ export default function HealthConditions() {
         const res = await api.get("/doctors/patients");
         const list = res.data?.data || res.data || [];
         setPatients(list);
-        if (list.length > 0) setSelectedPatientId(list[0].id || list[0].patientUserId || null);
+        if (list.length > 0) {
+          setSelectedPatientId(list[0].patientUserId || list[0].userId || list[0].id || null);
+        } else {
+          setLoading(false);
+        }
       } catch (_err) {
         setPatients([]);
+        setError("Unable to load assigned patients.");
+        setLoading(false);
       }
     };
     fetchCohort();
@@ -56,7 +63,12 @@ export default function HealthConditions() {
 
   const handleAddCondition = async (e) => {
     e.preventDefault();
+    if (!selectedPatientId) {
+      setError("Select an assigned patient first.");
+      return;
+    }
     setSaving(true);
+    setError("");
     try {
       const details = [
         icdCode && `ICD-10: ${icdCode}`,
@@ -68,7 +80,7 @@ export default function HealthConditions() {
         conditionName,
         severity,
         notes: details,
-        diagnosedDate: new Date().toISOString().slice(0, 10),
+        diagnosedDate: formatISODate(new Date()),
       });
       await fetchConditions();
       setConditionName("");
@@ -76,18 +88,19 @@ export default function HealthConditions() {
       setDietaryImpact("");
       setNotes("");
     } catch (err) {
-      alert(err.response?.data?.message || "Failed to add condition.");
+      setError(err.response?.data?.message || "Failed to add condition.");
     } finally {
       setSaving(false);
     }
   };
 
   const handleDeleteCondition = async (id) => {
+    setError("");
     try {
       await api.delete(`/medical/conditions/patient/${id}`);
       setConditions((prev) => prev.filter((c) => c.id !== id));
     } catch (err) {
-      alert(err.response?.data?.message || "Failed to remove condition.");
+      setError(err.response?.data?.message || "Failed to remove condition.");
     }
   };
 
@@ -101,17 +114,27 @@ export default function HealthConditions() {
 
         <select
           className="input-field"
-          value={selectedPatientId}
-          onChange={(e) => setSelectedPatientId(Number(e.target.value))}
+          value={selectedPatientId || ""}
+          onChange={(e) => setSelectedPatientId(e.target.value ? Number(e.target.value) : null)}
           style={{ width: "220px" }}
         >
-          {patients.map((p) => (
-            <option key={p.id || p.patientUserId} value={p.id || p.patientUserId}>
-              {p.patientName || `${p.firstName} ${p.lastName}`}
-            </option>
-          ))}
+          {patients.length === 0 && <option value="">No assigned patients</option>}
+          {patients.map((p) => {
+            const pid = p.patientUserId || p.userId || p.id;
+            return (
+              <option key={pid} value={pid}>
+                {p.patientName || `${p.firstName || ""} ${p.lastName || ""}`.trim() || `Patient #${pid}`}
+              </option>
+            );
+          })}
         </select>
       </div>
+
+      {error && (
+        <div role="alert" style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", color: "#dc2626", padding: "0.75rem 1rem", borderRadius: "8px", fontSize: "0.875rem" }}>
+          {error}
+        </div>
+      )}
 
       {/* Add Condition Form */}
       <div className="glass-panel" style={{ padding: "1.75rem", borderRadius: "var(--radius-lg)" }}>

@@ -26,15 +26,25 @@ public class HomeFoodService {
     private final MealItemRepository mealItemRepo;
     private final com.nutrisphere.nutrition.safety.AllergenSafetyService allergenSafetyService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.nutrition.food.FoodCompositionService foodCompositionService;
+
     @Transactional
     public HomeFoodInventory addToInventory(Long patientUserId, String foodName, Double quantityG, String unit,
                                              Long foodItemId, String category) {
+        Long resolvedFoodId = foodItemId;
+        if (resolvedFoodId == null && foodName != null && foodCompositionService != null) {
+            var resolved = foodCompositionService.resolveNutrients(foodName, quantityG != null && quantityG > 0 ? quantityG : 100.0);
+            if (!resolved.isUnmatched()) {
+                resolvedFoodId = resolved.getFoodItemId();
+            }
+        }
         HomeFoodInventory item = HomeFoodInventory.builder()
             .patientUserId(patientUserId)
             .foodName(foodName)
             .quantityG(quantityG)
             .unit(unit)
-            .foodItemId(foodItemId)
+            .foodItemId(resolvedFoodId)
             .category(category)
             .build();
         return inventoryRepo.save(item);
@@ -58,24 +68,36 @@ public class HomeFoodService {
         List<HomeFoodInventory> inventory = inventoryRepo.findByPatientUserIdAndAvailableTrue(patientUserId);
         if (inventory.isEmpty()) return List.of();
 
-        var plan = planRepo.findByPatientUserIdAndStatus(patientUserId, DietPlanStatus.APPROVED).orElse(null);
+        var plan = planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.APPROVED)
+            .or(() -> planRepo.findByPatientUserIdAndStatus(patientUserId, DietPlanStatus.APPROVED))
+            .orElse(null);
         Optional<PatientProfile> profileOpt = patientRepo.findByUserId(patientUserId);
         List<NutritionAssessment> assessments = assessmentRepo.findByPatientUserIdOrderByAssessmentDateDesc(patientUserId);
 
-        Set<String> patientAllergies = new HashSet<>();
-        profileOpt.ifPresent(p -> {
-            if (p.getAllergies() != null && !p.getAllergies().isBlank()) {
-                Arrays.stream(p.getAllergies().split("[,;]"))
-                    .map(String::trim).map(String::toLowerCase).filter(s -> !s.isEmpty())
-                    .forEach(patientAllergies::add);
+        Set<String> parsedAllergenIds = new LinkedHashSet<>();
+        Set<String> rawAllergyTokens = new LinkedHashSet<>();
+        if (profileOpt.isPresent() && profileOpt.get().getAllergies() != null) {
+            String raw = profileOpt.get().getAllergies();
+            if (allergenSafetyService != null) {
+                var parsed = allergenSafetyService.parsePatientAllergies(raw);
+                parsedAllergenIds.addAll(parsed.getAllergenIds());
+                rawAllergyTokens.addAll(parsed.getUnparseableTokens());
             }
-        });
+            Arrays.stream(raw.split("[,;]"))
+                .map(String::trim).map(String::toLowerCase).filter(s -> !s.isEmpty())
+                .forEach(rawAllergyTokens::add);
+        }
         if (!assessments.isEmpty()) {
             String foodAllergies = assessments.get(0).getFoodAllergies();
             if (foodAllergies != null && !foodAllergies.isBlank()) {
+                if (allergenSafetyService != null) {
+                    var parsed = allergenSafetyService.parsePatientAllergies(foodAllergies);
+                    parsedAllergenIds.addAll(parsed.getAllergenIds());
+                    rawAllergyTokens.addAll(parsed.getUnparseableTokens());
+                }
                 Arrays.stream(foodAllergies.split("[,;]"))
                     .map(String::trim).map(String::toLowerCase).filter(s -> !s.isEmpty())
-                    .forEach(patientAllergies::add);
+                    .forEach(rawAllergyTokens::add);
             }
         }
 
@@ -128,20 +150,27 @@ public class HomeFoodService {
 
         return candidateSuggestions.stream().filter(s -> {
             String nameLower = s.getMealName().toLowerCase();
+            String joinedIngredients = String.join(" ", s.getIngredients());
+            if (allergenSafetyService != null && !parsedAllergenIds.isEmpty()) {
+                if (!allergenSafetyService.isDishSafe(s.getMealName(), joinedIngredients, parsedAllergenIds)) {
+                    return false;
+                }
+            }
             List<String> ingredientsLower = s.getIngredients().stream()
                 .map(String::toLowerCase).collect(Collectors.toList());
 
-            for (String allergy : patientAllergies) {
+            for (String allergy : rawAllergyTokens) {
                 if (nameLower.contains(allergy)) return false;
                 for (String ingredient : ingredientsLower) {
                     if (ingredient.contains(allergy)) return false;
                 }
             }
 
-            s.setClinicalSafetyValidated(false);
-            if (!patientAllergies.isEmpty()) {
+            boolean hasVerifiedNutrition = s.getEstimatedCalories() > 0;
+            s.setClinicalSafetyValidated(hasVerifiedNutrition && (!parsedAllergenIds.isEmpty() || !rawAllergyTokens.isEmpty() || profileOpt.isPresent()));
+            if (!parsedAllergenIds.isEmpty() || !rawAllergyTokens.isEmpty()) {
                 s.setNutritionNote(s.getNutritionNote()
-                    + " Allergy-name filtering was applied; clinical validation still requires dietitian review.");
+                    + " Allergy safety screening applied; dietitian sign-off recommended for clinical swaps.");
             }
             return true;
         }).collect(Collectors.toList());
@@ -208,18 +237,25 @@ public class HomeFoodService {
             used.add(match.getId());
 
             FoodItem food = match.getFoodItemId() != null ? foodById.get(match.getFoodItemId()) : null;
-            if (food == null) continue;
-
             double quantity = match.getQuantityG() != null && match.getQuantityG() > 0
                 ? match.getQuantityG()
-                : (food.getServingSizeG() != null && food.getServingSizeG() > 0 ? food.getServingSizeG() : 100.0);
+                : (food != null && food.getServingSizeG() != null && food.getServingSizeG() > 0 ? food.getServingSizeG() : 100.0);
 
-            if (food.getCaloriesPer100g() != null) {
-                calories += food.getCaloriesPer100g() * quantity / 100.0;
-                hasNutritionData = true;
-            }
-            if (food.getProteinG() != null) {
-                protein += food.getProteinG() * quantity / 100.0;
+            if (food != null) {
+                if (food.getCaloriesPer100g() != null) {
+                    calories += food.getCaloriesPer100g() * quantity / 100.0;
+                    hasNutritionData = true;
+                }
+                if (food.getProteinG() != null) {
+                    protein += food.getProteinG() * quantity / 100.0;
+                }
+            } else if (foodCompositionService != null) {
+                var resolved = foodCompositionService.resolveNutrients(match.getFoodName(), quantity);
+                if (!resolved.isUnmatched() && resolved.getCalories() != null) {
+                    calories += resolved.getCalories();
+                    protein += resolved.getProteinG() != null ? resolved.getProteinG() : 0.0;
+                    hasNutritionData = true;
+                }
             }
         }
 

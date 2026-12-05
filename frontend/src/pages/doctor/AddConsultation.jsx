@@ -1,7 +1,8 @@
-import {  useState, useEffect  } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Save } from "lucide-react";
 import api from "../../services/api";
+import { formatISODate } from "../../utils/dateUtils";
 
 export default function AddConsultation() {
   const navigate = useNavigate();
@@ -15,9 +16,10 @@ export default function AddConsultation() {
   const [icdCode, setIcdCode] = useState("");
   const [clinicalNotes, setClinicalNotes] = useState("");
   const [dietaryDirectives, setDietaryDirectives] = useState("");
-  const [bloodPressure, setBloodPressure] = useState("120/80");
-  const [heartRate, setHeartRate] = useState("72");
+  const [bloodPressure, setBloodPressure] = useState("");
+  const [heartRate, setHeartRate] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     const fetchPatients = async () => {
@@ -25,7 +27,9 @@ export default function AddConsultation() {
         const res = await api.get("/doctors/patients");
         const list = res.data?.data || res.data || [];
         setPatients(list);
-        if (!patientId && list.length > 0) setPatientId(list[0].id || list[0].patientUserId);
+        if (!patientId && list.length > 0) {
+          setPatientId(String(list[0].patientUserId || list[0].userId || list[0].id || ""));
+        }
       } catch (_err) {
         setPatients([]);
       }
@@ -35,24 +39,34 @@ export default function AddConsultation() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!patientId) {
+      setError("Please select an assigned patient.");
+      return;
+    }
     setLoading(true);
+    setError("");
     try {
-      const payload = {
-        patientId: Number(patientId),
-        chiefComplaint,
-        diagnosis,
-        icdCode,
+      const combinedNotes = [
         clinicalNotes,
-        dietaryDirectives,
-        vitalSigns: { bloodPressure, heartRate },
-        consultationDate: new Date().toISOString(),
+        dietaryDirectives && `Dietary Directives: ${dietaryDirectives}`,
+        bloodPressure && `BP: ${bloodPressure}`,
+        heartRate && `HR: ${heartRate} bpm`,
+      ]
+        .filter(Boolean)
+        .join(" | ");
+      const payload = {
+        patientUserId: Number(patientId),
+        chiefComplaint,
+        diagnosis: icdCode ? `${diagnosis} (ICD-10: ${icdCode})` : diagnosis,
+        treatmentPlan: dietaryDirectives || null,
+        notes: combinedNotes,
+        consultationDate: formatISODate(new Date()),
       };
 
       await api.post("/medical/consultations", payload);
       navigate("/doctor/consultations");
     } catch (err) {
-      console.error("Failed to record consultation", err);
-      navigate("/doctor/consultations");
+      setError(err.response?.data?.message || "Failed to record consultation. Please check inputs and try again.");
     } finally {
       setLoading(false);
     }
@@ -70,6 +84,12 @@ export default function AddConsultation() {
 
       <h2>Record Clinical Consultation Note</h2>
 
+      {error && (
+        <div role="alert" style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", color: "#dc2626", padding: "0.85rem 1rem", borderRadius: "8px", fontSize: "0.875rem" }}>
+          {error}
+        </div>
+      )}
+
       <div className="glass-panel" style={{ padding: "2rem", borderRadius: "var(--radius-lg)" }}>
         <form onSubmit={handleSubmit} style={{ display: "grid", gap: "1.25rem" }}>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
@@ -82,11 +102,15 @@ export default function AddConsultation() {
                 style={{ width: "100%" }}
                 required
               >
-                {patients.map((p) => (
-                  <option key={p.id || p.patientUserId} value={p.id || p.patientUserId}>
-                    {p.patientName || `${p.firstName} ${p.lastName}`} (ID: #{p.id || p.patientUserId})
-                  </option>
-                ))}
+                {patients.length === 0 && <option value="">No assigned patients</option>}
+                {patients.map((p) => {
+                  const pid = p.patientUserId || p.userId || p.id;
+                  return (
+                    <option key={pid} value={pid}>
+                      {p.patientName || `${p.firstName || ""} ${p.lastName || ""}`.trim() || `Patient #${pid}`} (ID: #{pid})
+                    </option>
+                  );
+                })}
               </select>
             </div>
 

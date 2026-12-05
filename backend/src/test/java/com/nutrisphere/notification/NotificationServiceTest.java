@@ -68,10 +68,10 @@ class NotificationServiceTest {
         assertTrue(n.isRead());
         verify(repo).save(n);
 
-        // Not owner -> doesn't mark read
+        // Not owner -> throws ForbiddenException and doesn't mark read
         Notification n2 = Notification.builder().userId(99L).read(false).build();
         when(repo.findById(2L)).thenReturn(Optional.of(n2));
-        service.markRead(2L, 10L);
+        assertThrows(com.nutrisphere.exception.ForbiddenException.class, () -> service.markRead(2L, 10L));
         assertFalse(n2.isRead());
     }
 

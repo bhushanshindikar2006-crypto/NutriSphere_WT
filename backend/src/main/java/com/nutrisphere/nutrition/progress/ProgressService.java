@@ -115,6 +115,13 @@ public class ProgressService {
         return toMeasurementResponse(saved);
     }
 
+    @Transactional(readOnly = true)
+    public Long getMeasurementPatientUserId(Long id) {
+        return measurementRepo.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("PatientMeasurement", id))
+                .getPatientUserId();
+    }
+
     @Transactional
     public MeasurementResponse updateMeasurement(Long id, Long currentUserId, MeasurementRequest req) {
         PatientMeasurement m = measurementRepo.findById(id)
@@ -201,11 +208,9 @@ public class ProgressService {
 
         DietPlan plan = null;
         if (planRepo != null) {
-            plan = planRepo.findByPatientUserIdAndStatus(patientUserId, DietPlanStatus.APPROVED).orElse(null);
-            if (plan == null) {
-                plan = planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.APPROVED)
-                        .orElse(planRepo.findByPatientUserIdOrderByCreatedAtDesc(patientUserId).stream().findFirst().orElse(null));
-            }
+            plan = planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.APPROVED)
+                    .or(() -> planRepo.findByPatientUserIdAndStatus(patientUserId, DietPlanStatus.APPROVED))
+                    .orElse(null);
         }
 
         double targetCal = plan != null && plan.getTargetCalories() != null && plan.getTargetCalories() > 0
@@ -342,9 +347,9 @@ public class ProgressService {
 
             for (DietPlanMeal m : dayMeals) {
                 String status = m.getTrackingStatus() != null ? m.getTrackingStatus().toUpperCase() : "PENDING";
-                boolean isEaten = "COMPLETED".equals(status) || (m.isEaten() && !"SKIPPED".equals(status));
                 boolean isReplaced = "REPLACED".equals(status);
                 boolean isSkipped = "SKIPPED".equals(status);
+                boolean isEaten = ("COMPLETED".equals(status) || m.isEaten()) && !isReplaced && !isSkipped;
                 boolean isPending = !isEaten && !isReplaced && !isSkipped;
 
                 if (isEaten) eatenCount++;
@@ -380,8 +385,9 @@ public class ProgressService {
                     else snPending++;
                 }
 
-                // If meal consumed or replaced, count its nutrition
-                if (isEaten || isReplaced) {
+                // Count prescribed meal items strictly when the prescribed meal itself was eaten.
+                // Replaced meals are logged separately via FoodLog so planned items are not double-counted or credited on substitution.
+                if (isEaten) {
                     List<MealItem> items = mealItemsByMealId.getOrDefault(m.getId(), Collections.emptyList());
                     for (MealItem it : items) {
                         if (it.getCalories() != null) dayCalories += it.getCalories();
@@ -406,9 +412,9 @@ public class ProgressService {
                     .mapToDouble(w -> w.getAmountMl() != null ? w.getAmountMl() : 0.0)
                     .sum();
 
-            // Micronutrient calculation
-            double dayIron = estimateIron(dayCalories, dayMeals, dayFoodLogs);
-            double dayCalcium = estimateCalcium(dayCalories, dayMeals, dayFoodLogs);
+            // Iron & Calcium actuals are null unless food composition records explicitly measure micronutrients.
+            Double dayIron = null;
+            Double dayCalcium = null;
 
             Double adherencePct = scheduledCount > 0
                     ? Math.round(((double) eatenCount / scheduledCount) * 1000.0) / 10.0
@@ -428,8 +434,6 @@ public class ProgressService {
                 sumActualFat += dayFat;
                 sumActualFiber += dayFiber;
                 sumActualWater += dayWater;
-                sumActualIron += dayIron;
-                sumActualCalcium += dayCalcium;
             }
 
             dailyTrends.add(ProgressAnalyticsResponse.DailyTrendDto.builder()
@@ -452,9 +456,9 @@ public class ProgressService {
                     .targetWaterMl(round1(targetWater))
                     .actualWaterMl(round1(dayWater))
                     .targetIronMg(round1(targetIron))
-                    .actualIronMg(round1(dayIron))
+                    .actualIronMg(dayIron)
                     .targetCalciumMg(round1(targetCalcium))
-                    .actualCalciumMg(round1(dayCalcium))
+                    .actualCalciumMg(dayCalcium)
                     .mealsScheduled(scheduledCount)
                     .mealsEaten(eatenCount)
                     .mealsReplaced(replacedCount)
@@ -518,7 +522,10 @@ public class ProgressService {
                     : Collections.emptyList();
 
             int prevScheduled = prevMeals.size();
-            long prevEaten = prevMeals.stream().filter(m -> "COMPLETED".equalsIgnoreCase(m.getTrackingStatus()) || m.isEaten()).count();
+            long prevEaten = prevMeals.stream().filter(m -> {
+                String st = m.getTrackingStatus() != null ? m.getTrackingStatus().toUpperCase() : "";
+                return ("COMPLETED".equals(st) || m.isEaten()) && !"REPLACED".equals(st) && !"SKIPPED".equals(st);
+            }).count();
 
             if (prevScheduled > 0 || !prevLogs.isEmpty() || !prevWater.isEmpty()) {
                 hasPrevData = true;
@@ -530,7 +537,8 @@ public class ProgressService {
                 double prevTotalCal = 0.0;
                 double prevTotalProt = 0.0;
                 for (DietPlanMeal m : prevMeals) {
-                    if ("COMPLETED".equalsIgnoreCase(m.getTrackingStatus()) || m.isEaten()) {
+                    String st = m.getTrackingStatus() != null ? m.getTrackingStatus().toUpperCase() : "";
+                    if (("COMPLETED".equals(st) || m.isEaten()) && !"REPLACED".equals(st) && !"SKIPPED".equals(st)) {
                         for (MealItem it : prevMealItems.getOrDefault(m.getId(), Collections.emptyList())) {
                             if (it.getCalories() != null) prevTotalCal += it.getCalories();
                             if (it.getProteinG() != null) prevTotalProt += it.getProteinG();
@@ -673,17 +681,14 @@ public class ProgressService {
                 .fiberTargetAchievedPercent(fibAchieved)
                 .build();
 
-        // 10. Micronutrients
-        Double ironAchieved = targetIron > 0 ? round1((avgDailyFe / targetIron) * 100.0) : 0.0;
-        Double calciumAchieved = targetCalcium > 0 ? round1((avgDailyCa / targetCalcium) * 100.0) : 0.0;
-
+        // 10. Micronutrients (actuals remain null unless tracked via elemental composition tables)
         ProgressAnalyticsResponse.MicronutrientAnalyticsDto micronutrients = ProgressAnalyticsResponse.MicronutrientAnalyticsDto.builder()
-                .avgDailyIronMg(round1(avgDailyFe))
+                .avgDailyIronMg(null)
                 .targetIronMg(round1(targetIron))
-                .ironTargetAchievedPercent(ironAchieved)
-                .avgDailyCalciumMg(round1(avgDailyCa))
+                .ironTargetAchievedPercent(null)
+                .avgDailyCalciumMg(null)
                 .targetCalciumMg(round1(targetCalcium))
-                .calciumTargetAchievedPercent(calciumAchieved)
+                .calciumTargetAchievedPercent(null)
                 .build();
 
         // 11. Additional Feature 1: Weekly Health Summary
@@ -816,15 +821,7 @@ public class ProgressService {
                 "Hydration goals are being met consistently across the analyzed period.",
                 "Fluid volume above target. Helpful during warm weather or intense workouts.");
 
-        evaluateNutrient("Elemental Iron", fe, targetFe, "mg", below, onTarget, above,
-                "Dietary iron below recommended RDA. Pair leafy greens (palak, methi) with vitamin C for enhanced bioavailability.",
-                "Iron consumption aligns well with national ICMR recommended dietary allowances.",
-                "Adequate iron intake achieved across dietary sources.");
-
-        evaluateNutrient("Dietary Calcium", ca, targetCa, "mg", below, onTarget, above,
-                "Calcium intake is lower than the 1000 mg target. Increasing curd, sesame, ragi, or dairy strengthens bone density.",
-                "Calcium intake satisfies clinical RDA targets for bone and neuromuscular maintenance.",
-                "Calcium intake exceeds daily target comfortably.");
+        // Micronutrient gaps are omitted unless verified elemental intake is recorded (no guesswork)
 
         return ProgressAnalyticsResponse.NutritionGapAnalysisDto.builder()
                 .periodLabel(start.toString() + " to " + end.toString())

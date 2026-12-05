@@ -34,7 +34,10 @@ public class FoodItem extends BaseEntity {
     private Double sodiumMg;
     @Column(name = "source")
     @Builder.Default
-    private String source = "LOCAL";
+    private String source = "IFCT_2017";
+    @Column(name = "source_version")
+    @Builder.Default
+    private String sourceVersion = "IFCT-2017-v1";
     @Column(name = "external_id")
     private String externalId;
     @Column(name = "image_url")

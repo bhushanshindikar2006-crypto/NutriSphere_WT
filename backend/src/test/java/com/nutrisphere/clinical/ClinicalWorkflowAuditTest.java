@@ -156,7 +156,9 @@ public class ClinicalWorkflowAuditTest {
         );
 
         User pendingUser = buildUser(201L, "doc1@example.com", Role.DOCTOR, Status.PENDING);
+        pendingUser.setPasswordHash("hashed");
         when(userRepository.findByEmail("doc1@example.com")).thenReturn(Optional.of(pendingUser));
+        when(passwordEncoder.matches("Password123!", "hashed")).thenReturn(true);
 
         LoginRequest loginReq = new LoginRequest();
         loginReq.setEmail("doc1@example.com");
@@ -238,7 +240,7 @@ public class ClinicalWorkflowAuditTest {
         profile.setId(1L);
 
         when(dietitianRepository.findByUserId(dietitianId)).thenReturn(Optional.of(profile));
-        when(dietitianPatientRepository.countByDietitianUserId(dietitianId)).thenReturn(5L);
+        when(dietitianPatientRepository.countByDietitianUserIdAndActiveTrue(dietitianId)).thenReturn(5L);
 
         DietPlan approvedPlan = DietPlan.builder().dietitianUserId(dietitianId).status(DietPlanStatus.APPROVED).build();
         approvedPlan.setId(10L);
@@ -272,7 +274,7 @@ public class ClinicalWorkflowAuditTest {
         profile.setId(1L);
 
         when(doctorRepository.findByUserId(doctorId)).thenReturn(Optional.of(profile));
-        when(doctorPatientRepository.countByDoctorUserId(doctorId)).thenReturn(8L);
+        when(doctorPatientRepository.countByDoctorUserIdAndActiveTrue(doctorId)).thenReturn(8L);
         when(notificationRepository.countByUserIdAndReadFalse(doctorId)).thenReturn(3L);
 
         DoctorDashboardResponse dash = doctorService.getDashboard(doctorId);

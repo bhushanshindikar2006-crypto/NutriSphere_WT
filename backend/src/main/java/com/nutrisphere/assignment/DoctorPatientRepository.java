@@ -11,5 +11,7 @@ public interface DoctorPatientRepository extends JpaRepository<DoctorPatient, Lo
     List<DoctorPatient> findByPatientUserIdAndActiveTrue(Long patientUserId);
     Optional<DoctorPatient> findByDoctorUserIdAndPatientUserId(Long doctorId, Long patientId);
     long countByDoctorUserId(Long doctorUserId);
+    long countByDoctorUserIdAndActiveTrue(Long doctorUserId);
     boolean existsByDoctorUserIdAndPatientUserId(Long doctorId, Long patientId);
+    boolean existsByDoctorUserIdAndPatientUserIdAndActiveTrue(Long doctorId, Long patientId);
 }

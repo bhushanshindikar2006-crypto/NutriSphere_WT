@@ -1,14 +1,14 @@
-import {  useState, useEffect  } from "react";
+import { useState, useEffect } from "react";
 import { Plus } from "lucide-react";
-import { formatDate } from "../../utils/dateUtils";
+import { formatDate, formatISODate } from "../../utils/dateUtils";
 import api from "../../services/api";
 
 export default function Measurements() {
   const [selectedPatientId, setSelectedPatientId] = useState(null);
   const [patients, setPatients] = useState([]);
   const [measurements, setMeasurements] = useState([]);
-// eslint-disable-next-line unused-imports/no-unused-vars
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   const [weightKg, setWeightKg] = useState("");
   const [waistCm, setWaistCm] = useState("");
@@ -21,9 +21,15 @@ export default function Measurements() {
         const res = await api.get("/dietitians/patients");
         const list = res.data?.data || res.data || [];
         setPatients(list);
-        if (list.length > 0) setSelectedPatientId(list[0].id || list[0].patientUserId || null);
+        if (list.length > 0) {
+          setSelectedPatientId(list[0].patientUserId || list[0].userId || list[0].id || null);
+        } else {
+          setLoading(false);
+        }
       } catch (_err) {
         setPatients([]);
+        setError("Unable to load assigned patients.");
+        setLoading(false);
       }
     };
     fetchCohort();
@@ -56,12 +62,17 @@ export default function Measurements() {
 
   const handleAddMeasurement = async (e) => {
     e.preventDefault();
+    if (!selectedPatientId) {
+      setError("Select an assigned patient first.");
+      return;
+    }
     setSaving(true);
+    setError("");
     try {
       const num = (v) => (v === "" || v == null ? null : Number(v));
       await api.post("/nutrition/progress/measurements", {
         patientUserId: Number(selectedPatientId),
-        measurementDate: new Date().toISOString().slice(0, 10),
+        measurementDate: formatISODate(new Date()),
         weightKg: num(weightKg),
         waistCm: num(waistCm),
         bodyFatPercent: num(bodyFatPct),
@@ -71,7 +82,7 @@ export default function Measurements() {
       setWaistCm("");
       setBodyFatPct("");
     } catch (err) {
-      alert(err.response?.data?.message || "Failed to record measurement.");
+      setError(err.response?.data?.message || "Failed to record measurement.");
     } finally {
       setSaving(false);
     }
@@ -87,17 +98,27 @@ export default function Measurements() {
 
         <select
           className="input-field"
-          value={selectedPatientId}
-          onChange={(e) => setSelectedPatientId(Number(e.target.value))}
+          value={selectedPatientId || ""}
+          onChange={(e) => setSelectedPatientId(e.target.value ? Number(e.target.value) : null)}
           style={{ width: "220px" }}
         >
-          {patients.map((p) => (
-            <option key={p.id || p.patientUserId} value={p.id || p.patientUserId}>
-              {p.patientName || `${p.firstName} ${p.lastName}`}
-            </option>
-          ))}
+          {patients.length === 0 && <option value="">No assigned patients</option>}
+          {patients.map((p) => {
+            const pid = p.patientUserId || p.userId || p.id;
+            return (
+              <option key={pid} value={pid}>
+                {p.patientName || `${p.firstName || ""} ${p.lastName || ""}`.trim() || `Patient #${pid}`}
+              </option>
+            );
+          })}
         </select>
       </div>
+
+      {error && (
+        <div role="alert" style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", color: "#dc2626", padding: "0.75rem 1rem", borderRadius: "8px", fontSize: "0.875rem" }}>
+          {error}
+        </div>
+      )}
 
       {/* Add Measurement */}
       <div className="glass-panel" style={{ padding: "1.5rem", borderRadius: "var(--radius-lg)" }}>

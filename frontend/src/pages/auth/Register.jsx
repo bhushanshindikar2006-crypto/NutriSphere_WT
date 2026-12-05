@@ -137,10 +137,10 @@ export default function Register() {
               NutriSphere
             </span>
           </Link>
-          <h2 style={{ fontSize: "1.65rem", fontWeight: "800", margin: "0 0 0.35rem 0", color: "#0f172a" }}>
+          <h2 style={{ fontSize: "1.65rem", fontWeight: "800", margin: "0 0 0.35rem 0", color: "var(--ns-text)" }}>
             Create Your Account
           </h2>
-          <p style={{ margin: 0, fontSize: "0.9rem", color: "#64748b" }}>
+          <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--ns-text-muted)" }}>
             Select your clinical role to join the NutriSphere healthcare network
           </p>
         </div>
@@ -151,7 +151,7 @@ export default function Register() {
           gridTemplateColumns: "repeat(4, 1fr)",
           gap: "0.5rem",
           marginBottom: "1.75rem",
-          background: "#f1f5f9",
+          background: "var(--ns-bg-subtle)",
           padding: "0.4rem",
           borderRadius: "14px"
         }}>
@@ -315,7 +315,7 @@ export default function Register() {
 
             {/* Professional Specific Fields */}
             {selectedRole !== "PATIENT" && (
-              <div style={{ borderTop: "1px solid #e2e8f0", paddingTop: "1.25rem", marginTop: "0.5rem", display: "grid", gap: "1rem" }}>
+              <div style={{ borderTop: "1px solid var(--ns-border)", paddingTop: "1.25rem", marginTop: "0.5rem", display: "grid", gap: "1rem" }}>
                 <h4 style={{ margin: "0", fontSize: "0.95rem", color: "#0284c7", display: "flex", alignItems: "center", gap: "0.4rem", fontWeight: 700 }}>
                   <ShieldCheck size={18} /> Professional License & Credentials
                 </h4>
@@ -508,7 +508,7 @@ export default function Register() {
                     background: "#f0f9ff"
                   }}>
                     <Upload size={26} color="#0284c7" style={{ marginBottom: "0.5rem" }} />
-                    <div style={{ fontSize: "0.85rem", color: "#64748b", marginBottom: "0.6rem" }}>
+                    <div style={{ fontSize: "0.85rem", color: "var(--ns-text-muted)", marginBottom: "0.6rem" }}>
                       {uploadedFileName ? (
                         <span style={{ color: "#0284c7", fontWeight: 700 }}>Uploaded: {uploadedFileName}</span>
                       ) : (
@@ -533,7 +533,7 @@ export default function Register() {
               {isLoading ? "Submitting Application..." : selectedRole === "PATIENT" ? "Create Patient Account" : "Submit Professional Application"}
             </button>
 
-            <p style={{ margin: "1rem 0 0 0", fontSize: "0.9rem", textAlign: "center", color: "#64748b" }}>
+            <p style={{ margin: "1rem 0 0 0", fontSize: "0.9rem", textAlign: "center", color: "var(--ns-text-muted)" }}>
               Already registered? <Link to="/login" style={{ color: "#0284c7", textDecoration: "none", fontWeight: 700 }}>Sign In</Link>
             </p>
           </form>

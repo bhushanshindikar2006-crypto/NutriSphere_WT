@@ -22,27 +22,48 @@ export const CartProvider = ({ children }) => {
   }, [cartItems]);
 
   const addToCart = (meal, quantity = 1) => {
+    const targetHotelId = meal.hotelUserId ?? meal.hotelId ?? null;
+    let shouldReplaceOtherKitchen = false;
+    if (
+      cartItems.length > 0 &&
+      cartItems[0].hotelId != null &&
+      targetHotelId != null &&
+      String(cartItems[0].hotelId) !== String(targetHotelId)
+    ) {
+      if (
+        typeof window !== "undefined" &&
+        !window.confirm(
+          "Your cart has items from another partner kitchen. Replace your cart with this item?"
+        )
+      ) {
+        return false;
+      }
+      shouldReplaceOtherKitchen = true;
+    }
+
     setCartItems((prev) => {
-      const existing = prev.find((item) => item.mealId === meal.id);
+      const base = shouldReplaceOtherKitchen ? [] : prev;
+      const existing = base.find((item) => item.mealId === meal.id);
       if (existing) {
-        return prev.map((item) =>
+        return base.map((item) =>
           item.mealId === meal.id
             ? { ...item, quantity: item.quantity + quantity }
             : item
         );
       }
       return [
-        ...prev,
+        ...base,
         {
           mealId: meal.id,
           mealName: meal.name,
           price: meal.price || 0,
           calories: meal.calories || 0,
-          hotelId: meal.hotelId,
+          hotelId: targetHotelId,
           quantity,
         },
       ];
     });
+    return true;
   };
 
   const removeFromCart = (mealId) => {

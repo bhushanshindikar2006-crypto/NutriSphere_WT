@@ -1,5 +1,7 @@
 package com.nutrisphere.notification;
 
+import com.nutrisphere.exception.ForbiddenException;
+import com.nutrisphere.exception.ResourceNotFoundException;
 import com.nutrisphere.notification.dto.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -48,12 +50,13 @@ public class NotificationService {
 
     @Transactional
     public void markRead(Long notifId, Long userId) {
-        repo.findById(notifId).ifPresent(n -> {
-            if (n.getUserId().equals(userId)) {
-                n.setRead(true);
-                repo.save(n);
-            }
-        });
+        Notification n = repo.findById(notifId)
+            .orElseThrow(() -> new ResourceNotFoundException("Notification", notifId));
+        if (!n.getUserId().equals(userId)) {
+            throw new ForbiddenException("Cannot modify another user's notification");
+        }
+        n.setRead(true);
+        repo.save(n);
     }
 
     @Transactional
@@ -63,11 +66,12 @@ public class NotificationService {
 
     @Transactional
     public void deleteNotification(Long notifId, Long userId) {
-        repo.findById(notifId).ifPresent(n -> {
-            if (n.getUserId().equals(userId)) {
-                repo.delete(n);
-            }
-        });
+        Notification n = repo.findById(notifId)
+            .orElseThrow(() -> new ResourceNotFoundException("Notification", notifId));
+        if (!n.getUserId().equals(userId)) {
+            throw new ForbiddenException("Cannot delete another user's notification");
+        }
+        repo.delete(n);
     }
 
     private NotificationResponse toResponse(Notification n) {

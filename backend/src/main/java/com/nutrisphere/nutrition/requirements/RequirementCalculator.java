@@ -1,7 +1,9 @@
 package com.nutrisphere.nutrition.requirements;
 
 import com.nutrisphere.common.enums.*;
+import com.nutrisphere.nutrition.requirements.IcmrNinReferenceService.ReferenceRow;
 import com.nutrisphere.nutrition.requirements.dto.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -9,12 +11,23 @@ import java.util.List;
 
 /**
  * Transparent, validated clinical nutrition requirement calculation.
- * Combines Mifflin-St Jeor / Harris-Benedict BMR models with
- * ICMR-NIN 2020 Recommended Dietary Allowances (RDA) for Indian Adults,
- * dynamically adjusted for clinical conditions and laboratory deficiencies.
+ * Combines Mifflin-St Jeor / Harris-Benedict BMR models with versioned
+ * ICMR-NIN 2020 Reference Rows (icmr_nin_2020_rda.json), dynamically adjusted
+ * for clinical conditions and structured laboratory findings.
  */
 @Component
 public class RequirementCalculator {
+
+    private final IcmrNinReferenceService icmrReferenceService;
+
+    public RequirementCalculator() {
+        this(new IcmrNinReferenceService());
+    }
+
+    @Autowired
+    public RequirementCalculator(IcmrNinReferenceService icmrReferenceService) {
+        this.icmrReferenceService = icmrReferenceService;
+    }
 
     public RequirementResponse calculate(RequirementCalculationRequest req) {
         boolean isMale = req.getGender() == Gender.MALE;
@@ -22,22 +35,19 @@ public class RequirementCalculator {
         double height = req.getHeightCm();
         int age = req.getAgeYears();
 
+        ReferenceRow refRow = icmrReferenceService.lookup(age, req.getGender(), req.getLifeStage());
+
         // 1. Basal Metabolic Rate (BMR) Calculation
         double bmr;
         boolean useHarrisBenedict = "HARRIS_BENEDICT".equalsIgnoreCase(req.getFormula());
-        
         if (useHarrisBenedict) {
-            if (isMale) {
-                bmr = 88.362 + (13.397 * weight) + (4.799 * height) - (5.677 * age);
-            } else {
-                bmr = 447.593 + (9.247 * weight) + (3.098 * height) - (4.330 * age);
-            }
+            bmr = isMale
+                ? 88.362 + (13.397 * weight) + (4.799 * height) - (5.677 * age)
+                : 447.593 + (9.247 * weight) + (3.098 * height) - (4.330 * age);
         } else {
-            if (isMale) {
-                bmr = (10.0 * weight) + (6.25 * height) - (5.0 * age) + 5.0;
-            } else {
-                bmr = (10.0 * weight) + (6.25 * height) - (5.0 * age) - 161.0;
-            }
+            bmr = isMale
+                ? (10.0 * weight) + (6.25 * height) - (5.0 * age) + 5.0
+                : (10.0 * weight) + (6.25 * height) - (5.0 * age) - 161.0;
         }
 
         // 2. Physical Activity Multiplier -> TDEE
@@ -48,7 +58,6 @@ public class RequirementCalculator {
             case VERY_ACTIVE -> 1.725;
             case EXTRA_ACTIVE -> 1.9;
         };
-
         double tdee = bmr * actMult;
 
         // 3. Goal Adjustment
@@ -60,7 +69,11 @@ public class RequirementCalculator {
             case "WEIGHT_GAIN" -> tdee + 500.0;
             default -> tdee;
         };
-
+        if ("PREGNANCY".equalsIgnoreCase(refRow.getLifeStage())) {
+            targetCal += 350.0;
+        } else if (refRow.getLifeStage() != null && refRow.getLifeStage().startsWith("LACTATION")) {
+            targetCal += 520.0;
+        }
         targetCal = Math.max(1200.0, Math.min(4200.0, targetCal));
 
         // 4. Clinical Context Flags
@@ -72,212 +85,262 @@ public class RequirementCalculator {
         boolean hasHypertension = conditions.stream().anyMatch(c -> c.toLowerCase().contains("hypertension") || c.toLowerCase().contains("blood pressure"));
         boolean hasCkd = conditions.stream().anyMatch(c -> c.toLowerCase().contains("ckd") || c.toLowerCase().contains("kidney") || c.toLowerCase().contains("renal"));
         boolean hasHyperlipidemia = conditions.stream().anyMatch(c -> c.toLowerCase().contains("cholesterol") || c.toLowerCase().contains("lipid") || c.toLowerCase().contains("ldl"));
-        boolean hasHypothyroid = conditions.stream().anyMatch(c -> c.toLowerCase().contains("thyroid") || c.toLowerCase().contains("hypothyroid"));
 
         boolean hasVitDDeficiency = deficiencies.stream().anyMatch(d -> d.toLowerCase().contains("vitamin d") || d.toLowerCase().contains("25-oh"));
         boolean hasB12Deficiency = deficiencies.stream().anyMatch(d -> d.toLowerCase().contains("b12") || d.toLowerCase().contains("cobalamin"));
         boolean hasIronDeficiency = deficiencies.stream().anyMatch(d -> d.toLowerCase().contains("iron") || d.toLowerCase().contains("ferritin") || d.toLowerCase().contains("anemia"));
+        boolean hasCalciumDeficiency = deficiencies.stream().anyMatch(d -> d.toLowerCase().contains("calcium"));
+        boolean hasZincDeficiency = deficiencies.stream().anyMatch(d -> d.toLowerCase().contains("zinc"));
+        boolean hasFolateDeficiency = deficiencies.stream().anyMatch(d -> d.toLowerCase().contains("folate") || d.toLowerCase().contains("b9"));
 
         // 5. Macronutrient Calculation
-        // Protein: adjusted for renal safety (0.6 - 0.8g/kg), PCOS/loss (1.5 - 1.6g/kg), muscle gain (1.8 - 2.0g/kg), baseline (1.2g/kg)
         double proteinMultiplier = 1.2;
         if (hasCkd) {
-            proteinMultiplier = 0.8; // Renal clinical constraint
+            proteinMultiplier = 0.8;
         } else if (goal.contains("MUSCLE") || req.getActivityLevel() == ActivityLevel.VERY_ACTIVE || req.getActivityLevel() == ActivityLevel.EXTRA_ACTIVE) {
             proteinMultiplier = 1.8;
         } else if (hasPcos || goal.contains("LOSS")) {
             proteinMultiplier = 1.5;
         }
-
         double proteinG = Math.round(weight * proteinMultiplier * 10.0) / 10.0;
         double proteinCalories = proteinG * 4.0;
 
-        // Fats: 25% - 30% of energy
         double fatPercent = 0.26;
         if (hasHyperlipidemia) fatPercent = 0.22;
-        else if (hasPcos) fatPercent = 0.29; // Healthy fats for hormonal synthesis
-
+        else if (hasPcos) fatPercent = 0.29;
         double fatG = Math.round(((targetCal * fatPercent) / 9.0) * 10.0) / 10.0;
         double fatCalories = fatG * 9.0;
 
-        // Detailed Fat Breakdown
-        double satFatMax = Math.round(((targetCal * (hasHyperlipidemia ? 0.06 : 0.08)) / 9.0) * 10.0) / 10.0; // < 6-8% of calories
-        double mufaG = Math.round((fatG * 0.50) * 10.0) / 10.0; // ~50% of fats from MUFA (Mustard, Groundnut, Til, Olive)
-        double pufaG = Math.round((fatG * 0.28) * 10.0) / 10.0; // ~28% of fats from PUFA
+        double satFatMax = Math.round(((targetCal * (hasHyperlipidemia ? 0.06 : 0.08)) / 9.0) * 10.0) / 10.0;
+        double mufaG = Math.round((fatG * 0.50) * 10.0) / 10.0;
+        double pufaG = Math.round((fatG * 0.28) * 10.0) / 10.0;
 
-        // Carbohydrates: remaining calories
         double remainingCalories = Math.max(400.0, targetCal - proteinCalories - fatCalories);
         double carbsG = Math.round((remainingCalories / 4.0) * 10.0) / 10.0;
 
-        // Dietary Fibre: baseline 28g; therapeutic 35-40g for glycemic/PCOS/lipid management
-        double fiberG = (hasDiabetes || hasPcos || hasHyperlipidemia) ? 38.0 : 28.0;
-
-        // Added Sugar: restricted to 0g for diabetic/PCOS, <20g for baseline
+        double fiberG = (hasDiabetes || hasPcos || hasHyperlipidemia)
+            ? Math.max(refRow.getFiberG(), 38.0)
+            : refRow.getFiberG();
         double addedSugarG = (hasDiabetes || hasPcos) ? 0.0 : 18.0;
 
-        // Hydration: weight * 35ml + activity bonus
         double waterBonus = (req.getActivityLevel() == ActivityLevel.VERY_ACTIVE || req.getActivityLevel() == ActivityLevel.EXTRA_ACTIVE) ? 600.0 : 300.0;
         double waterMl = Math.round((weight * 35.0 + waterBonus) / 50.0) * 50.0;
 
-        // 6. Micronutrient Calculation (ICMR-NIN 2020 RDA & Clinical Therapeutic Adjustments)
-        
-        // Vitamins
-        double vitA = isMale ? 1000.0 : 840.0;     // mcg RAE
-        double vitB1 = isMale ? 1.8 : 1.4;         // mg
-        double vitB2 = isMale ? 2.0 : 1.6;         // mg
-        double vitB3 = isMale ? 18.0 : 14.0;       // mg
-        double vitB5 = 5.0;                        // mg
-        double vitB6 = isMale ? 2.4 : 1.9;         // mg
-        double vitB7 = 35.0;                       // mcg
-        double vitB9 = isMale ? 300.0 : 250.0;     // mcg (Folate)
-        if (hasPcos) vitB9 = 400.0; // Folate enhancement for ovulatory health
+        // 6. Micronutrient Calculation driven strictly from versioned ICMR-NIN 2020 ReferenceRow
+        double vitA = refRow.getVitaminAMcg();
+        double vitB1 = refRow.getVitaminB1Mg();
+        double vitB2 = refRow.getVitaminB2Mg();
+        double vitB3 = refRow.getVitaminB3Mg();
+        double vitB5 = refRow.getVitaminB5Mg();
+        double vitB6 = refRow.getVitaminB6Mg();
+        double vitB7 = refRow.getVitaminB7Mcg();
+        double vitB9 = hasPcos || hasFolateDeficiency ? Math.max(refRow.getVitaminB9Mcg(), 400.0) : refRow.getVitaminB9Mcg();
+        double vitB12 = hasB12Deficiency ? 500.0 : refRow.getVitaminB12Mcg();
+        double vitC = hasIronDeficiency ? Math.max(refRow.getVitaminCMg(), 120.0) : refRow.getVitaminCMg();
+        double vitD = hasVitDDeficiency ? 50.0 : refRow.getVitaminDMcg();
+        double vitE = refRow.getVitaminEMg();
+        double vitK = refRow.getVitaminKMcg();
 
-        // Vitamin B12: RDA is 2.5 mcg; therapeutic protocol if deficient is 500 - 1000 mcg
-        double vitB12 = hasB12Deficiency ? 500.0 : 2.5; // mcg
+        double calcium = hasCalciumDeficiency ? Math.max(refRow.getCalciumMg(), 1200.0) : refRow.getCalciumMg();
+        double iron = hasIronDeficiency ? Math.min(45.0, refRow.getIronMg() + 10.0) : refRow.getIronMg();
+        double magnesium = refRow.getMagnesiumMg();
+        double zinc = hasZincDeficiency ? Math.max(refRow.getZincMg(), 20.0) : refRow.getZincMg();
+        double potassium = hasCkd ? Math.min(refRow.getPotassiumMg(), 2200.0) : refRow.getPotassiumMg();
+        double sodium = (hasHypertension || hasCkd) ? Math.min(refRow.getSodiumMg(), 1500.0) : refRow.getSodiumMg();
+        double phosphorus = hasCkd ? Math.min(refRow.getPhosphorusMg(), 700.0) : refRow.getPhosphorusMg();
+        double selenium = refRow.getSeleniumMcg();
+        double iodine = refRow.getIodineMcg();
+        double copper = refRow.getCopperMg();
 
-        // Vitamin C: RDA is 80mg; therapeutic boost to 120mg if iron deficient (synergistic bioavailability)
-        double vitC = hasIronDeficiency ? 120.0 : 80.0; // mg
+        double omega3 = (hasHyperlipidemia || hasPcos || hasDiabetes) ? 1.6 : 1.2;
 
-        // Vitamin D: RDA is 15 mcg (600 IU); therapeutic repletion protocol is 50-75 mcg (2000-3000 IU)
-        double vitD = hasVitDDeficiency ? 50.0 : 15.0; // mcg
-
-        double vitE = isMale ? 10.0 : 7.5;         // mg
-        double vitK = isMale ? 65.0 : 55.0;        // mcg
-
-        // Minerals
-        double calcium = 1000.0;                   // mg
-        
-        // Iron: ICMR RDA is 19mg (male), 29mg (menstruating female); therapeutic boost if deficient
-        double iron = isMale ? 19.0 : 29.0;        // mg
-        if (hasIronDeficiency) iron = Math.min(45.0, iron + 10.0);
-
-        double magnesium = isMale ? 440.0 : 370.0; // mg
-        double zinc = isMale ? 17.0 : 13.0;        // mg
-
-        // Potassium: 3500 mg baseline; careful monitoring if CKD
-        double potassium = hasCkd ? 2200.0 : 3500.0; // mg
-
-        // Sodium: 2000 mg baseline; restricted to 1500 mg for DASH hypertension protocol
-        double sodium = hasHypertension ? 1500.0 : 2000.0; // mg
-
-        // Phosphorus: 1000 mg baseline; restricted to 700 mg for CKD
-        double phosphorus = hasCkd ? 700.0 : 1000.0; // mg
-
-        double selenium = 40.0;                    // mcg
-        double iodine = 150.0;                     // mcg
-        double copper = 1.7;                       // mg
-
-        // Omega-3 Fatty Acids
-        double omega3 = (hasHyperlipidemia || hasPcos || hasDiabetes) ? 1.6 : 1.2; // g
-
-        // 7. Clinical Rationale & Explanations Construction
+        // 7. Clinical Rationale
         StringBuilder rationale = new StringBuilder();
-        rationale.append("Precision Target: ").append((int) targetCal).append(" kcal/day (BMR: ")
+        rationale.append("Precision Target (").append(icmrReferenceService.getVersion())
+                 .append(" • Row ").append(refRow.getRowId()).append("): ")
+                 .append((int) targetCal).append(" kcal/day (BMR: ")
                  .append(Math.round(bmr)).append(" kcal, TDEE: ").append(Math.round(tdee)).append(" kcal). ");
-
         if (hasCkd) {
-            rationale.append("Renal protocol active: Protein restricted to 0.8 g/kg with phosphorus (<")
-                     .append((int) phosphorus).append("mg) and potassium monitored for nephron preservation. ");
+            rationale.append("Renal protocol active: Protein capped at 0.8 g/kg; phosphorus (<")
+                     .append((int) phosphorus).append("mg) and potassium (")
+                     .append((int) potassium).append("mg) controlled. ");
         } else if (hasDiabetes || hasPcos) {
-            rationale.append("Low glycemic index load with enhanced soluble fiber (")
-                     .append((int) fiberG).append("g) to attenuate postprandial glucose surges and improve insulin sensitivity. ");
+            rationale.append("Glycemic control: Complex low-GI carbs paired with soluble fiber (")
+                     .append((int) fiberG).append("g). ");
         }
-
         if (hasHypertension) {
-            rationale.append("DASH cardiovascular protocol: Sodium restricted to <")
-                     .append((int) sodium).append("mg paired with high dietary potassium and magnesium. ");
+            rationale.append("DASH protocol: Sodium restricted (<").append((int) sodium).append("mg). ");
         }
+        if (hasVitDDeficiency) rationale.append("Vitamin D3 repletion active (").append((int) vitD).append(" mcg/day). ");
+        if (hasB12Deficiency) rationale.append("Vitamin B12 repletion active (").append((int) vitB12).append(" mcg/day). ");
+        if (hasIronDeficiency) rationale.append("Iron bioavailability pairing active (").append((int) iron).append(" mg/day + Vit C). ");
 
-        if (hasVitDDeficiency) {
-            rationale.append("Vitamin D3 therapeutic repletion protocol (")
-                     .append((int) (vitD * 40)).append(" IU / ")
-                     .append((int) vitD).append(" mcg) to normalize serum 25-OH levels. ");
-        }
-
-        if (hasB12Deficiency) {
-            rationale.append("Vitamin B12 clinical repletion protocol (")
-                     .append((int) vitB12).append(" mcg) for erythrocyte maturation and homocysteine regulation. ");
-        }
-
-        if (hasIronDeficiency) {
-            rationale.append("Iron bioavailability enhancement: Elemental iron increased to ")
-                     .append((int) iron).append("mg paired with synergistic Vitamin C (")
-                     .append((int) vitC).append("mg). ");
-        }
-
-        // 8. Abnormal Flags & Data Gaps Audit
         List<String> abnormalFlags = new ArrayList<>();
-        if (hasHypertension) abnormalFlags.add("Elevated Blood Pressure: DASH sodium constraint applied");
-        if (hasDiabetes) abnormalFlags.add("Elevated Glycemic Marker: Low GI & added sugar elimination enforced");
-        if (hasCkd) abnormalFlags.add("Renal Impairment: Clinical protein ceiling strictly enforced (0.8 g/kg)");
-        if (hasVitDDeficiency) abnormalFlags.add("Active Vitamin D3 Insufficiency (<30 ng/mL) flagged for therapeutic diet");
-        if (hasB12Deficiency) abnormalFlags.add("Active Vitamin B12 Deficiency (<250 pg/mL) flagged for therapeutic diet");
-        if (hasIronDeficiency) abnormalFlags.add("Active Iron / Ferritin Deficiency flagged for absorption pairing");
+        if (hasHypertension) abnormalFlags.add("Elevated Blood Pressure: DASH sodium ceiling applied");
+        if (hasDiabetes) abnormalFlags.add("Glycemic Management: Low-GI carbohydrates & 0g added sugar enforced");
+        if (hasCkd) abnormalFlags.add("Renal Impairment: Protein, sodium, potassium & phosphorus ceilings applied");
+        if (hasVitDDeficiency) abnormalFlags.add("Active Vitamin D3 Insufficiency / Deficiency");
+        if (hasB12Deficiency) abnormalFlags.add("Active Vitamin B12 Deficiency");
+        if (hasIronDeficiency) abnormalFlags.add("Active Iron / Ferritin Deficiency");
 
         List<String> dataGaps = new ArrayList<>();
         if (deficiencies.isEmpty()) {
-            dataGaps.add("No recent comprehensive blood panel on file. Upload lab report for therapeutic micronutrient calibration.");
+            dataGaps.add("No abnormal confirmed blood biomarkers recorded yet; trace micronutrients require lab or composition data.");
         }
         if (req.getActivityLevel() == ActivityLevel.SEDENTARY) {
-            dataGaps.add("Low physical activity reported. Daily progressive stepping or light aerobic exercise recommended.");
+            dataGaps.add("Low baseline physical activity reported.");
         }
+
+        double roundedCal = (double) Math.round(targetCal);
+        List<NutrientDetailDto> breakdown = buildBreakdown(
+            refRow, roundedCal, proteinG, carbsG, fatG, satFatMax, mufaG, pufaG,
+            fiberG, addedSugarG, waterMl, omega3,
+            vitA, vitB1, vitB2, vitB3, vitB5, vitB6, vitB7, vitB9, vitB12, vitC, vitD, vitE, vitK,
+            calcium, iron, magnesium, zinc, potassium, sodium, phosphorus, selenium, iodine, copper
+        );
 
         RequirementResponse resp = new RequirementResponse();
         resp.setBmr(Math.round(bmr * 10.0) / 10.0);
         resp.setTdee(Math.round(tdee * 10.0) / 10.0);
-        resp.setCaloriesTarget((double) Math.round(targetCal));
+        resp.setCaloriesTarget(roundedCal);
         resp.setProteinGTarget(proteinG);
         resp.setCarbsGTarget(carbsG);
         resp.setFatGTarget(fatG);
         resp.setFiberGTarget(fiberG);
         resp.setWaterMlTarget(waterMl);
-        resp.setCalculationMethod(useHarrisBenedict ? "Harris-Benedict + ICMR-NIN RDA" : "Mifflin-St Jeor + ICMR-NIN RDA");
+        resp.setCalculationMethod((useHarrisBenedict ? "Harris-Benedict" : "Mifflin-St Jeor") + " + " + icmrReferenceService.getVersion());
+        resp.setReferenceVersion(icmrReferenceService.getVersion());
+        resp.setReferenceRowId(refRow.getRowId());
+        resp.setLifeStageApplied(refRow.getLifeStage());
         resp.setNotes(rationale.toString());
         resp.setActive(true);
 
-        // Detailed Macronutrients
         resp.setSaturatedFatGTarget(satFatMax);
         resp.setMonounsaturatedFatGTarget(mufaG);
         resp.setPolyunsaturatedFatGTarget(pufaG);
         resp.setAddedSugarGTarget(addedSugarG);
 
-        // Vitamins
-        resp.setVitaminA(vitA);
-        resp.setVitaminB1(vitB1);
-        resp.setVitaminB2(vitB2);
-        resp.setVitaminB3(vitB3);
-        resp.setVitaminB5(vitB5);
-        resp.setVitaminB6(vitB6);
-        resp.setVitaminB7(vitB7);
-        resp.setVitaminB9(vitB9);
-        resp.setVitaminB12(vitB12);
-        resp.setVitaminC(vitC);
-        resp.setVitaminD(vitD);
-        resp.setVitaminE(vitE);
+        resp.setVitaminA(vitA); resp.setVitaminB1(vitB1); resp.setVitaminB2(vitB2); resp.setVitaminB3(vitB3);
+        resp.setVitaminB5(vitB5); resp.setVitaminB6(vitB6); resp.setVitaminB7(vitB7); resp.setVitaminB9(vitB9);
+        resp.setVitaminB12(vitB12); resp.setVitaminC(vitC); resp.setVitaminD(vitD); resp.setVitaminE(vitE);
         resp.setVitaminK(vitK);
 
-        // Minerals
-        resp.setCalcium(calcium);
-        resp.setIron(iron);
-        resp.setMagnesium(magnesium);
-        resp.setZinc(zinc);
-        resp.setPotassium(potassium);
-        resp.setSodium(sodium);
-        resp.setPhosphorus(phosphorus);
-        resp.setSelenium(selenium);
-        resp.setIodine(iodine);
-        resp.setCopper(copper);
-
-        // Other Parameters
+        resp.setCalcium(calcium); resp.setIron(iron); resp.setMagnesium(magnesium); resp.setZinc(zinc);
+        resp.setPotassium(potassium); resp.setSodium(sodium); resp.setPhosphorus(phosphorus);
+        resp.setSelenium(selenium); resp.setIodine(iodine); resp.setCopper(copper);
         resp.setOmega3GTarget(omega3);
 
-        // Explanations & Audit
+        resp.setNutrientBreakdown(breakdown);
         resp.setClinicalRationale(rationale.toString());
         resp.setIdentifiedDeficiencies(deficiencies);
         resp.setDataGaps(dataGaps);
         resp.setAbnormalFlags(abnormalFlags);
         resp.setRequiresDietitianApproval(true);
-
         return resp;
+    }
+
+    private List<NutrientDetailDto> buildBreakdown(
+            ReferenceRow r,
+            double cal, double pro, double carb, double fat, double satFat, double mufa, double pufa,
+            double fiber, double sugar, double waterMl, double omega3,
+            double vitA, double vitB1, double vitB2, double vitB3, double vitB5, double vitB6,
+            double vitB7, double vitB9, double vitB12, double vitC, double vitD, double vitE, double vitK,
+            double ca, double fe, double mg, double zn, double k, double na, double p,
+            double se, double i, double cu
+    ) {
+        List<NutrientDetailDto> list = new ArrayList<>();
+        // Macros
+        list.add(item("calories", "Total Energy", "MACRO", "kcal", r.getEnergyBaselineKcal(), cal, false,
+            "Fuels basal organ metabolism and daily physical expenditure.", "Whole grains, pulses, millets, nuts, dairy"));
+        list.add(item("protein", "Protein", "MACRO", "g", r.getProteinBaselineG(), pro, false,
+            "Supports lean muscle repair, enzyme structure, and satiety.", "Moong dal, paneer, dahi, eggs, soya, chana"));
+        list.add(item("carbs", "Total Carbohydrates", "MACRO", "g", r.getCarbsBaselineG(), carb, false,
+            "Primary brain and muscular glucose fuel via slow-digesting complex grains.", "Ragi, jowar, bajra, whole wheat atta, unpolished rice"));
+        list.add(item("fat", "Total Fats", "MACRO", "g", r.getFatBaselineG(), fat, false,
+            "Hormone synthesis and absorption of fat-soluble vitamins A, D, E, K.", "Cold-pressed mustard/groundnut oil, nuts, seeds"));
+        list.add(item("satFat", "Saturated Fatty Acids", "MACRO", "g", 17.0, satFat, true,
+            "Strict ceiling (<6-8% of energy) to protect arterial LDL cholesterol.", "Limit ghee, butter, malai, coconut cream"));
+        list.add(item("mufa", "MUFA (Monounsaturated)", "MACRO", "g", 18.0, mufa, false,
+            "Supports HDL balance and vascular endothelial function.", "Groundnut oil, mustard oil, almonds, til"));
+        list.add(item("pufa", "PUFA (Polyunsaturated)", "MACRO", "g", 12.0, pufa, false,
+            "Essential omega-3 and omega-6 precursors for cell membranes.", "Walnuts, flaxseeds (alsi), sunflower seeds"));
+        list.add(item("fiber", "Dietary Fibre", "MACRO", "g", r.getFiberG(), fiber, false,
+            "Feeds gut microbiome SCFA bacteria and moderates blood glucose spikes.", "Whole dals, methi, palak, guava, isabgol, millets"));
+        list.add(item("freeSugar", "Added / Free Sugars", "MACRO", "g", 25.0, sugar, true,
+            "Minimized to prevent postprandial hyperglycemia and triglycerides.", "Replace refined sugar with whole seasonal fruit"));
+        list.add(item("water", "Hydration", "MACRO", "ml", 2800.0, waterMl, false,
+            "Renal solute clearance and metabolic thermoregulation.", "Plain water, jeera water, buttermilk (chaas)"));
+        list.add(item("omega3", "Omega-3 Fatty Acids", "MACRO", "g", 1.2, omega3, false,
+            "Anti-inflammatory lipid mediators for cardiac and cognitive health.", "Ground flaxseed, chia, walnuts, fatty fish"));
+
+        // 13 Vitamins
+        list.add(item("vitaminA", "Vitamin A", "VITAMIN", "mcg RAE", r.getVitaminAMcg(), vitA, false,
+            "Retinal vision, mucosal barrier, and innate immune defense.", "Carrots, spinach, papaya, methi, amaranth"));
+        list.add(item("vitaminB1", "Vitamin B1 (Thiamine)", "VITAMIN", "mg", r.getVitaminB1Mg(), vitB1, false,
+            "Carbohydrate decarboxylation and nerve conduction.", "Whole wheat atta, brown rice, peanuts, pulses"));
+        list.add(item("vitaminB2", "Vitamin B2 (Riboflavin)", "VITAMIN", "mg", r.getVitaminB2Mg(), vitB2, false,
+            "Mitochondrial electron transport (FAD/FMN) energy yield.", "Dahi/curd, paneer, almonds, eggs"));
+        list.add(item("vitaminB3", "Vitamin B3 (Niacin)", "VITAMIN", "mg", r.getVitaminB3Mg(), vitB3, false,
+            "NAD/NADP cellular redox metabolism.", "Roasted peanuts, moong dal, whole grains, mushrooms"));
+        list.add(item("vitaminB5", "Vitamin B5 (Pantothenic Acid)", "VITAMIN", "mg", r.getVitaminB5Mg(), vitB5, false,
+            "Coenzyme A synthesis and fatty acid oxidation.", "Sprouted pulses, whole eggs, sunflower seeds"));
+        list.add(item("vitaminB6", "Vitamin B6 (Pyridoxine)", "VITAMIN", "mg", r.getVitaminB6Mg(), vitB6, false,
+            "Amino acid transamination and neurotransmitter synthesis.", "Kala chana, banana, oats, potatoes"));
+        list.add(item("vitaminB7", "Vitamin B7 (Biotin)", "VITAMIN", "mcg", r.getVitaminB7Mcg(), vitB7, false,
+            "Gluconeogenesis and keratin structural health.", "Walnuts, soybeans, oats, cooked egg yolk"));
+        list.add(item("vitaminB9", "Vitamin B9 (Folate)", "VITAMIN", "mcg", r.getVitaminB9Mcg(), vitB9, false,
+            "DNA synthesis and red blood cell maturation.", "Methi leaves, palak, rajma, chana dal"));
+        list.add(item("vitaminB12", "Vitamin B12 (Cobalamin)", "VITAMIN", "mcg", r.getVitaminB12Mcg(), vitB12, false,
+            "Myelin nerve sheath preservation and megaloblastic anemia prevention.", "Curd, paneer, milk, eggs, fortified cereals"));
+        list.add(item("vitaminC", "Vitamin C", "VITAMIN", "mg", r.getVitaminCMg(), vitC, false,
+            "Collagen synthesis and non-heme iron absorption enhancer.", "Amla, lemon, guava, bell peppers"));
+        list.add(item("vitaminD", "Vitamin D", "VITAMIN", "mcg", r.getVitaminDMcg(), vitD, false,
+            "Intestinal calcium absorption, bone density, and immune modulation.", "Morning sunlight, UV mushrooms, fortified milk"));
+        list.add(item("vitaminE", "Vitamin E", "VITAMIN", "mg", r.getVitaminEMg(), vitE, false,
+            "Lipid membrane antioxidant protection.", "Almonds, sunflower seeds, mustard oil"));
+        list.add(item("vitaminK", "Vitamin K", "VITAMIN", "mcg", r.getVitaminKMcg(), vitK, false,
+            "Coagulation factors and bone osteocalcin activation.", "Sarson ka saag, spinach, coriander, greens"));
+
+        // 10 Minerals
+        list.add(item("calcium", "Calcium", "MINERAL", "mg", r.getCalciumMg(), ca, false,
+            "Bone mineral matrix, cardiac rhythm, and neuromuscular contraction.", "Ragi, safed til (sesame), curd, paneer"));
+        list.add(item("iron", "Iron", "MINERAL", "mg", r.getIronMg(), fe, false,
+            "Hemoglobin oxygen transport and cellular respiration.", "Bajra, moringa leaves, rajma, soaked black raisins"));
+        list.add(item("magnesium", "Magnesium", "MINERAL", "mg", r.getMagnesiumMg(), mg, false,
+            "ATP enzymatic cofactor, insulin sensitivity, and vascular tone.", "Pumpkin seeds, spinach, cashews, ragi"));
+        list.add(item("zinc", "Zinc", "MINERAL", "mg", r.getZincMg(), zn, false,
+            "Immune T-cell function, wound repair, and thyroid conversion.", "Kabuli chana, pumpkin seeds, masoor dal"));
+        list.add(item("potassium", "Potassium", "MINERAL", "mg", r.getPotassiumMg(), k, false,
+            "Blood pressure modulation and intracellular fluid balance.", "Coconut water, banana, sweet potato, greens"));
+        list.add(item("sodium", "Sodium (Upper Limit)", "MINERAL", "mg", r.getSodiumMg(), na, true,
+            "Osmotic fluid balance; keep under limit for hypertension/CKD.", "Measured sendha namak / iodized salt; avoid pickles"));
+        list.add(item("phosphorus", "Phosphorus", "MINERAL", "mg", r.getPhosphorusMg(), p, false,
+            "ATP energy transfer and hydroxyapatite bone structure.", "Toor dal, moong dal, paneer, whole wheat"));
+        list.add(item("selenium", "Selenium", "MINERAL", "mcg", r.getSeleniumMcg(), se, false,
+            "Glutathione peroxidase antioxidant defense and thyroid deiodinase.", "Mushrooms, sunflower seeds, whole wheat, eggs"));
+        list.add(item("iodine", "Iodine", "MINERAL", "mcg", r.getIodineMcg(), i, false,
+            "Essential constituent of thyroid hormones T3 & T4.", "Iodized salt, dairy curd, seaweed"));
+        list.add(item("copper", "Copper", "MINERAL", "mg", r.getCopperMg(), cu, false,
+            "Iron mobilization and connective tissue crosslinking.", "Cashews, sesame seeds, rajma, whole grains"));
+        return list;
+    }
+
+    private NutrientDetailDto item(
+            String key, String name, String cat, String unit,
+            double refVal, double target, boolean ceiling, String why, String sources
+    ) {
+        return NutrientDetailDto.builder()
+            .key(key)
+            .name(name)
+            .category(cat)
+            .unit(unit)
+            .referenceValue(Math.round(refVal * 100.0) / 100.0)
+            .patientTarget(Math.round(target * 100.0) / 100.0)
+            .estimatedActual(null)
+            .status("INSUFFICIENT_DATA")
+            .whyItMatters(why)
+            .foodSources(sources)
+            .ceiling(ceiling)
+            .build();
     }
 }

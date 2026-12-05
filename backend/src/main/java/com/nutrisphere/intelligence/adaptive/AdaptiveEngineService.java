@@ -23,6 +23,9 @@ public class AdaptiveEngineService {
     private final AdherenceBarrierRepository barrierRepo;
     private final DietPlanRepository planRepo;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DietPlanService dietPlanService;
+
     @Transactional
     public List<AdaptiveRecommendation> generateRecommendations(Long patientUserId, Long dietPlanId) {
         if (patientUserId == null) {
@@ -115,7 +118,9 @@ public class AdaptiveEngineService {
                 throw new ForbiddenException("Diet plan does not belong to this patient");
             }
         } else {
-            plan = planRepo.findByPatientUserIdAndStatus(patientUserId, DietPlanStatus.APPROVED).orElse(null);
+            plan = planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.APPROVED)
+                .or(() -> planRepo.findByPatientUserIdAndStatus(patientUserId, DietPlanStatus.APPROVED))
+                .orElse(null);
         }
 
         if (plan != null && plan.getStatus() != DietPlanStatus.APPROVED) {
@@ -157,7 +162,37 @@ public class AdaptiveEngineService {
             .orElseThrow(() -> new ResourceNotFoundException("Recommendation", recId));
         rec.setStatus(approved ? AdaptiveRecommendationStatus.APPROVED : AdaptiveRecommendationStatus.REJECTED);
         rec.setReviewedByUserId(dietitianUserId);
-        rec.setReviewNotes(notes);
+        if (notes != null && !notes.isBlank()) {
+            rec.setReviewNotes(notes.trim());
+        }
+        rec.setReviewedAt(java.time.LocalDateTime.now());
+        return repo.save(rec);
+    }
+
+    @Transactional
+    public AdaptiveRecommendation implementRecommendation(Long recId, Long dietitianUserId, String customAdjustmentNotes) {
+        AdaptiveRecommendation rec = repo.findById(recId)
+            .orElseThrow(() -> new ResourceNotFoundException("Recommendation", recId));
+        if (rec.getStatus() == AdaptiveRecommendationStatus.REJECTED) {
+            throw new BadRequestException("Cannot implement a rejected recommendation.");
+        }
+        if (dietPlanService != null) {
+            DietPlan basePlan = rec.getDietPlanId() != null
+                ? planRepo.findById(rec.getDietPlanId()).orElse(null)
+                : planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(rec.getPatientUserId(), DietPlanStatus.APPROVED).orElse(null);
+            if (basePlan != null) {
+                String summary = (customAdjustmentNotes != null && !customAdjustmentNotes.isBlank())
+                    ? customAdjustmentNotes.trim()
+                    : "Adaptive adjustment: " + rec.getTitle();
+                dietPlanService.createPlanVersion(basePlan, dietitianUserId, summary);
+            }
+        }
+        rec.setStatus(AdaptiveRecommendationStatus.IMPLEMENTED);
+        rec.setReviewedByUserId(dietitianUserId);
+        if (customAdjustmentNotes != null && !customAdjustmentNotes.isBlank()) {
+            rec.setSuggestedChanges(customAdjustmentNotes.trim());
+            rec.setReviewNotes(customAdjustmentNotes.trim());
+        }
         rec.setReviewedAt(java.time.LocalDateTime.now());
         return repo.save(rec);
     }

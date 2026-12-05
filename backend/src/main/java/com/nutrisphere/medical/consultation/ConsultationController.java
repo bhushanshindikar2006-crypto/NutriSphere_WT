@@ -1,16 +1,22 @@
 package com.nutrisphere.medical.consultation;
 
+import com.nutrisphere.assignment.DietitianPatientRepository;
+import com.nutrisphere.assignment.DoctorPatientRepository;
 import com.nutrisphere.common.ApiResponse;
+import com.nutrisphere.exception.BadRequestException;
+import com.nutrisphere.exception.ResourceNotFoundException;
 import com.nutrisphere.security.SecurityUtils;
 import com.nutrisphere.user.User;
 import com.nutrisphere.user.UserRepository;
 import lombok.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
-import com.nutrisphere.exception.BadRequestException;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +28,10 @@ public class ConsultationController {
     private final ConsultationRepository repo;
     private final SecurityUtils securityUtils;
     private final UserRepository userRepository;
+    @Autowired(required = false)
+    private DietitianPatientRepository dietitianPatientRepository;
+    @Autowired(required = false)
+    private DoctorPatientRepository doctorPatientRepository;
     private static final SecureRandom OTP_RANDOM = new SecureRandom();
 
     private static String generateOtp() {
@@ -35,6 +45,15 @@ public class ConsultationController {
         List<Consultation> list;
         if (securityUtils.hasRole("ADMIN")) {
             list = repo.findAll();
+        } else if (securityUtils.hasRole("DIETITIAN")) {
+            List<Long> assignedPatientIds = dietitianPatientRepository != null
+                    ? dietitianPatientRepository.findByDietitianUserIdAndActiveTrue(currentUserId).stream()
+                        .map(com.nutrisphere.assignment.DietitianPatient::getPatientUserId).toList()
+                    : List.of();
+            list = assignedPatientIds.stream()
+                    .flatMap(pid -> repo.findByPatientUserIdOrderByConsultationDateDesc(pid).stream())
+                    .sorted(Comparator.comparing(Consultation::getConsultationDate, Comparator.nullsLast(Comparator.reverseOrder())))
+                    .toList();
         } else {
             list = repo.findByDoctorUserIdOrderByConsultationDateDesc(currentUserId);
         }
@@ -65,8 +84,7 @@ public class ConsultationController {
     @PreAuthorize("hasAnyRole('DOCTOR', 'DIETITIAN', 'PATIENT', 'ADMIN')")
     public ApiResponse<Consultation> getById(@PathVariable Long id) {
         Consultation c = repo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Consultation not found with id: " + id));
-        Long currentUserId = securityUtils.getCurrentUserId();
+                .orElseThrow(() -> new ResourceNotFoundException("Consultation", id));
         securityUtils.assertPatientAccess(c.getPatientUserId());
         populateTransientFields(List.of(c));
         return ApiResponse.success(c);
@@ -74,16 +92,27 @@ public class ConsultationController {
 
     @PostMapping
     @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN', 'PATIENT')")
+    @Transactional
     public ApiResponse<Consultation> create(@RequestBody ConsultationRequest request) {
         Long currentUserId = securityUtils.getCurrentUserId();
         Consultation c = new Consultation();
-        Long patientId = request.getPatientId() != null ? request.getPatientId() : request.getPatientUserId();
+        Long patientId = securityUtils.hasRole("PATIENT")
+                ? currentUserId
+                : (request.getPatientId() != null ? request.getPatientId() : request.getPatientUserId());
         if (patientId == null) {
-            patientId = currentUserId;
+            throw new BadRequestException("patientUserId is required");
         }
+        securityUtils.assertPatientAccess(patientId);
         c.setPatientUserId(patientId);
 
-        Long doctorId = request.getDoctorUserId() != null ? request.getDoctorUserId() : currentUserId;
+        Long doctorId = securityUtils.hasRole("DOCTOR") ? currentUserId : request.getDoctorUserId();
+        if (doctorId == null && securityUtils.hasRole("PATIENT") && doctorPatientRepository != null) {
+            doctorId = doctorPatientRepository.findByPatientUserIdAndActiveTrue(patientId).stream()
+                    .findFirst().map(com.nutrisphere.assignment.DoctorPatient::getDoctorUserId).orElse(null);
+        }
+        if (doctorId == null) {
+            throw new BadRequestException("Assigned doctor is required for a consultation");
+        }
         c.setDoctorUserId(doctorId);
         c.setConsultationDate(request.getConsultationDate() != null ? request.getConsultationDate() : LocalDateTime.now());
         c.setChiefComplaint(request.getChiefComplaint());
@@ -101,8 +130,9 @@ public class ConsultationController {
         }
         if (c.getBloodPressure() == null) c.setBloodPressure(request.getBloodPressure());
         if (c.getHeartRate() == null) c.setHeartRate(request.getHeartRate());
-        
-        c.setStatus(request.getStatus() != null && !request.getStatus().isBlank() ? request.getStatus() : "PENDING");
+
+        String requestedStatus = request.getStatus() != null ? request.getStatus().trim().toUpperCase() : "PENDING";
+        c.setStatus("SCHEDULED".equals(requestedStatus) ? "SCHEDULED" : "PENDING");
         c.setVerificationOtp(generateOtp());
 
         Consultation saved = repo.save(c);
@@ -112,11 +142,12 @@ public class ConsultationController {
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN')")
+    @Transactional
     public ApiResponse<Consultation> update(
-            @PathVariable Long id, 
+            @PathVariable Long id,
             @RequestBody ConsultationRequest request) {
         Consultation c = repo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Consultation not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Consultation", id));
         securityUtils.assertPatientAccess(c.getPatientUserId());
 
         if (request.getChiefComplaint() != null) c.setChiefComplaint(request.getChiefComplaint());
@@ -130,7 +161,15 @@ public class ConsultationController {
         if (request.getFollowUpDate() != null) c.setFollowUpDate(request.getFollowUpDate());
         if (request.getBloodPressure() != null) c.setBloodPressure(request.getBloodPressure());
         if (request.getHeartRate() != null) c.setHeartRate(request.getHeartRate());
-        if (request.getStatus() != null) c.setStatus(request.getStatus());
+        if (request.getStatus() != null) {
+            String nextStatus = request.getStatus().trim().toUpperCase();
+            if ("COMPLETED".equals(nextStatus) && !"COMPLETED".equalsIgnoreCase(c.getStatus())) {
+                throw new BadRequestException("Consultations can only be marked COMPLETED via OTP verification (/verify-otp)");
+            }
+            if ("PENDING".equals(nextStatus) || "SCHEDULED".equals(nextStatus) || "CANCELLED".equals(nextStatus)) {
+                c.setStatus(nextStatus);
+            }
+        }
 
         Consultation saved = repo.save(c);
         populateTransientFields(List.of(saved));
@@ -139,13 +178,14 @@ public class ConsultationController {
 
     @PostMapping("/{id}/verify-otp")
     @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN')")
+    @Transactional
     public ApiResponse<Consultation> verifyOtpAndComplete(
-            @PathVariable Long id, 
+            @PathVariable Long id,
             @RequestBody Map<String, String> body) {
         Consultation c = repo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Consultation not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Consultation", id));
         securityUtils.assertPatientAccess(c.getPatientUserId());
-        String enteredOtp = body.get("otp");
+        String enteredOtp = body != null ? body.get("otp") : null;
         if (c.getVerificationOtp() == null || enteredOtp == null
                 || !java.security.MessageDigest.isEqual(c.getVerificationOtp().getBytes(), enteredOtp.trim().getBytes())) {
             throw new BadRequestException("Invalid consultation verification OTP. Ask the patient for the 4-digit code shown in their Consultations page.");

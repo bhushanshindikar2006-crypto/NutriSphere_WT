@@ -1,4 +1,4 @@
-﻿import { createContext, useState, useEffect } from "react";
+import { createContext, useState, useEffect } from "react";
 import * as authService from "../services/authService";
 import { jwtDecode } from "jwt-decode";
 
@@ -31,10 +31,15 @@ export const AuthProvider = ({ children }) => {
     checkUser();
   }, []);
 
-  const login = async (email, password) => {
-    const data = await authService.login(email, password);
+  const login = async (email, password, totpCode) => {
+    const data = await authService.login(email, password, totpCode);
+    if (data?.requires2fa || !data?.accessToken) {
+      return data;
+    }
     const decoded = jwtDecode(data.accessToken);
-    setUser({ ...data, role: decoded.role });
+    const fullUser = { ...data, role: decoded.role };
+    setUser(fullUser);
+    return fullUser;
   };
 
   const logout = () => {

@@ -51,7 +51,8 @@ public class HydrationService {
         r.setDate(date);
         double total = waterLogRepo.sumAmountForDate(patientUserId, date);
         r.setTotalMl(total);
-        double target = planRepo.findByPatientUserIdAndStatus(patientUserId, DietPlanStatus.APPROVED)
+        double target = planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.APPROVED)
+            .or(() -> planRepo.findByPatientUserIdAndStatus(patientUserId, DietPlanStatus.APPROVED))
             .map(p -> p.getTargetWaterMl() != null ? p.getTargetWaterMl() : 0.0)
             .orElse(0.0);
         r.setTargetMl(target);

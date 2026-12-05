@@ -1,7 +1,9 @@
 package com.nutrisphere.hotel.menu;
 import com.nutrisphere.exception.ResourceNotFoundException;
 import com.nutrisphere.hotel.menu.dto.*;
+import com.nutrisphere.hotel.profile.HotelRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -9,6 +11,8 @@ import java.util.stream.Collectors;
 @Service @RequiredArgsConstructor
 public class MenuService {
     private final HotelMealRepository mealRepo;
+    @Autowired(required = false)
+    private HotelRepository hotelRepo;
 
     @Transactional
     public MealResponse addMeal(Long hotelUserId, MealRequest req) {
@@ -61,7 +65,14 @@ public class MenuService {
     }
 
     public List<MealResponse> getAllMenus() {
-        return mealRepo.findByAvailableTrue().stream().map(this::toResponse).collect(Collectors.toList());
+        return mealRepo.findByAvailableTrue().stream()
+            .filter(meal -> {
+                if (hotelRepo == null) return true;
+                return hotelRepo.findByUserId(meal.getHotelUserId())
+                    .map(h -> h.isActive() && "APPROVED".equalsIgnoreCase(h.getVerificationStatus()))
+                    .orElse(false);
+            })
+            .map(this::toResponse).collect(Collectors.toList());
     }
 
     public MealResponse getById(Long id) {
@@ -75,9 +86,28 @@ public class MenuService {
             .orElseThrow(() -> new ResourceNotFoundException("Meal", id));
         if (!meal.getHotelUserId().equals(hotelUserId))
             throw new com.nutrisphere.exception.ForbiddenException("Not your meal");
-        meal.setName(req.getName()); meal.setDescription(req.getDescription());
-        meal.setPrice(req.getPrice()); meal.setAvailable(req.isAvailable());
-        if (req.getCategoryId() != null) meal.setCategoryId(req.getCategoryId());
+        if (req.getName() != null) meal.setName(req.getName());
+        if (req.getDescription() != null) meal.setDescription(req.getDescription());
+        if (req.getPrice() != null) meal.setPrice(req.getPrice());
+        meal.setAvailable(req.isAvailable());
+        if (req.getCategoryId() != null) {
+            meal.setCategoryId(req.getCategoryId());
+        } else if (req.getCategory() != null) {
+            String cat = req.getCategory().toUpperCase();
+            if (cat.contains("BREAKFAST")) meal.setCategoryId(1L);
+            else if (cat.contains("LUNCH")) meal.setCategoryId(2L);
+            else if (cat.contains("DINNER")) meal.setCategoryId(3L);
+            else meal.setCategoryId(4L);
+        }
+        if (req.getCalories() != null) meal.setCalories(req.getCalories());
+        if (req.getProteinG() != null) meal.setProteinG(req.getProteinG());
+        if (req.getCarbsG() != null) meal.setCarbsG(req.getCarbsG());
+        if (req.getFatG() != null) meal.setFatG(req.getFatG());
+        if (req.getAllergens() != null) meal.setAllergens(req.getAllergens());
+        if (req.getVegetarian() != null) meal.setVegetarian(req.getVegetarian());
+        if (req.getVegan() != null) meal.setVegan(req.getVegan());
+        if (req.getPreparationTimeMin() != null) meal.setPreparationTimeMin(req.getPreparationTimeMin());
+        if (req.getImageUrl() != null && !req.getImageUrl().isBlank()) meal.setImageUrl(req.getImageUrl());
         return toResponse(mealRepo.save(meal));
     }
 

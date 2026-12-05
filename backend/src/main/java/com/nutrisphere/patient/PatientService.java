@@ -41,10 +41,12 @@ public class PatientService {
 
     public PatientProfileResponse getProfileByPatientId(Long patientId) {
         PatientProfile p = patientRepository.findByUserId(patientId)
-            .or(() -> patientRepository.findById(patientId))
             .orElseGet(() -> {
                 var user = userRepository.findById(patientId)
                     .orElseThrow(() -> new ResourceNotFoundException("Patient", patientId));
+                if (user.getRole() != com.nutrisphere.user.Role.PATIENT) {
+                    throw new ResourceNotFoundException("Patient", patientId);
+                }
                 return PatientProfile.builder().user(user).build();
             });
         PatientProfileResponse res = patientMapper.toResponse(p);
@@ -157,7 +159,9 @@ public class PatientService {
         p.setTargetDailyWaterMl(finalWaterMl);
 
         // Reflect in active approved diet plan if present
-        dietPlanRepository.findByPatientUserIdAndStatus(userId, DietPlanStatus.APPROVED).ifPresent(dp -> {
+        dietPlanRepository.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(userId, DietPlanStatus.APPROVED)
+            .or(() -> dietPlanRepository.findByPatientUserIdAndStatus(userId, DietPlanStatus.APPROVED))
+            .ifPresent(dp -> {
             if (finalCalories != null) dp.setTargetCalories(finalCalories);
             if (finalWaterMl != null) dp.setTargetWaterMl(finalWaterMl);
             dietPlanRepository.save(dp);
@@ -179,7 +183,8 @@ public class PatientService {
         r.setTodayCalories(todayCalories != null ? todayCalories : 0.0);
         r.setHydrationLiters((todayWaterMl != null ? todayWaterMl : 0.0) / 1000.0);
 
-        var approvedPlan = dietPlanRepository.findByPatientUserIdAndStatus(userId, DietPlanStatus.APPROVED);
+        var approvedPlan = dietPlanRepository.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(userId, DietPlanStatus.APPROVED)
+            .or(() -> dietPlanRepository.findByPatientUserIdAndStatus(userId, DietPlanStatus.APPROVED));
         if (approvedPlan.isPresent()) {
             DietPlan plan = approvedPlan.get();
             r.setHasDietPlan(true);

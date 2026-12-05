@@ -125,7 +125,7 @@ export default function PatientProfile() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
           <h4 style={{ margin: 0 }}>Laboratory Reports ({labReports.length})</h4>
           <button
-            onClick={() => navigate(`/doctor/add-laboratory?patientId=${patient.id}`)}
+            onClick={() => navigate(`/doctor/reports?tab=add-lab&patientId=${patient.userId || patient.id}`)}
             className="btn btn-sm btn-outline"
             style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
           >

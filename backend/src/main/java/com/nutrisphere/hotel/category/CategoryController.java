@@ -16,8 +16,16 @@ public class CategoryController {
         return ApiResponse.success(categoryService.create(securityUtils.getCurrentUserId(), req));
     }
     @GetMapping
+    @PreAuthorize("hasAnyRole('HOTEL', 'PATIENT', 'DIETITIAN', 'DOCTOR', 'ADMIN')")
+    public ApiResponse<List<CategoryResponse>> getAll(@RequestParam(required = false) Long hotelUserId) {
+        Long targetHotelId = hotelUserId != null ? hotelUserId : securityUtils.getCurrentUserId();
+        return ApiResponse.success(categoryService.getAll(targetHotelId));
+    }
+
+    @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('HOTEL')")
-    public ApiResponse<List<CategoryResponse>> getAll() {
-        return ApiResponse.success(categoryService.getAll(securityUtils.getCurrentUserId()));
+    public ApiResponse<Void> delete(@PathVariable Long id) {
+        categoryService.delete(id, securityUtils.getCurrentUserId());
+        return ApiResponse.success("Category removed", null);
     }
 }

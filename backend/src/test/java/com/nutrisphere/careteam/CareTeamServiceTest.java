@@ -151,7 +151,7 @@ class CareTeamServiceTest {
     void sendMessage_PatientToAssignedDoctor_Success() {
         when(userRepo.findById(10L)).thenReturn(Optional.of(patientUser));
         when(userRepo.findById(20L)).thenReturn(Optional.of(doctorUser));
-        when(doctorPatientRepo.existsByDoctorUserIdAndPatientUserId(20L, 10L)).thenReturn(true);
+        when(doctorPatientRepo.existsByDoctorUserIdAndPatientUserIdAndActiveTrue(20L, 10L)).thenReturn(true);
 
         ChatMessage savedMessage = ChatMessage.builder()
                 .patientUserId(10L)
@@ -187,7 +187,7 @@ class CareTeamServiceTest {
 
         when(userRepo.findById(10L)).thenReturn(Optional.of(patientUser));
         when(userRepo.findById(99L)).thenReturn(Optional.of(unassignedDoc));
-        when(doctorPatientRepo.existsByDoctorUserIdAndPatientUserId(99L, 10L)).thenReturn(false);
+        when(doctorPatientRepo.existsByDoctorUserIdAndPatientUserIdAndActiveTrue(99L, 10L)).thenReturn(false);
 
         SendMessageRequest req = new SendMessageRequest();
         req.setRecipientUserId(99L);
@@ -201,7 +201,7 @@ class CareTeamServiceTest {
     void bookAppointment_WithAssignedDietitian_Success() {
         when(userRepo.findById(10L)).thenReturn(Optional.of(patientUser));
         when(userRepo.findById(30L)).thenReturn(Optional.of(dietitianUser));
-        when(dietitianPatientRepo.existsByDietitianUserIdAndPatientUserId(30L, 10L)).thenReturn(true);
+        when(dietitianPatientRepo.existsByDietitianUserIdAndPatientUserIdAndActiveTrue(30L, 10L)).thenReturn(true);
 
         LocalDateTime apptTime = LocalDateTime.now().plusDays(3);
         BookAppointmentRequest req = new BookAppointmentRequest();
@@ -237,7 +237,7 @@ class CareTeamServiceTest {
     @Test
     void createInstruction_ByAssignedDoctor_Success() {
         when(userRepo.findById(20L)).thenReturn(Optional.of(doctorUser));
-        when(doctorPatientRepo.existsByDoctorUserIdAndPatientUserId(20L, 10L)).thenReturn(true);
+        when(doctorPatientRepo.existsByDoctorUserIdAndPatientUserIdAndActiveTrue(20L, 10L)).thenReturn(true);
 
         CreateInstructionRequest req = new CreateInstructionRequest();
         req.setPatientUserId(10L);

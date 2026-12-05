@@ -33,6 +33,12 @@ public class AssessmentController {
         return ApiResponse.success(response);
     }
 
+    @GetMapping
+    @PreAuthorize("hasAnyRole('DIETITIAN', 'ADMIN')")
+    public ApiResponse<List<AssessmentResponse>> getForDietitian() {
+        return ApiResponse.success(assessmentService.getForDietitian(securityUtils.getCurrentUserId()));
+    }
+
     @GetMapping("/patient/{patientUserId}")
     @PreAuthorize("hasAnyRole('DIETITIAN', 'DOCTOR', 'PATIENT', 'ADMIN')")
     public ApiResponse<List<AssessmentResponse>> getForPatient(@PathVariable Long patientUserId) {

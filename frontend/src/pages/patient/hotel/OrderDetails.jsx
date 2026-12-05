@@ -12,6 +12,8 @@ export default function OrderDetails() {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState("");
 
   useEffect(() => {
     const fetchOrder = async () => {
@@ -33,6 +35,20 @@ export default function OrderDetails() {
       setError("No order identifier provided.");
     }
   }, [id]);
+
+  const handleCancelOrder = async () => {
+    if (!window.confirm("Are you sure you want to cancel this kitchen order?")) return;
+    setCancelError("");
+    setCancelling(true);
+    try {
+      const res = await api.post(`/orders/${id}/cancel`, { notes: "Cancelled by patient" });
+      setOrder(res.data?.data || res.data || { ...order, status: "CANCELLED" });
+    } catch (err) {
+      setCancelError(err.response?.data?.message || "Unable to cancel this order.");
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   if (loading) return <div className="loading-screen">Loading Order Details...</div>;
   if (!order) return (
@@ -103,7 +119,11 @@ export default function OrderDetails() {
                     </span>
                   )}
                 </div>
-                <span>{formatCurrency(item.price * item.quantity)}</span>
+                <span>
+                  {formatCurrency(
+                    item.totalPrice ?? (item.unitPrice ?? item.price ?? 0) * (item.quantity || 1)
+                  )}
+                </span>
               </div>
             ))}
           </div>
@@ -115,14 +135,37 @@ export default function OrderDetails() {
           <div>
             <strong>Delivery Destination:</strong>
             <p style={{ margin: "0.25rem 0 0 0" }}>{order.deliveryAddress}</p>
-            {order.notes && <p className="text-muted" style={{ margin: "0.25rem 0 0 0", fontSize: "0.8rem" }}>Note: {order.notes}</p>}
+            {(order.specialInstructions || order.notes) && (
+              <p className="text-muted" style={{ margin: "0.25rem 0 0 0", fontSize: "0.8rem" }}>
+                Note: {order.specialInstructions || order.notes}
+              </p>
+            )}
           </div>
         </div>
 
+        {cancelError && (
+          <div role="alert" style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", color: "#dc2626", padding: "0.75rem 1rem", borderRadius: "8px", marginBottom: "1rem", fontSize: "0.875rem" }}>
+            {cancelError}
+          </div>
+        )}
+
         {/* Total Price */}
-        <div style={{ borderTop: "1px solid var(--border-color)", paddingTop: "1rem", display: "flex", justifyContent: "space-between", fontSize: "1.1rem" }}>
-          <strong>Total Paid</strong>
-          <strong style={{ color: "var(--primary)" }}>{formatCurrency(order.totalPrice || order.totalAmount)}</strong>
+        <div style={{ borderTop: "1px solid var(--border-color)", paddingTop: "1rem", display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "1.1rem", flexWrap: "wrap", gap: "1rem" }}>
+          <div>
+            <strong style={{ marginRight: "0.75rem" }}>Total Amount</strong>
+            <strong style={{ color: "var(--primary)" }}>{formatCurrency(order.totalAmount ?? order.totalPrice ?? 0)}</strong>
+          </div>
+          {(order.status === "PENDING" || order.status === "CONFIRMED") && (
+            <button
+              type="button"
+              onClick={handleCancelOrder}
+              disabled={cancelling}
+              className="btn btn-outline"
+              style={{ color: "#EF4444", borderColor: "rgba(239, 68, 68, 0.4)" }}
+            >
+              {cancelling ? "Cancelling..." : "Cancel Order"}
+            </button>
+          )}
         </div>
       </div>
     </div>

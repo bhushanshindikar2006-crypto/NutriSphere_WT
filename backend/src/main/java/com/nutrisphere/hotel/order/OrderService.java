@@ -24,6 +24,12 @@ public class OrderService {
     private final PatientRepository patientRepository;
     private final com.nutrisphere.nutrition.safety.AllergenSafetyService allergenSafetyService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.hotel.profile.HotelRepository hotelRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.user.UserRepository userRepository;
+
     @Transactional
     public OrderResponse placeOrder(Long patientUserId, OrderRequest req) {
         if (req.getItems() == null || req.getItems().isEmpty()) {
@@ -67,6 +73,18 @@ public class OrderService {
 
         if (hotelUid == null) {
             throw new BadRequestException("Hotel could not be determined from the selected meals");
+        }
+        if (hotelRepository != null) {
+            var kitchen = hotelRepository.findByUserId(hotelUid).orElse(null);
+            if (kitchen == null || !kitchen.isActive() || !"APPROVED".equalsIgnoreCase(kitchen.getVerificationStatus())) {
+                throw new BadRequestException("Selected kitchen is not verified or currently inactive");
+            }
+        }
+        if (userRepository != null) {
+            var kitchenUser = userRepository.findById(hotelUid).orElse(null);
+            if (kitchenUser == null || kitchenUser.getStatus() != com.nutrisphere.common.enums.Status.ACTIVE) {
+                throw new BadRequestException("Selected kitchen account is not active");
+            }
         }
 
         HotelOrder order = HotelOrder.builder()
@@ -130,6 +148,8 @@ public class OrderService {
             throw new ForbiddenException("Not your order");
         }
 
+        assertValidTransition(order.getStatus(), req.getStatus());
+
         order.setStatus(req.getStatus());
         orderRepo.save(order);
 
@@ -145,6 +165,45 @@ public class OrderService {
             "ORDER", orderId);
 
         return toResponse(order);
+    }
+
+    @Transactional
+    public OrderResponse cancelOrderByPatient(Long orderId, Long patientUserId, String notes) {
+        HotelOrder order = orderRepo.findById(orderId)
+            .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
+        if (!order.getPatientUserId().equals(patientUserId)) {
+            throw new ForbiddenException("Not your order");
+        }
+        if (order.getStatus() != OrderStatus.PENDING && order.getStatus() != OrderStatus.CONFIRMED) {
+            throw new BadRequestException("Order can only be cancelled while PENDING or CONFIRMED");
+        }
+        order.setStatus(OrderStatus.CANCELLED);
+        orderRepo.save(order);
+        historyRepo.save(OrderStatusHistory.builder()
+            .orderId(orderId)
+            .status(OrderStatus.CANCELLED)
+            .notes(notes)
+            .changedByUserId(patientUserId)
+            .build());
+        notifService.send(order.getHotelUserId(), NotificationType.ORDER_UPDATE,
+            "Order Cancelled", "Order #" + orderId + " was cancelled by the patient.", "ORDER", orderId);
+        return toResponse(order);
+    }
+
+    private void assertValidTransition(OrderStatus from, OrderStatus to) {
+        if (from == to) return;
+        if (from == null) return;
+        boolean allowed = switch (from) {
+            case PENDING -> to == OrderStatus.CONFIRMED || to == OrderStatus.PREPARING || to == OrderStatus.CANCELLED;
+            case CONFIRMED -> to == OrderStatus.PREPARING || to == OrderStatus.READY || to == OrderStatus.CANCELLED;
+            case PREPARING -> to == OrderStatus.READY || to == OrderStatus.DELIVERED || to == OrderStatus.COMPLETED || to == OrderStatus.CANCELLED;
+            case READY -> to == OrderStatus.DELIVERED || to == OrderStatus.COMPLETED;
+            case DELIVERED -> to == OrderStatus.COMPLETED;
+            case COMPLETED, CANCELLED -> false;
+        };
+        if (!allowed) {
+            throw new BadRequestException("Invalid order status transition from " + from + " to " + to);
+        }
     }
 
     public List<OrderResponse> getPatientOrders(Long patientUserId) {
@@ -171,7 +230,13 @@ public class OrderService {
         OrderResponse r = new OrderResponse();
         r.setId(o.getId());
         r.setPatientUserId(o.getPatientUserId());
+        if (userRepository != null && o.getPatientUserId() != null) {
+            userRepository.findById(o.getPatientUserId()).ifPresent(u -> r.setPatientName(u.getFullName()));
+        }
         r.setHotelUserId(o.getHotelUserId());
+        if (hotelRepository != null && o.getHotelUserId() != null) {
+            hotelRepository.findByUserId(o.getHotelUserId()).ifPresent(h -> r.setHotelName(h.getHotelName()));
+        }
         r.setStatus(o.getStatus());
         r.setTotalAmount(o.getTotalAmount());
         r.setDeliveryAddress(o.getDeliveryAddress());

@@ -34,6 +34,10 @@ public class DoctorService {
     public DoctorProfileResponse updateProfile(Long userId, DoctorProfileRequest req) {
         var user = userRepository.findById(userId)
             .orElseThrow(() -> new ResourceNotFoundException("User", userId));
+        if (req.getFirstName() != null && !req.getFirstName().isBlank()) user.setFirstName(req.getFirstName().trim());
+        if (req.getLastName() != null && !req.getLastName().isBlank()) user.setLastName(req.getLastName().trim());
+        if (req.getPhoneNumber() != null) user.setPhoneNumber(req.getPhoneNumber().trim());
+        userRepository.save(user);
         DoctorProfile p = doctorRepository.findByUserId(userId).orElse(new DoctorProfile());
         p.setUser(user);
         if (req.getSpecialization() != null) p.setSpecialization(req.getSpecialization());
@@ -64,15 +68,16 @@ public class DoctorService {
         DoctorDashboardResponse r = new DoctorDashboardResponse();
         r.setDoctorId(userId);
         r.setDoctorName(profile != null && profile.getUser() != null ? profile.getUser().getFullName() : "Medical Doctor");
-        r.setTotalPatients((int) doctorPatientRepository.countByDoctorUserId(userId));
+        r.setTotalPatients((int) doctorPatientRepository.countByDoctorUserIdAndActiveTrue(userId));
 
         var consultations = consultationRepository.findByDoctorUserIdOrderByConsultationDateDesc(userId);
+        java.time.LocalDate today = java.time.LocalDate.now();
         long todayCount = consultations.stream()
-            .filter(c -> java.time.LocalDate.now().equals(c.getConsultationDate()))
+            .filter(c -> c.getConsultationDate() != null && today.equals(c.getConsultationDate().toLocalDate()))
             .count();
 
         r.setConsultationsToday((int) todayCount);
-        r.setPendingReports(consultations.size());
+        r.setPendingReports((int) consultations.stream().filter(c -> !"COMPLETED".equalsIgnoreCase(c.getStatus())).count());
         r.setUnreadNotifications((int) notificationRepository.countByUserIdAndReadFalse(userId));
         return r;
     }

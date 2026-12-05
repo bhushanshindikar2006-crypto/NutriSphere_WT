@@ -36,7 +36,7 @@ public class MenuController {
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('HOTEL')")
-    public ApiResponse<MealResponse> update(@PathVariable Long id, @RequestBody MealUpdateRequest req) {
+    public ApiResponse<MealResponse> update(@PathVariable Long id, @Valid @RequestBody MealUpdateRequest req) {
         return ApiResponse.success(menuService.updateMeal(id, securityUtils.getCurrentUserId(), req));
     }
 

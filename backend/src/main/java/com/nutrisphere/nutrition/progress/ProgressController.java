@@ -43,12 +43,14 @@ public class ProgressController {
     public ApiResponse<MeasurementResponse> updateMeasurement(
             @PathVariable Long id,
             @RequestBody MeasurementRequest req) {
+        securityUtils.assertPatientAccess(progressService.getMeasurementPatientUserId(id));
         return ApiResponse.success(progressService.updateMeasurement(id, securityUtils.getCurrentUserId(), req));
     }
 
     @DeleteMapping("/measurements/{id}")
     @PreAuthorize("hasAnyRole('PATIENT', 'DIETITIAN', 'DOCTOR', 'ADMIN')")
     public ApiResponse<Void> deleteMeasurement(@PathVariable Long id) {
+        securityUtils.assertPatientAccess(progressService.getMeasurementPatientUserId(id));
         progressService.deleteMeasurement(id, securityUtils.getCurrentUserId());
         return ApiResponse.success("Measurement entry deleted", null);
     }

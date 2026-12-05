@@ -100,7 +100,7 @@ export default function AddMeal() {
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "1rem" }}>
             <div>
-              <label className="form-label">Price ($)</label>
+              <label className="form-label">Price (₹)</label>
               <input
                 type="number"
                 step="0.01"

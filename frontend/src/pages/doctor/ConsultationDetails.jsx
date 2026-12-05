@@ -41,7 +41,7 @@ export default function ConsultationDetails() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "1.5rem" }}>
           <div>
             <span className="badge badge-primary" style={{ marginBottom: "0.5rem", display: "inline-block" }}>
-              Patient: {consult.patientName} (ID: #{consult.patientId})
+              Patient: {consult.patientName || "Assigned Patient"} (ID: #{consult.patientUserId || consult.patientId})
             </span>
             <h2 style={{ margin: "0 0 0.25rem 0" }}>{consult.chiefComplaint}</h2>
             <span className="text-muted" style={{ fontSize: "0.85rem", display: "flex", alignItems: "center", gap: "0.3rem" }}>
@@ -79,18 +79,18 @@ export default function ConsultationDetails() {
 
         {/* Clinical Notes */}
         <div style={{ marginBottom: "1.5rem" }}>
-          <h4 style={{ margin: "0 0 0.5rem 0" }}>Examination & Subjective Notes</h4>
+          <h4 style={{ margin: "0 0 0.5rem 0" }}>Examination &amp; Subjective Notes</h4>
           <p style={{ lineHeight: 1.6, color: "var(--text-secondary)", margin: 0 }}>
-            {consult.clinicalNotes}
+            {consult.clinicalNotes || consult.notes || "No clinical notes recorded."}
           </p>
         </div>
 
         {/* Dietitian Directives */}
-        {consult.dietaryDirectives && (
+        {(consult.dietaryDirectives || consult.treatmentPlan) && (
           <div style={{ background: "rgba(16, 185, 129, 0.05)", padding: "1rem", borderRadius: "var(--radius-md)", border: "1px solid rgba(16, 185, 129, 0.2)" }}>
             <h4 style={{ margin: "0 0 0.5rem 0", color: "#10B981" }}>Physician Dietetic Directives</h4>
             <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--text-secondary)" }}>
-              {consult.dietaryDirectives}
+              {consult.dietaryDirectives || consult.treatmentPlan}
             </p>
           </div>
         )}

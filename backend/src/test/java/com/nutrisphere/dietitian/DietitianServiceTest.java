@@ -106,7 +106,7 @@ class DietitianServiceTest {
         User user = User.builder().firstName("Dietitian").lastName("Joy").build();
         DietitianProfile profile = DietitianProfile.builder().user(user).build();
         when(dietitianRepository.findByUserId(10L)).thenReturn(Optional.of(profile));
-        when(dietitianPatientRepository.countByDietitianUserId(10L)).thenReturn(8L);
+        when(dietitianPatientRepository.countByDietitianUserIdAndActiveTrue(10L)).thenReturn(8L);
         when(dietitianPatientRepository.findByDietitianUserIdAndActiveTrue(10L)).thenReturn(List.of());
 
         DietPlan p1 = DietPlan.builder().status(DietPlanStatus.APPROVED).build();

@@ -106,7 +106,7 @@ class DoctorServiceTest {
         User user = User.builder().firstName("Doctor").lastName("Who").build();
         DoctorProfile profile = DoctorProfile.builder().user(user).build();
         when(doctorRepository.findByUserId(10L)).thenReturn(Optional.of(profile));
-        when(doctorPatientRepository.countByDoctorUserId(10L)).thenReturn(12L);
+        when(doctorPatientRepository.countByDoctorUserIdAndActiveTrue(10L)).thenReturn(12L);
 
         Consultation c1 = Consultation.builder().consultationDate(java.time.LocalDateTime.now()).build();
         Consultation c2 = Consultation.builder().consultationDate(java.time.LocalDateTime.now().minusDays(1)).build();
@@ -117,7 +117,7 @@ class DoctorServiceTest {
 
         assertEquals(10L, dash.getDoctorId());
         assertEquals(12, dash.getTotalPatients());
-        assertEquals(0, dash.getConsultationsToday());
+        assertEquals(1, dash.getConsultationsToday());
         assertEquals(2, dash.getPendingReports());
         assertEquals(4, dash.getUnreadNotifications());
     }

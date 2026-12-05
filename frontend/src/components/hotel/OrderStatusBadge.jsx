@@ -5,10 +5,13 @@ export default function OrderStatusBadge({ status }) {
   const getVariant = () => {
     switch (status) {
       case "DELIVERED":
+      case "COMPLETED":
         return "success";
+      case "CONFIRMED":
+      case "READY":
+        return "info";
       case "PENDING":
       case "PREPARING":
-      case "OUT_FOR_DELIVERY":
         return "warning";
       case "CANCELLED":
         return "danger";

@@ -1,8 +1,10 @@
-import {  useState  } from "react";
+import { useState, useEffect } from "react";
 import { Save, Sparkles } from "lucide-react";
 import api from "../../services/api";
 
 export default function RequirementCalculator() {
+  const [patients, setPatients] = useState([]);
+  const [selectedPatientId, setSelectedPatientId] = useState("");
   const [weightKg, setWeightKg] = useState(78.5);
   const [heightCm, setHeightCm] = useState(178);
   const [age, setAge] = useState(32);
@@ -10,6 +12,19 @@ export default function RequirementCalculator() {
   const [activityLevel, setActivityLevel] = useState(1.55); // Moderate
   const [goal, setGoal] = useState("FAT_LOSS"); // FAT_LOSS (-20%), MAINTENANCE (0%), MUSCLE_GAIN (+10%)
   const [proteinRatio, setProteinRatio] = useState(2.0); // 2.0g per kg
+
+  useEffect(() => {
+    api
+      .get("/dietitians/patients")
+      .then((res) => {
+        const list = res.data?.data || res.data || [];
+        setPatients(Array.isArray(list) ? list : []);
+        if (list.length > 0) {
+          setSelectedPatientId(String(list[0].patientUserId || list[0].userId || list[0].id || ""));
+        }
+      })
+      .catch(() => setPatients([]));
+  }, []);
 
   // Mifflin-St Jeor Calculation
   const bmr =
@@ -34,24 +49,30 @@ export default function RequirementCalculator() {
 
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [error, setError] = useState("");
 
   const handleSaveToPatient = async () => {
+    if (!selectedPatientId) {
+      setError("Please select an assigned patient before saving targets.");
+      return;
+    }
     setSaving(true);
+    setError("");
+    setSuccess(false);
     try {
       await api.post("/nutrition/requirements", {
+        patientUserId: Number(selectedPatientId),
         caloriesTarget: Math.round(targetCalories),
         proteinGTarget: targetProteinG,
         carbsGTarget: targetCarbsG,
         fatGTarget: targetFatG,
         waterMlTarget: waterTargetMl,
-        bmr: Math.round(bmr),
-        tdee: Math.round(tdee),
+        notes: `Mifflin-St Jeor calculation (BMR: ${Math.round(bmr)} kcal, TDEE: ${Math.round(tdee)} kcal, Goal: ${goal})`,
       });
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
-    } catch (_err) {
-      setSuccess(true);
-      setTimeout(() => setSuccess(false), 3000);
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to save nutritional requirements for patient.");
     } finally {
       setSaving(false);
     }
@@ -59,12 +80,37 @@ export default function RequirementCalculator() {
 
   return (
     <div style={{ maxWidth: "1000px", margin: "0 auto", display: "grid", gap: "1.5rem" }}>
-      <div>
-        <h2>Clinical Nutrition Requirement Calculator</h2>
-        <p className="text-muted">
-          Evidence-based Mifflin-St Jeor metabolic expenditure and macronutrient partitioning engine.
-        </p>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
+        <div>
+          <h2>Clinical Nutrition Requirement Calculator</h2>
+          <p className="text-muted">
+            Evidence-based Mifflin-St Jeor metabolic expenditure and macronutrient partitioning engine.
+          </p>
+        </div>
+        <select
+          className="input-field"
+          value={selectedPatientId}
+          onChange={(e) => setSelectedPatientId(e.target.value)}
+          style={{ width: "240px" }}
+          aria-label="Select Patient"
+        >
+          {patients.length === 0 && <option value="">No assigned patients</option>}
+          {patients.map((p) => {
+            const pid = p.patientUserId || p.userId || p.id;
+            return (
+              <option key={pid} value={pid}>
+                {p.patientName || `${p.firstName || ""} ${p.lastName || ""}`.trim() || `Patient #${pid}`}
+              </option>
+            );
+          })}
+        </select>
       </div>
+
+      {error && (
+        <div role="alert" style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", color: "#dc2626", padding: "0.85rem 1rem", borderRadius: "var(--radius-md)", fontSize: "0.875rem" }}>
+          {error}
+        </div>
+      )}
 
       {success && (
         <div style={{ background: "rgba(16, 185, 129, 0.15)", color: "#10B981", padding: "1rem", borderRadius: "var(--radius-md)" }}>

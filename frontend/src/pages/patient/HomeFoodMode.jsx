@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { homeFoodService } from "../../services/homeFoodService";
 import { foodLogService } from "../../services/foodLogService";
+import { formatISODate } from "../../utils/dateUtils";
 import HomeFoodInventory from "../../components/intelligence/HomeFoodInventory";
 import HomeFoodSuggestions from "../../components/intelligence/HomeFoodSuggestions";
 
@@ -104,7 +105,7 @@ export default function HomeFoodMode() {
         calories: suggestion.estimatedCalories,
         proteinG: suggestion.estimatedProteinG,
         mealType: suggestion.mealType || "LUNCH",
-        logDate: new Date().toISOString().slice(0, 10),
+        logDate: formatISODate(new Date()),
         logTime: new Date().toTimeString().slice(0, 8),
         notes: "Logged from Home Food Mode; nutrition values are based on linked food data.",
       });

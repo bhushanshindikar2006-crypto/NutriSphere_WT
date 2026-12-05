@@ -102,10 +102,22 @@ public class AdaptiveController {
 
     @PutMapping({"/recommendations/{id}/reject", "/{id}/reject"})
     @PreAuthorize("hasRole('DIETITIAN')")
-    public ApiResponse<AdaptiveRecommendation> reject(@PathVariable Long id) {
+    public ApiResponse<AdaptiveRecommendation> reject(@PathVariable Long id,
+            @RequestBody(required = false) ReviewRequest req) {
         securityUtils.assertPatientAccess(adaptiveEngineService.getPatientUserIdForRecommendation(id));
+        String notes = req != null && req.getNotes() != null && !req.getNotes().isBlank()
+            ? req.getNotes() : "Rejected by Dietitian";
         return ApiResponse.success(adaptiveEngineService.reviewRecommendation(
-            id, securityUtils.getCurrentUserId(), false, "Rejected by Dietitian"));
+            id, securityUtils.getCurrentUserId(), false, notes));
+    }
+
+    @PostMapping({"/recommendations/{id}/implement", "/{id}/implement"})
+    @PreAuthorize("hasAnyRole('DIETITIAN', 'ADMIN')")
+    public ApiResponse<AdaptiveRecommendation> implement(@PathVariable Long id,
+            @RequestBody(required = false) ReviewRequest req) {
+        securityUtils.assertPatientAccess(adaptiveEngineService.getPatientUserIdForRecommendation(id));
+        return ApiResponse.success(adaptiveEngineService.implementRecommendation(
+            id, securityUtils.getCurrentUserId(), req != null ? req.getNotes() : null));
     }
 
     @Data

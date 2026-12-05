@@ -1,10 +1,19 @@
 package com.nutrisphere.medical.laboratory;
 
 import com.nutrisphere.common.ApiResponse;
+import com.nutrisphere.file.FileValidationService;
+import com.nutrisphere.medical.laboratory.dto.ConfirmLabValuesRequest;
+import com.nutrisphere.medical.laboratory.dto.LabExtractionPreviewResponse;
+import com.nutrisphere.medical.laboratory.extraction.LabReportParserService;
+import com.nutrisphere.medical.laboratory.extraction.LabVocabularyMapper;
+import com.nutrisphere.privacy.PrivacyConsentService;
 import com.nutrisphere.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import java.io.IOException;
 import java.util.List;
 
 @RestController
@@ -13,6 +22,18 @@ import java.util.List;
 public class LaboratoryController {
     private final LaboratoryService labService;
     private final SecurityUtils securityUtils;
+    private final LabReportParserService parserService;
+    private final FileValidationService fileValidationService;
+    private final LabVocabularyMapper vocabularyMapper;
+
+    @Autowired(required = false)
+    private PrivacyConsentService privacyConsentService;
+
+    private void assertConsentIfNeeded(Long patientUserId) {
+        if (privacyConsentService != null) {
+            privacyConsentService.assertLabShareConsent(patientUserId, securityUtils.getCurrentUser().getRole());
+        }
+    }
 
     @GetMapping("/my")
     @PreAuthorize("hasRole('PATIENT')")
@@ -24,6 +45,7 @@ public class LaboratoryController {
     @PreAuthorize("hasAnyRole('DOCTOR','DIETITIAN','PATIENT','ADMIN')")
     public ApiResponse<List<LaboratoryReport>> getForPatient(@PathVariable Long patientUserId) {
         securityUtils.assertPatientAccess(patientUserId);
+        assertConsentIfNeeded(patientUserId);
         return ApiResponse.success(labService.getForPatient(patientUserId));
     }
 
@@ -32,6 +54,7 @@ public class LaboratoryController {
     public ApiResponse<LaboratoryReport> getById(@PathVariable Long id) {
         LaboratoryReport report = labService.getById(id);
         securityUtils.assertPatientAccess(report.getPatientUserId());
+        assertConsentIfNeeded(report.getPatientUserId());
         return ApiResponse.success(report);
     }
 
@@ -39,9 +62,8 @@ public class LaboratoryController {
     @PreAuthorize("hasAnyRole('DOCTOR','DIETITIAN','PATIENT')")
     public ApiResponse<List<LaboratoryValue>> getValues(@PathVariable Long id) {
         LaboratoryReport report = labService.getById(id);
-        if (securityUtils.hasRole("PATIENT") && !securityUtils.getCurrentUserId().equals(report.getPatientUserId())) {
-            throw new com.nutrisphere.exception.ForbiddenException("Not authorized");
-        }
+        securityUtils.assertPatientAccess(report.getPatientUserId());
+        assertConsentIfNeeded(report.getPatientUserId());
         return ApiResponse.success(labService.getValues(id));
     }
 
@@ -69,6 +91,7 @@ public class LaboratoryController {
     @PostMapping
     @PreAuthorize("hasAnyRole('DOCTOR','ADMIN','PATIENT')")
     public ApiResponse<LaboratoryReport> create(@RequestBody LaboratoryReport report) {
+        report.setId(null);
         if (securityUtils.hasRole("PATIENT")) {
             report.setPatientUserId(securityUtils.getCurrentUserId());
         } else {
@@ -83,8 +106,38 @@ public class LaboratoryController {
     public ApiResponse<LaboratoryValue> addValue(@PathVariable Long id, @RequestBody LaboratoryValue value) {
         LaboratoryReport report = labService.getById(id);
         securityUtils.assertPatientAccess(report.getPatientUserId());
+        value.setId(null);
         value.setReportId(id);
         return ApiResponse.success(labService.addValue(value));
+    }
+
+    @GetMapping("/vocabulary")
+    @PreAuthorize("hasAnyRole('PATIENT','DOCTOR','DIETITIAN','ADMIN')")
+    public ApiResponse<List<String>> getVocabulary() {
+        return ApiResponse.success(vocabularyMapper.getFixedVocabularyNames());
+    }
+
+    @PostMapping("/extract")
+    @PreAuthorize("hasAnyRole('PATIENT','DOCTOR','ADMIN')")
+    public ApiResponse<LabExtractionPreviewResponse> extractLabReport(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "reportId", required = false) Long reportId) throws IOException {
+        fileValidationService.validate(file);
+        if (reportId != null) {
+            LaboratoryReport report = labService.getById(reportId);
+            securityUtils.assertPatientAccess(report.getPatientUserId());
+        }
+        return ApiResponse.success(parserService.extractAndParse(file, reportId));
+    }
+
+    @PostMapping("/{id}/confirm-values")
+    @PreAuthorize("hasAnyRole('PATIENT','DOCTOR','ADMIN')")
+    public ApiResponse<List<LaboratoryValue>> confirmExtractedValues(
+            @PathVariable Long id,
+            @RequestBody ConfirmLabValuesRequest request) {
+        LaboratoryReport report = labService.getById(id);
+        securityUtils.assertPatientAccess(report.getPatientUserId());
+        return ApiResponse.success("Confirmed laboratory values saved", labService.confirmExtractedValues(id, request));
     }
 
     @PutMapping("/{id}")

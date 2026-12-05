@@ -6,18 +6,18 @@ import com.nutrisphere.exception.*;
 import com.nutrisphere.security.*;
 import com.nutrisphere.user.*;
 import com.nutrisphere.user.dto.UserResponse;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.*;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class AuthService {
     private final UserRepository userRepository;
@@ -31,6 +31,51 @@ public class AuthService {
     private final com.nutrisphere.dietitian.DietitianRepository dietitianRepository;
     private final com.nutrisphere.hotel.profile.HotelRepository hotelRepository;
     private final com.nutrisphere.notification.EmailService emailService;
+    private final TotpService totpService;
+
+    public AuthService(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            AuthenticationManager authManager,
+            UserMapper userMapper,
+            AuditService auditService,
+            com.nutrisphere.patient.PatientRepository patientRepository,
+            com.nutrisphere.doctor.DoctorRepository doctorRepository,
+            com.nutrisphere.dietitian.DietitianRepository dietitianRepository,
+            com.nutrisphere.hotel.profile.HotelRepository hotelRepository,
+            com.nutrisphere.notification.EmailService emailService) {
+        this(userRepository, passwordEncoder, jwtService, authManager, userMapper, auditService,
+            patientRepository, doctorRepository, dietitianRepository, hotelRepository, emailService, new TotpService());
+    }
+
+    @Autowired
+    public AuthService(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            AuthenticationManager authManager,
+            UserMapper userMapper,
+            AuditService auditService,
+            com.nutrisphere.patient.PatientRepository patientRepository,
+            com.nutrisphere.doctor.DoctorRepository doctorRepository,
+            com.nutrisphere.dietitian.DietitianRepository dietitianRepository,
+            com.nutrisphere.hotel.profile.HotelRepository hotelRepository,
+            com.nutrisphere.notification.EmailService emailService,
+            @Autowired(required = false) TotpService totpService) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
+        this.authManager = authManager;
+        this.userMapper = userMapper;
+        this.auditService = auditService;
+        this.patientRepository = patientRepository;
+        this.doctorRepository = doctorRepository;
+        this.dietitianRepository = dietitianRepository;
+        this.hotelRepository = hotelRepository;
+        this.emailService = emailService;
+        this.totpService = totpService != null ? totpService : new TotpService();
+    }
 
     private static final String PROFESSIONAL_VERIFY_NOTE = " We have also sent a verification link to your email address - please confirm it.";
 
@@ -170,21 +215,42 @@ public class AuthService {
         User user = userRepository.findByEmail(email)
             .orElseThrow(() -> new UnauthorizedException("Invalid email or password"));
 
+        if (!passwordEncoder.matches(req.getPassword(), user.getPasswordHash())) {
+            throw new UnauthorizedException("Invalid email or password");
+        }
+
         if (user.getStatus() == Status.PENDING) {
             throw new UnauthorizedException("Your account is currently PENDING administrator verification. Your submitted license and credentials are being reviewed by our clinical admin team.");
         }
-        if (user.getStatus() == Status.SUSPENDED) {
+        if (user.getStatus() == Status.SUSPENDED || user.isAnonymized()) {
             throw new UnauthorizedException("Your account has been suspended or rejected. Please contact platform administration.");
         }
 
         if (!user.isEmailVerified()) {
-            if (!passwordEncoder.matches(req.getPassword(), user.getPasswordHash())) {
-                throw new UnauthorizedException("Invalid email or password");
-            }
             throw new UnauthorizedException("Please verify your email address before signing in. Check your inbox for the verification link.");
         }
 
         authManager.authenticate(new UsernamePasswordAuthenticationToken(email, req.getPassword()));
+
+        if (user.isTotpEnabled()) {
+            if (req.getTotpCode() == null || req.getTotpCode().isBlank()) {
+                return TokenResponse.builder()
+                    .userId(user.getId())
+                    .email(user.getEmail())
+                    .firstName(user.getFirstName())
+                    .lastName(user.getLastName())
+                    .role(user.getRole())
+                    .status("TWO_FACTOR_REQUIRED")
+                    .requires2fa(true)
+                    .totpEnabled(true)
+                    .message("Enter the 6-digit verification code from your authenticator app.")
+                    .build();
+            }
+            if (!totpService.verifyCode(user.getTotpSecret(), req.getTotpCode())) {
+                throw new UnauthorizedException("Invalid two-factor verification code");
+            }
+        }
+
         user.setLastLoginAt(LocalDateTime.now());
         String refreshToken = jwtService.generateRefreshToken(user.getEmail());
         user.setRefreshToken(refreshToken);
@@ -194,9 +260,60 @@ public class AuthService {
     }
 
     @Transactional
+    public Map<String, Object> setup2fa(Long userId) {
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("User", userId));
+        if (user.getRole() != Role.DOCTOR && user.getRole() != Role.DIETITIAN && user.getRole() != Role.ADMIN) {
+            throw new ForbiddenException("TOTP 2FA setup is restricted to doctors, dietitians, and admins.");
+        }
+        if (user.getTotpSecret() == null || user.getTotpSecret().isBlank() || !user.isTotpEnabled()) {
+            user.setTotpSecret(totpService.generateSecret());
+            userRepository.save(user);
+        }
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("secret", user.getTotpSecret());
+        res.put("otpauthUri", totpService.buildOtpAuthUri(user.getEmail(), user.getTotpSecret()));
+        res.put("totpEnabled", user.isTotpEnabled());
+        return res;
+    }
+
+    @Transactional
+    public Map<String, Object> enable2fa(Long userId, String code) {
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("User", userId));
+        if (user.getRole() != Role.DOCTOR && user.getRole() != Role.DIETITIAN && user.getRole() != Role.ADMIN) {
+            throw new ForbiddenException("TOTP 2FA is restricted to doctors, dietitians, and admins.");
+        }
+        if (!totpService.verifyCode(user.getTotpSecret(), code)) {
+            throw new BadRequestException("Invalid 6-digit authenticator code");
+        }
+        user.setTotpEnabled(true);
+        userRepository.save(user);
+        auditService.log(userId, "ENABLE_2FA", "USER", userId, "Enabled TOTP 2FA");
+        return Map.of("totpEnabled", true, "message", "Two-factor authentication enabled.");
+    }
+
+    @Transactional
+    public Map<String, Object> disable2fa(Long userId, String code) {
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("User", userId));
+        if (user.isTotpEnabled() && !totpService.verifyCode(user.getTotpSecret(), code)) {
+            throw new BadRequestException("Valid 6-digit authenticator code required to disable 2FA");
+        }
+        user.setTotpEnabled(false);
+        user.setTotpSecret(null);
+        userRepository.save(user);
+        auditService.log(userId, "DISABLE_2FA", "USER", userId, "Disabled TOTP 2FA");
+        return Map.of("totpEnabled", false, "message", "Two-factor authentication disabled.");
+    }
+
+    @Transactional
     public TokenResponse refreshToken(String refreshToken) {
         User user = userRepository.findByRefreshToken(refreshToken)
             .orElseThrow(() -> new UnauthorizedException("Invalid refresh token"));
+        if (user.getStatus() != Status.ACTIVE || user.isAnonymized() || !user.isEmailVerified()) {
+            throw new UnauthorizedException("Account is not active");
+        }
         if (!jwtService.isTokenValid(refreshToken, user.getEmail())) {
             throw new UnauthorizedException("Refresh token expired");
         }
@@ -313,6 +430,7 @@ public class AuthService {
             .firstName(user.getFirstName())
             .lastName(user.getLastName())
             .role(user.getRole())
+            .totpEnabled(user.isTotpEnabled())
             .build();
     }
 

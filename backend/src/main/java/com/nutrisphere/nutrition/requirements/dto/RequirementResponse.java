@@ -1,5 +1,6 @@
 package com.nutrisphere.nutrition.requirements.dto;
 
+import com.nutrisphere.medical.laboratory.dto.LabFindingDto;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -62,8 +63,13 @@ public class RequirementResponse {
     // Other Parameters
     private Double omega3GTarget; // g
 
-    // Clinical Context, Explanations & Data Gap Audit
+    // Clinical Context, Versioned ICMR-NIN 2020 Reference & Structured Lab Findings
     private String clinicalRationale;
+    private String referenceVersion;
+    private String referenceRowId;
+    private String lifeStageApplied;
+    private List<NutrientDetailDto> nutrientBreakdown;
+    private List<LabFindingDto> structuredLabFindings;
     private List<String> identifiedDeficiencies;
     private List<String> dataGaps;
     private List<String> abnormalFlags;

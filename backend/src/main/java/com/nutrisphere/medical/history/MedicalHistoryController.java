@@ -27,6 +27,7 @@ public class MedicalHistoryController {
     @PostMapping
     @PreAuthorize("hasAnyRole('DOCTOR','PATIENT','ADMIN')")
     public ApiResponse<MedicalHistory> create(@RequestBody MedicalHistory h) {
+        h.setId(null);
         if (securityUtils.hasRole("PATIENT")) {
             h.setPatientUserId(securityUtils.getCurrentUserId());
         } else {

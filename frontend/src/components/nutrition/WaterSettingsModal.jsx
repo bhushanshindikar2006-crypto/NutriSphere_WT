@@ -23,7 +23,7 @@ function Toggle({ checked, onChange, label }) {
         width: "52px",
         height: "28px",
         borderRadius: "999px",
-        border: checked ? `1px solid ${ACCENT}` : "1px solid #cbd5e1",
+        border: checked ? `1px solid ${ACCENT}` : "1px solid var(--ns-border)",
         background: checked ? ACCENT : "#f1f5f9",
         position: "relative",
         cursor: "pointer",
@@ -119,7 +119,7 @@ export default function WaterSettingsModal({ isOpen, onClose, settings, onSave }
           <div
             role="radiogroup"
             aria-label="Units"
-            style={{ display: "flex", border: "1px solid #cbd5e1", borderRadius: "999px", padding: "3px", background: "#f8fafc" }}
+            style={{ display: "flex", border: "1px solid var(--ns-border)", borderRadius: "999px", padding: "3px", background: "var(--ns-surface-alt)" }}
           >
             {Object.keys(UNIT_LABELS).map((u) => {
               const active = draft.unit === u;

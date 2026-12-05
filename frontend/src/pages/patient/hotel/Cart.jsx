@@ -113,12 +113,12 @@ export default function Cart() {
               <span>{formatCurrency(totalAmount)}</span>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span className="text-muted">Clinical Delivery:</span>
-              <span>{formatCurrency(40)}</span>
+              <span className="text-muted">Kitchen Handling / Delivery:</span>
+              <span>Included</span>
             </div>
             <div style={{ borderTop: "1px solid var(--border-color)", paddingTop: "0.75rem", display: "flex", justifyContent: "space-between", fontSize: "1.1rem" }}>
               <strong>Total:</strong>
-              <strong style={{ color: "var(--primary)" }}>{formatCurrency(totalAmount + 40)}</strong>
+              <strong style={{ color: "var(--primary)" }}>{formatCurrency(totalAmount)}</strong>
             </div>
           </div>
 

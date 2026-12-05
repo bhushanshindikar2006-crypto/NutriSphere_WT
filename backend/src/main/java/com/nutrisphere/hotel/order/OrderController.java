@@ -51,4 +51,12 @@ public class OrderController {
             @RequestBody OrderStatusRequest req) {
         return ApiResponse.success(orderService.updateStatus(id, securityUtils.getCurrentUserId(), req));
     }
+
+    @PostMapping("/{id}/cancel")
+    @PreAuthorize("hasRole('PATIENT')")
+    public ApiResponse<OrderResponse> cancelOrder(@PathVariable Long id,
+            @RequestBody(required = false) OrderStatusRequest req) {
+        String notes = req != null && req.getNotes() != null ? req.getNotes() : "Cancelled by patient";
+        return ApiResponse.success(orderService.cancelOrderByPatient(id, securityUtils.getCurrentUserId(), notes));
+    }
 }

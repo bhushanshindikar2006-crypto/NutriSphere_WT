@@ -40,6 +40,7 @@ public class ConditionController {
     @PostMapping("/patient")
     @PreAuthorize("hasAnyRole('DOCTOR','DIETITIAN')")
     public ApiResponse<PatientCondition> addCondition(@RequestBody PatientCondition condition) {
+        condition.setId(null);
         securityUtils.assertPatientAccess(condition.getPatientUserId());
         return ApiResponse.success(conditionService.addConditionToPatient(condition));
     }
@@ -54,8 +55,9 @@ public class ConditionController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('DOCTOR')")
+    @PreAuthorize("hasAnyRole('DOCTOR','ADMIN')")
     public ApiResponse<HealthCondition> createHealthCondition(@RequestBody HealthCondition condition) {
+        condition.setId(null);
         return ApiResponse.success(conditionService.createHealthCondition(condition));
     }
 }

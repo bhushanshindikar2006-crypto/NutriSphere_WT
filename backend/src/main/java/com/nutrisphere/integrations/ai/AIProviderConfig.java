@@ -8,10 +8,36 @@ import org.springframework.context.annotation.Configuration;
 @ConfigurationProperties(prefix = "nutrisphere.ai")
 @Data
 public class AIProviderConfig {
+    private boolean enabled = true;
     private String provider = "openai";
     private String apiKey = "";
     private String model = "gpt-4o-mini";
     private String baseUrl = "https://api.openai.com/v1";
     private double temperature = 0.3;
     private int maxTokens = 2000;
+
+    public boolean isConfiguredAndEnabled() {
+        if (!enabled) {
+            return false;
+        }
+        if (apiKey == null || apiKey.trim().isEmpty()) {
+            return false;
+        }
+        String p = provider != null ? provider.trim().toLowerCase() : "";
+        return !p.equals("mock") && !p.equals("disabled") && !p.equals("none");
+    }
+
+    public String getUnavailableReason() {
+        if (!enabled) {
+            return "AI plan generation is disabled by configuration (nutrisphere.ai.enabled=false)";
+        }
+        String p = provider != null ? provider.trim().toLowerCase() : "";
+        if (p.equals("mock") || p.equals("disabled") || p.equals("none")) {
+            return "AI provider is set to '" + provider + "'";
+        }
+        if (apiKey == null || apiKey.trim().isEmpty()) {
+            return "AI API key (OPENAI_API_KEY) is not configured";
+        }
+        return null;
+    }
 }

@@ -81,7 +81,7 @@ class PatientServiceTest {
 
     @Test
     void getProfileByPatientId_ThrowsNotFoundWhenMissing() {
-        when(patientRepository.findById(999L)).thenReturn(Optional.empty());
+        when(patientRepository.findByUserId(999L)).thenReturn(Optional.empty());
         assertThrows(ResourceNotFoundException.class, () -> service.getProfileByPatientId(999L));
     }
 

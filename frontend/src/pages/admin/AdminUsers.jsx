@@ -7,22 +7,40 @@ export default function AdminUsers() {
   const [loading, setLoading] = useState(true);
   const [filterRole, setFilterRole] = useState("ALL");
   const [search, setSearch] = useState("");
+  const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState(null);
+
+  const fetchUsers = async () => {
+    try {
+      setLoading(true);
+      setError("");
+      const res = await api.get("/admin/users");
+      const list = res.data?.data || res.data || [];
+      setUsers(Array.isArray(list) ? list : []);
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to load user directory.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        setLoading(true);
-        const res = await api.get("/admin/users");
-        const list = res.data?.data || res.data || [];
-        setUsers(Array.isArray(list) ? list : []);
-      } catch (err) {
-        console.error("Failed to load users", err);
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchUsers();
   }, []);
+
+  const handleToggleStatus = async (u) => {
+    const nextStatus = u.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
+    try {
+      setBusyId(u.id);
+      setError("");
+      await api.put(`/admin/users/${u.id}/status`, { status: nextStatus });
+      await fetchUsers();
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to update account status.");
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   if (loading) return <div className="loading-screen">Loading Platform User Directory...</div>;
 
@@ -48,6 +66,12 @@ export default function AdminUsers() {
           Comprehensive registry of all clinical providers, patients, culinary staff, and administrative accounts.
         </p>
       </div>
+
+      {error && (
+        <div className="ns-alert ns-alert-danger">
+          <AlertTriangle size={16} /> <span>{error}</span>
+        </div>
+      )}
 
       {/* Filters & Search */}
       <div className="glass-panel" style={{ padding: "1.25rem", borderRadius: "var(--radius-lg)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
@@ -86,6 +110,7 @@ export default function AdminUsers() {
               <th style={{ padding: "0.75rem 1rem" }}>Account Status</th>
               <th style={{ padding: "0.75rem 1rem" }}>Email Verified</th>
               <th style={{ padding: "0.75rem 1rem" }}>Registered</th>
+              <th style={{ padding: "0.75rem 1rem" }}>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -150,6 +175,18 @@ export default function AdminUsers() {
                 </td>
                 <td style={{ padding: "1rem", color: "var(--text-muted)" }}>
                   {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "Active"}
+                </td>
+                <td style={{ padding: "1rem" }}>
+                  {u.role !== "ADMIN" && (
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      disabled={busyId === u.id}
+                      onClick={() => handleToggleStatus(u)}
+                    >
+                      {busyId === u.id ? "Updating..." : u.status === "ACTIVE" ? "Suspend" : "Activate"}
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}

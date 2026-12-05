@@ -32,8 +32,10 @@ Thumbs.db
 *.sqlite
 *.sqlite3
 
-# Coverage
+# Coverage & Playwright reports
 coverage/
+test-results/
+playwright-report/
 
 # Local project backups & wrapper caches
 NutriSphere.zip

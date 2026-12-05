@@ -7,15 +7,32 @@ export default function MealDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [meal, setMeal] = useState(null);
+  const [allergies, setAllergies] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchMeal = async () => {
       try {
-        const res = await api.get(`/nutrition/meals/${id}`);
-        setMeal(res.data?.data || res.data);
+        const [mealRes, profRes] = await Promise.allSettled([
+          api.get(`/nutrition/meals/${id}`),
+          api.get("/patients/profile"),
+        ]);
+        if (mealRes.status === "fulfilled") {
+          setMeal(mealRes.value.data?.data || mealRes.value.data);
+        } else {
+          setMeal(null);
+        }
+        if (profRes.status === "fulfilled") {
+          const p = profRes.value.data?.data || profRes.value.data;
+          const raw = p?.allergies || "";
+          setAllergies(
+            raw
+              .split(",")
+              .map((s) => s.trim().toLowerCase())
+              .filter(Boolean)
+          );
+        }
       } catch (_err) {
-        // Fallback default details
         setMeal(null);
       } finally {
         setLoading(false);
@@ -92,12 +109,26 @@ export default function MealDetails() {
         )}
 
         {/* Safety & Allergens */}
-        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "2rem" }}>
-          <ShieldCheck size={20} color="#10B981" />
-          <span style={{ fontSize: "0.85rem", color: "#10B981" }}>
-            Clinically verified against your medical profile (no detected allergen conflicts).
-          </span>
-        </div>
+        {(() => {
+          const textToCheck = [
+            meal.name || "",
+            meal.description || "",
+            ...(Array.isArray(meal.ingredients) ? meal.ingredients : []),
+          ]
+            .join(" ")
+            .toLowerCase();
+          const matched = allergies.filter((al) => textToCheck.includes(al));
+          return (
+            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "2rem" }}>
+              <ShieldCheck size={20} color={matched.length > 0 ? "#ef4444" : "#10B981"} />
+              <span style={{ fontSize: "0.85rem", color: matched.length > 0 ? "#dc2626" : "var(--text-muted)" }}>
+                {matched.length > 0
+                  ? `Allergen caution: mentions "${matched.join(", ")}" from your profile allergies.`
+                  : "Review listed ingredients above carefully against any personal food allergies before consuming."}
+              </span>
+            </div>
+          );
+        })()}
 
         {/* Actions */}
         <div style={{ display: "flex", gap: "1rem" }}>

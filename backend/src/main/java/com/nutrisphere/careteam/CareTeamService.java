@@ -153,9 +153,7 @@ public class CareTeamService {
             clinicianId = currentUserId;
             assertClinicianAssignedToPatient(patientId, clinicianId, currentUser.getRole());
         } else {
-            // ADMIN access
-            patientId = targetUser.getRole() == Role.PATIENT ? targetUserId : currentUserId;
-            clinicianId = targetUser.getRole() != Role.PATIENT ? targetUserId : currentUserId;
+            throw new ForbiddenException("Only patients and their assigned clinicians may view care team conversations.");
         }
 
         List<ChatMessage> list = chatMessageRepo.findByPatientUserIdAndClinicianUserIdOrderByCreatedAtAsc(patientId, clinicianId);
@@ -593,12 +591,12 @@ public class CareTeamService {
 
     private void assertClinicianAssignedToPatient(Long patientUserId, Long clinicianUserId, Role role) {
         if (role == Role.DOCTOR) {
-            boolean assigned = doctorPatientRepo.existsByDoctorUserIdAndPatientUserId(clinicianUserId, patientUserId);
+            boolean assigned = doctorPatientRepo.existsByDoctorUserIdAndPatientUserIdAndActiveTrue(clinicianUserId, patientUserId);
             if (!assigned) {
                 throw new ForbiddenException("Doctor is not actively assigned to this patient.");
             }
         } else if (role == Role.DIETITIAN) {
-            boolean assigned = dietitianPatientRepo.existsByDietitianUserIdAndPatientUserId(clinicianUserId, patientUserId);
+            boolean assigned = dietitianPatientRepo.existsByDietitianUserIdAndPatientUserIdAndActiveTrue(clinicianUserId, patientUserId);
             if (!assigned) {
                 throw new ForbiddenException("Dietitian is not actively assigned to this patient.");
             }

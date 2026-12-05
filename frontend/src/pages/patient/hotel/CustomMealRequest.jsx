@@ -1,27 +1,68 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CheckCircle2, ArrowLeft, Send, Sparkles, AlertCircle } from "lucide-react";
+import api from "../../../services/api";
 
 export default function CustomMealRequest() {
   const navigate = useNavigate();
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [recipientName, setRecipientName] = useState("");
   const [formData, setFormData] = useState({
     mealType: "LUNCH",
-    healthCondition: "Diabetes Type 2 & Mild Hypertension",
     targetCalories: "450",
     grainPreference: "Jowar Bhakri (Gluten-Free)",
     dalOrProtein: "Yellow Moong Dal Tadka + Low-Fat Paneer",
     spiceLevel: "MILD",
     saltType: "SENDHA_NAMAK",
-    specialInstructions: "Please use sendha namak (rock salt) with minimal oil and include fresh cucumber kachumber."
+    specialInstructions: "",
   });
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setSubmitted(true);
-    setTimeout(() => {
-      // scroll to confirmation
-    }, 100);
+    setSubmitError("");
+    setSubmitting(true);
+    try {
+      const overviewRes = await api.get("/care-team/overview");
+      const overview = overviewRes.data?.data || overviewRes.data;
+      const dietitian = overview?.assignedDietitian || overview?.dietitian;
+      if (!dietitian?.userId) {
+        setSubmitError(
+          "No assigned clinical dietitian found yet. Browse the Care Directory to connect with a dietitian, or include dietary notes when ordering from the Kitchen Menu."
+        );
+        return;
+      }
+
+      const messageBody = [
+        "[Custom Therapeutic Meal Request]",
+        `Meal Slot: ${formData.mealType}`,
+        `Calorie Target: ${formData.targetCalories} kcal`,
+        `Grain Preference: ${formData.grainPreference}`,
+        `Protein / Dal Base: ${formData.dalOrProtein}`,
+        `Spice Level: ${formData.spiceLevel}`,
+        `Sodium Spec: ${formData.saltType}`,
+        formData.specialInstructions?.trim()
+          ? `Notes: ${formData.specialInstructions.trim()}`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      await api.post("/care-team/messages", {
+        recipientUserId: dietitian.userId,
+        content: messageBody,
+      });
+      setRecipientName(dietitian.fullName || "your clinical dietitian");
+      setSubmitted(true);
+    } catch (err) {
+      setSubmitError(
+        err.response?.data?.message ||
+          "Unable to send request right now. Please try messaging your dietitian from Healthcare Team."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -78,13 +119,13 @@ export default function CustomMealRequest() {
           }}>
             <CheckCircle2 size={32} />
           </div>
-          <h3 style={{ margin: "0 0 0.5rem 0", color: "#065f46" }}>Request Transmitted to Central Kitchen</h3>
+          <h3 style={{ margin: "0 0 0.5rem 0", color: "#065f46" }}>Request Sent to {recipientName || "Your Dietitian"}</h3>
           <p style={{ maxWidth: "550px", margin: "0 auto 1.5rem", color: "#4b5563", lineHeight: 1.6, fontSize: "0.92rem" }}>
-            Our clinical dietitian has received your custom meal requirements. The kitchen in BKC, Mumbai is reviewing your macro balance and will dispatch within 35-45 minutes.
+            Your custom therapeutic meal preferences have been messaged to your assigned clinical dietitian for review and meal plan coordination.
           </p>
-          <div style={{ display: "flex", justifyContent: "center", gap: "1rem" }}>
-            <button onClick={() => navigate("/patient/hotel/orders")} className="btn btn-primary">
-              Track in Orders
+          <div style={{ display: "flex", justifyContent: "center", gap: "1rem", flexWrap: "wrap" }}>
+            <button onClick={() => navigate("/patient/healthcare-team")} className="btn btn-primary">
+              Open Dietitian Chat
             </button>
             <button onClick={() => setSubmitted(false)} className="btn btn-outline">
               Submit Another Request
@@ -92,8 +133,13 @@ export default function CustomMealRequest() {
           </div>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="glass-panel" style={{ padding: "2rem", borderRadius: "18px", display: "grid", gap: "1.5rem" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.25rem" }}>
+        <form onSubmit={handleSubmit} className="ns-card ns-form-single" style={{ maxWidth: "100%" }}>
+          {submitError && (
+            <div role="alert" style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", color: "#dc2626", padding: "0.85rem 1rem", borderRadius: "10px", fontSize: "0.875rem", marginBottom: "1rem" }}>
+              {submitError}
+            </div>
+          )}
+          <div className="ns-form-single">
             <div>
               <label className="form-label">Meal Slot</label>
               <select
@@ -123,7 +169,7 @@ export default function CustomMealRequest() {
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.25rem" }}>
+          <div className="ns-form-single">
             <div>
               <label className="form-label">Primary Grain / Roti Preference</label>
               <select
@@ -157,7 +203,7 @@ export default function CustomMealRequest() {
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.25rem" }}>
+          <div className="ns-form-single">
             <div>
               <label className="form-label">Spice Calibration</label>
               <select
@@ -211,7 +257,7 @@ export default function CustomMealRequest() {
           }}>
             <AlertCircle size={18} style={{ flexShrink: 0, marginTop: "2px" }} />
             <span>
-              All custom therapeutic meal requests are vetted by our registered dietitian before cooking commences to prevent adverse food-drug or condition interactions. Estimated price: <strong>₹180 - ₹250</strong>.
+              Custom therapeutic meal requests are sent directly to your assigned registered dietitian so ingredients and sodium/glycemic targets are clinically verified before kitchen preparation.
             </span>
           </div>
 
@@ -225,6 +271,7 @@ export default function CustomMealRequest() {
             </button>
             <button
               type="submit"
+              disabled={submitting}
               className="btn btn-primary"
               style={{
                 display: "inline-flex",
@@ -235,7 +282,7 @@ export default function CustomMealRequest() {
                 boxShadow: "0 4px 14px rgba(217, 119, 6, 0.25)"
               }}
             >
-              <Send size={16} /> Transmit Request to Kitchen
+              <Send size={16} /> {submitting ? "Sending to Dietitian..." : "Send Request to Dietitian"}
             </button>
           </div>
         </form>

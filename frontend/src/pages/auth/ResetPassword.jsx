@@ -68,10 +68,10 @@ export default function ResetPassword() {
             </span>
           </Link>
 
-          <h2 style={{ fontSize: "1.65rem", fontWeight: "800", margin: "0 0 0.4rem 0", color: "#0f172a" }}>
+          <h2 style={{ fontSize: "1.65rem", fontWeight: "800", margin: "0 0 0.4rem 0", color: "var(--ns-text)" }}>
             New Password
           </h2>
-          <p style={{ fontSize: "0.9rem", color: "#64748b", margin: 0 }}>
+          <p style={{ fontSize: "0.9rem", color: "var(--ns-text-muted)", margin: 0 }}>
             Create a secure new password for your clinical account
           </p>
         </div>

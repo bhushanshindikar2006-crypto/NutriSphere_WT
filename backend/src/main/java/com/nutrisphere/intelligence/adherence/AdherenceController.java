@@ -42,6 +42,14 @@ public class AdherenceController {
         return ApiResponse.success(adherenceService.getBarriers(securityUtils.getCurrentUserId()));
     }
 
+    @GetMapping("/deviations")
+    public ApiResponse<List<com.nutrisphere.nutrition.logging.MealDeviation>> getDeviations(
+            @RequestParam(required = false) Long patientUserId) {
+        Long uid = patientUserId != null ? patientUserId : securityUtils.getCurrentUserId();
+        securityUtils.assertPatientAccess(uid);
+        return ApiResponse.success(adherenceService.getPatientDeviations(uid));
+    }
+
     @GetMapping({"/analysis", "/summary"})
     public ApiResponse<BarrierAnalysisResult> analyze(@RequestParam(required = false) Long patientUserId) {
         Long uid = patientUserId != null ? patientUserId : securityUtils.getCurrentUserId();

@@ -21,6 +21,7 @@ public class RequirementCalculationRequest {
     @NotNull private Gender gender;
     @NotNull private ActivityLevel activityLevel;
     private String goal;
+    private String lifeStage; // CHILD | ADOLESCENT | ADULT | ELDERLY | PREGNANCY | LACTATION_0_6M | LACTATION_6_12M
     private String formula; // "MIFFLIN_ST_JEOR" or "HARRIS_BENEDICT"
     private Long patientUserId;
     private List<String> conditions;

@@ -2,9 +2,10 @@ package com.nutrisphere.medical.laboratory;
 
 import com.nutrisphere.exception.ResourceNotFoundException;
 import com.nutrisphere.medical.laboratory.dto.BloodReportAnalysisResponse;
+import com.nutrisphere.medical.laboratory.dto.LabFindingDto;
 import com.nutrisphere.medical.laboratory.dto.LongitudinalComparisonResponse;
 import com.nutrisphere.user.UserRepository;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,11 +13,27 @@ import java.time.LocalDate;
 import java.util.*;
 
 @Service
-@RequiredArgsConstructor
 public class LaboratoryService {
     private final LaboratoryReportRepository reportRepo;
     private final LaboratoryValueRepository valueRepo;
     private final UserRepository userRepository;
+    private final StructuredLabAnalyzer structuredLabAnalyzer;
+
+    public LaboratoryService(LaboratoryReportRepository reportRepo, LaboratoryValueRepository valueRepo, UserRepository userRepository) {
+        this(reportRepo, valueRepo, userRepository, new StructuredLabAnalyzer());
+    }
+
+    @Autowired
+    public LaboratoryService(
+            LaboratoryReportRepository reportRepo,
+            LaboratoryValueRepository valueRepo,
+            UserRepository userRepository,
+            @Autowired(required = false) StructuredLabAnalyzer structuredLabAnalyzer) {
+        this.reportRepo = reportRepo;
+        this.valueRepo = valueRepo;
+        this.userRepository = userRepository;
+        this.structuredLabAnalyzer = structuredLabAnalyzer != null ? structuredLabAnalyzer : new StructuredLabAnalyzer();
+    }
 
     public List<LaboratoryReport> getForPatient(Long patientUserId) {
         return reportRepo.findByPatientUserIdOrderByReportDateDesc(patientUserId);
@@ -44,6 +61,19 @@ public class LaboratoryService {
 
     @Transactional
     public LaboratoryValue addValue(LaboratoryValue value) {
+        LabFindingDto finding = structuredLabAnalyzer.evaluateSingle(value, null);
+        if (finding != null) {
+            value.setNumericValue(finding.getMeasuredValue());
+            value.setRefLow(finding.getRefLow());
+            value.setRefHigh(finding.getRefHigh());
+            value.setAbnormalityStatus(finding.getSeverity());
+            if (value.getFlag() == null || value.getFlag().isBlank()) {
+                value.setFlag(finding.getSeverity());
+            }
+            if ((value.getNormalRange() == null || value.getNormalRange().isBlank()) && finding.getReferenceRange() != null) {
+                value.setNormalRange(finding.getReferenceRange());
+            }
+        }
         return valueRepo.save(value);
     }
 
@@ -60,6 +90,62 @@ public class LaboratoryService {
         existing.setReviewedByDoctor(updates.isReviewedByDoctor());
         if (updates.getDoctorReviewNotes() != null) existing.setDoctorReviewNotes(updates.getDoctorReviewNotes());
         return reportRepo.save(existing);
+    }
+
+    @Transactional
+    public List<LaboratoryValue> confirmExtractedValues(
+            Long reportId,
+            com.nutrisphere.medical.laboratory.dto.ConfirmLabValuesRequest request) {
+        LaboratoryReport report = getById(reportId);
+        List<LaboratoryValue> saved = new ArrayList<>();
+        String method = request != null && request.getExtractionMethod() != null
+            ? request.getExtractionMethod()
+            : "MANUAL_CONFIRMED";
+        if (request == null || request.getValues() == null) {
+            return saved;
+        }
+        for (var item : request.getValues()) {
+            if (item.getParameterName() == null || item.getParameterName().isBlank()) continue;
+            if (item.getValue() == null || item.getValue().isBlank()) continue; // Blank/unparseable untouched values are NOT stored as fake measurements
+
+            LaboratoryValue entity = item.getValueId() != null
+                ? valueRepo.findById(item.getValueId()).orElse(new LaboratoryValue())
+                : new LaboratoryValue();
+
+            entity.setReportId(reportId);
+            entity.setParameterName(item.getParameterName().trim());
+            entity.setValue(item.getValue().trim());
+            entity.setUnit(item.getUnit() != null ? item.getUnit().trim() : "");
+            entity.setNormalRange(item.getNormalRange() != null ? item.getNormalRange().trim() : "");
+            entity.setFlag(item.getFlag());
+            entity.setRawExtractedLabel(item.getRawLabel());
+            entity.setExtractionMethod(method);
+            entity.setConfidenceScore(item.getConfidenceScore());
+            entity.setConfirmed(true);
+
+            LabFindingDto finding = structuredLabAnalyzer.evaluateSingle(entity, null);
+            if (finding != null) {
+                entity.setNumericValue(finding.getMeasuredValue());
+                entity.setRefLow(finding.getRefLow());
+                entity.setRefHigh(finding.getRefHigh());
+                entity.setAbnormalityStatus(finding.getSeverity());
+                if (entity.getFlag() == null || entity.getFlag().isBlank()) {
+                    entity.setFlag(finding.getSeverity());
+                }
+                if ((entity.getNormalRange() == null || entity.getNormalRange().isBlank()) && finding.getReferenceRange() != null) {
+                    entity.setNormalRange(finding.getReferenceRange());
+                }
+            }
+            saved.add(valueRepo.save(entity));
+        }
+
+        report.setExtractionMethod(method);
+        report.setExtractionStatus("CONFIRMED");
+        if (!"VERIFIED".equalsIgnoreCase(report.getStatus())) {
+            report.setStatus("CONFIRMED");
+        }
+        reportRepo.save(report);
+        return saved;
     }
 
     @Transactional
@@ -93,6 +179,9 @@ public class LaboratoryService {
         }
 
         for (LaboratoryValue val : values) {
+            if (!val.isConfirmed()) {
+                continue;
+            }
             String name = val.getParameterName().toLowerCase();
             Double numVal = parseDoubleSafe(val.getValue());
 
@@ -217,6 +306,7 @@ public class LaboratoryService {
 
         Map<String, LaboratoryValue> prevMap = new HashMap<>();
         for (LaboratoryValue pv : previousValues) {
+            if (!pv.isConfirmed()) continue;
             prevMap.put(pv.getParameterName().toLowerCase().trim(), pv);
         }
 
@@ -225,6 +315,7 @@ public class LaboratoryService {
         List<String> concerns = new ArrayList<>();
 
         for (LaboratoryValue lv : latestValues) {
+            if (!lv.isConfirmed()) continue;
             String key = lv.getParameterName().toLowerCase().trim();
             LaboratoryValue pv = prevMap.get(key);
 
@@ -327,6 +418,7 @@ public class LaboratoryService {
         List<String> concerns = new ArrayList<>();
 
         for (LaboratoryValue lv : vals) {
+            if (!lv.isConfirmed()) continue;
             String flag = lv.getFlag() != null ? lv.getFlag().toUpperCase() : "NORMAL";
             String status = "BASELINE";
             String color = "blue";

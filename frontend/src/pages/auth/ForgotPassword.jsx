@@ -48,10 +48,10 @@ export default function ForgotPassword() {
             </span>
           </Link>
 
-          <h2 style={{ fontSize: "1.65rem", fontWeight: "800", margin: "0 0 0.4rem 0", color: "#0f172a" }}>
+          <h2 style={{ fontSize: "1.65rem", fontWeight: "800", margin: "0 0 0.4rem 0", color: "var(--ns-text)" }}>
             Reset Password
           </h2>
-          <p style={{ fontSize: "0.9rem", color: "#64748b", margin: 0 }}>
+          <p style={{ fontSize: "0.9rem", color: "var(--ns-text-muted)", margin: 0 }}>
             Enter your email and we will send you a reset link
           </p>
         </div>

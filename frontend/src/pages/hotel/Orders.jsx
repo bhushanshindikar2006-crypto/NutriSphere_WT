@@ -8,6 +8,7 @@ export default function Orders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [actionError, setActionError] = useState("");
 
   const fetchOrders = async () => {
     try {
@@ -33,20 +34,15 @@ export default function Orders() {
   }, []);
 
   const handleUpdateStatus = async (orderId, newStatus) => {
+    setActionError("");
     try {
-      await api.patch(`/orders/${orderId}/status`, { status: newStatus });
+      const res = await api.patch(`/orders/${orderId}/status`, { status: newStatus });
+      const updated = res.data?.data || res.data;
       setOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
+        prev.map((o) => (o.id === orderId ? { ...o, ...(updated || {}), status: updated?.status || newStatus } : o))
       );
-    } catch (_err) {
-      try {
-        await api.put(`/orders/${orderId}/status`, { status: newStatus });
-      } catch (putErr) {
-        console.warn("Unable to update order status:", putErr);
-      }
-      setOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
-      );
+    } catch (err) {
+      setActionError(err.response?.data?.message || `Unable to update order #${orderId} to ${newStatus}.`);
     }
   };
 
@@ -60,6 +56,12 @@ export default function Orders() {
           <p className="text-muted">Live incoming patient meal orders and delivery preparation pipeline.</p>
         </div>
       </div>
+
+      {actionError && (
+        <div role="alert" style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", color: "#dc2626", padding: "0.75rem 1rem", borderRadius: "8px", fontSize: "0.875rem" }}>
+          {actionError}
+        </div>
+      )}
 
       {orders.length === 0 ? (
         <div className="glass-panel" style={{ padding: "3rem", textAlign: "center", color: "var(--text-muted)" }}>
@@ -110,38 +112,56 @@ export default function Orders() {
               </div>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-              {order.status === "ORDER_PLACED" && (
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+              {order.status === "PENDING" && (
                 <button
-                  onClick={() => handleUpdateStatus(order.id, "IN_PREPARATION")}
+                  onClick={() => handleUpdateStatus(order.id, "CONFIRMED")}
+                  className="btn btn-sm btn-primary"
+                >
+                  Confirm Order
+                </button>
+              )}
+              {order.status === "CONFIRMED" && (
+                <button
+                  onClick={() => handleUpdateStatus(order.id, "PREPARING")}
                   className="btn btn-sm btn-primary"
                 >
                   Start Preparing
                 </button>
               )}
-              {order.status === "IN_PREPARATION" && (
+              {order.status === "PREPARING" && (
                 <button
-                  onClick={() => handleUpdateStatus(order.id, "READY_FOR_DELIVERY")}
+                  onClick={() => handleUpdateStatus(order.id, "READY")}
                   className="btn btn-sm btn-primary"
                 >
-                  Ready for Courier
+                  Mark Ready
                 </button>
               )}
-              {order.status === "READY_FOR_DELIVERY" && (
-                <button
-                  onClick={() => handleUpdateStatus(order.id, "OUT_FOR_DELIVERY")}
-                  className="btn btn-sm btn-primary"
-                >
-                  Dispatch Delivery
-                </button>
-              )}
-              {order.status === "OUT_FOR_DELIVERY" && (
+              {order.status === "READY" && (
                 <button
                   onClick={() => handleUpdateStatus(order.id, "DELIVERED")}
                   className="btn btn-sm btn-outline"
                   style={{ color: "#10B981", borderColor: "#10B981" }}
                 >
-                  Confirm Delivered
+                  Mark Delivered
+                </button>
+              )}
+              {order.status === "DELIVERED" && (
+                <button
+                  onClick={() => handleUpdateStatus(order.id, "COMPLETED")}
+                  className="btn btn-sm btn-outline"
+                  style={{ color: "#10B981", borderColor: "#10B981" }}
+                >
+                  Complete Order
+                </button>
+              )}
+              {(order.status === "PENDING" || order.status === "CONFIRMED") && (
+                <button
+                  onClick={() => handleUpdateStatus(order.id, "CANCELLED")}
+                  className="btn btn-sm btn-outline"
+                  style={{ color: "#EF4444", borderColor: "rgba(239, 68, 68, 0.35)" }}
+                >
+                  Cancel
                 </button>
               )}
 

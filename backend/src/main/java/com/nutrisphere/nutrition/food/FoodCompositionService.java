@@ -1,5 +1,6 @@
 package com.nutrisphere.nutrition.food;
 
+import com.nutrisphere.integrations.ai.AIMealGenerationService.GeneratedIngredient;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -9,11 +10,22 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class FoodCompositionService {
+
+    private static final Set<String> STOP_TOKENS = Set.of(
+        "with", "bowl", "plate", "cup", "cups", "meal", "dish", "fresh", "warm",
+        "cold", "mild", "spicy", "light", "style", "homemade", "indian", "cooked",
+        "boiled", "fried", "steamed", "roasted", "grilled", "baked", "curry",
+        "gravy", "masala", "tadka", "salad", "soup", "sauce", "portion", "serving"
+    );
+
+    private static final Pattern QTY_NUMBER_PATTERN = Pattern.compile("(\\d+(?:\\.\\d+)?)");
 
     private final FoodRepository foodRepo;
 
@@ -25,167 +37,178 @@ public class FoodCompositionService {
         private Long foodItemId;
         private String foodName;
         private double quantityG;
-        private double calories;
-        private double proteinG;
-        private double carbsG;
-        private double fatG;
-        private double fiberG;
-        private double sodiumMg;
+        private Double calories;
+        private Double proteinG;
+        private Double carbsG;
+        private Double fatG;
+        private Double fiberG;
+        private Double sodiumMg;
         private boolean unmatched;
-        private String source; // e.g. "INDIAN_ICMR", "CURATED_REFERENCE", "UNMATCHED_REVIEW"
+        private String source; // e.g. "IFCT_2017", "IFCT_2017_INGREDIENT_SUM", "UNMATCHED_REVIEW"
+        private String sourceVersion; // e.g. "IFCT-2017-v1"
     }
 
     /**
-     * Resolves an ingredient against the validated ICMR-NIN Indian food composition database
-     * and computes exact macro and micronutrient totals based on physical quantity in grams.
+     * Resolves an ingredient or dish strictly against the verified FoodItem composition database.
+     * Never fabricates placeholder calorie/macro values when no verified match exists.
      */
     public ResolvedNutrientProfile resolveNutrients(String rawFoodName, double quantityG) {
         double safeQuantity = quantityG > 0 ? quantityG : 100.0;
         String query = cleanFoodName(rawFoodName);
-
-        // 1. Direct search in food_items database
-        List<FoodItem> directMatches = foodRepo.findTop5ByActiveTrueAndNameContainingIgnoreCase(query);
-        if (directMatches != null && !directMatches.isEmpty()) {
-            FoodItem match = directMatches.get(0);
-            return calculateFromFoodItem(match, safeQuantity);
+        if (query.isBlank()) {
+            return unmatchedProfile(rawFoodName, safeQuantity);
         }
 
-        // 2. Keyword-based matching in database (extract key tokens like "paneer", "dahi", "moong", "roti")
+        // 1. Direct match in food_items database
+        List<FoodItem> directMatches = foodRepo.findTop5ByActiveTrueAndNameContainingIgnoreCase(query);
+        if (directMatches != null && !directMatches.isEmpty()) {
+            return calculateFromFoodItem(directMatches.get(0), safeQuantity);
+        }
+
+        // 2. Meaningful culinary token match with word-boundary validation (skip stop words)
         String[] tokens = query.split("\\s+");
         for (String token : tokens) {
-            if (token.length() >= 4) {
+            if (token.length() >= 4 && !STOP_TOKENS.contains(token)) {
                 List<FoodItem> tokenMatches = foodRepo.findTop5ByActiveTrueAndNameContainingIgnoreCase(token);
                 if (tokenMatches != null && !tokenMatches.isEmpty()) {
-                    FoodItem match = tokenMatches.get(0);
-                    return calculateFromFoodItem(match, safeQuantity);
+                    for (FoodItem candidate : tokenMatches) {
+                        if (candidate.getName() != null && containsWholeWord(candidate.getName(), token)) {
+                            return calculateFromFoodItem(candidate, safeQuantity);
+                        }
+                    }
                 }
             }
         }
 
-        // 3. Fallback to curated ICMR-NIN / IFCT standard reference dictionary
-        ResolvedNutrientProfile refProfile = matchCuratedReference(query, safeQuantity);
-        if (refProfile != null) {
-            return refProfile;
+        // 3. Unmatched: return null macros & flag for dietitian clinical review (zero invented values)
+        log.debug("Ingredient could not be matched against verified food composition DB: '{}'. Marked unmatched.", rawFoodName);
+        return unmatchedProfile(rawFoodName, safeQuantity);
+    }
+
+    /**
+     * Computes nutrient totals by summing individual ingredients when structured ingredient quantities exist.
+     */
+    public ResolvedNutrientProfile resolveNutrientsFromIngredients(
+            String dishName,
+            List<GeneratedIngredient> ingredients,
+            double fallbackTotalG) {
+        if (ingredients == null || ingredients.isEmpty()) {
+            return resolveNutrients(dishName, fallbackTotalG);
         }
 
-        // 4. Unmatched: Flag for dietitian clinical review
-        log.warn("Ingredient could not be matched reliably against food composition DB: '{}'. Flagged for review.", rawFoodName);
-        double factor = safeQuantity / 100.0;
+        int matchedCount = 0;
+        int unparseableOrUnmatched = 0;
+        double sumCal = 0, sumProt = 0, sumCarbs = 0, sumFat = 0, sumFib = 0, sumSod = 0;
+        boolean hasFib = false, hasSod = false;
+        double totalWeightG = 0;
+
+        for (GeneratedIngredient ing : ingredients) {
+            if (ing == null || ing.getName() == null || ing.getName().isBlank()) continue;
+            Double parsedQty = parseIngredientGrams(ing.getQuantity());
+            if (parsedQty == null || parsedQty <= 0) {
+                unparseableOrUnmatched++;
+                continue;
+            }
+            ResolvedNutrientProfile p = resolveNutrients(ing.getName(), parsedQty);
+            if (!p.isUnmatched() && p.getCalories() != null) {
+                matchedCount++;
+                totalWeightG += parsedQty;
+                sumCal += p.getCalories();
+                sumProt += p.getProteinG() != null ? p.getProteinG() : 0.0;
+                sumCarbs += p.getCarbsG() != null ? p.getCarbsG() : 0.0;
+                sumFat += p.getFatG() != null ? p.getFatG() : 0.0;
+                if (p.getFiberG() != null) { sumFib += p.getFiberG(); hasFib = true; }
+                if (p.getSodiumMg() != null) { sumSod += p.getSodiumMg(); hasSod = true; }
+            } else {
+                unparseableOrUnmatched++;
+            }
+        }
+
+        if (matchedCount == 0) {
+            return resolveNutrients(dishName, fallbackTotalG);
+        }
+
+        boolean partial = unparseableOrUnmatched > 0;
+        return ResolvedNutrientProfile.builder()
+            .foodItemId(null)
+            .foodName(dishName != null ? dishName : "Composed Dish")
+            .quantityG(totalWeightG > 0 ? round1(totalWeightG) : (fallbackTotalG > 0 ? fallbackTotalG : 100.0))
+            .calories(round1(sumCal))
+            .proteinG(round1(sumProt))
+            .carbsG(round1(sumCarbs))
+            .fatG(round1(sumFat))
+            .fiberG(hasFib ? round1(sumFib) : null)
+            .sodiumMg(hasSod ? round1(sumSod) : null)
+            .unmatched(partial)
+            .source(partial ? "PARTIAL_INGREDIENT_MATCH" : "IFCT_2017_INGREDIENT_SUM")
+            .sourceVersion("IFCT-2017-v1")
+            .build();
+    }
+
+    private ResolvedNutrientProfile unmatchedProfile(String rawFoodName, double quantityG) {
         return ResolvedNutrientProfile.builder()
             .foodItemId(null)
             .foodName(rawFoodName)
-            .quantityG(safeQuantity)
-            .calories(Math.round(45.0 * factor * 10.0) / 10.0)
-            .proteinG(Math.round(1.5 * factor * 10.0) / 10.0)
-            .carbsG(Math.round(8.0 * factor * 10.0) / 10.0)
-            .fatG(Math.round(0.5 * factor * 10.0) / 10.0)
-            .fiberG(Math.round(1.2 * factor * 10.0) / 10.0)
-            .sodiumMg(Math.round(20.0 * factor * 10.0) / 10.0)
+            .quantityG(quantityG)
+            .calories(null)
+            .proteinG(null)
+            .carbsG(null)
+            .fatG(null)
+            .fiberG(null)
+            .sodiumMg(null)
             .unmatched(true)
             .source("UNMATCHED_REVIEW")
+            .sourceVersion(null)
             .build();
     }
 
     private ResolvedNutrientProfile calculateFromFoodItem(FoodItem item, double quantityG) {
         double factor = quantityG / 100.0;
-        double calsPer100 = item.getCaloriesPer100g() != null ? item.getCaloriesPer100g() : 100.0;
-        double protPer100 = item.getProteinG() != null ? item.getProteinG() : 2.0;
-        double carbPer100 = item.getCarbsG() != null ? item.getCarbsG() : 15.0;
-        double fatPer100 = item.getFatG() != null ? item.getFatG() : 1.0;
-        double fibPer100 = item.getFiberG() != null ? item.getFiberG() : 2.0;
-        double sodPer100 = item.getSodiumMg() != null ? item.getSodiumMg() : 50.0;
-
         return ResolvedNutrientProfile.builder()
             .foodItemId(item.getId())
             .foodName(item.getName())
             .quantityG(quantityG)
-            .calories(Math.round(calsPer100 * factor * 10.0) / 10.0)
-            .proteinG(Math.round(protPer100 * factor * 10.0) / 10.0)
-            .carbsG(Math.round(carbPer100 * factor * 10.0) / 10.0)
-            .fatG(Math.round(fatPer100 * factor * 10.0) / 10.0)
-            .fiberG(Math.round(fibPer100 * factor * 10.0) / 10.0)
-            .sodiumMg(Math.round(sodPer100 * factor * 10.0) / 10.0)
-            .unmatched(false)
-            .source(item.getSource() != null ? item.getSource() : "INDIAN_ICMR")
+            .calories(item.getCaloriesPer100g() != null ? round1(item.getCaloriesPer100g() * factor) : null)
+            .proteinG(item.getProteinG() != null ? round1(item.getProteinG() * factor) : null)
+            .carbsG(item.getCarbsG() != null ? round1(item.getCarbsG() * factor) : null)
+            .fatG(item.getFatG() != null ? round1(item.getFatG() * factor) : null)
+            .fiberG(item.getFiberG() != null ? round1(item.getFiberG() * factor) : null)
+            .sodiumMg(item.getSodiumMg() != null ? round1(item.getSodiumMg() * factor) : null)
+            .unmatched(item.getCaloriesPer100g() == null)
+            .source(item.getSource() != null ? item.getSource() : "IFCT_2017")
+            .sourceVersion(item.getSourceVersion() != null ? item.getSourceVersion() : "IFCT-2017-v1")
             .build();
     }
 
     private String cleanFoodName(String name) {
         if (name == null) return "";
-        return name.toLowerCase()
-            .replaceAll("\\(.*?\\)", "") // remove parentheses
-            .replaceAll("[^a-zA-Z0-9\\s]", " ")
+        return name.toLowerCase(Locale.ROOT)
+            .replaceAll("\\(.*?\\)", "")
+            .replaceAll("[^a-z0-9\\s]", " ")
             .trim();
     }
 
-    private ResolvedNutrientProfile matchCuratedReference(String query, double quantityG) {
-        double factor = quantityG / 100.0;
+    private boolean containsWholeWord(String text, String word) {
+        return Pattern.compile("\\b" + Pattern.quote(word) + "\\b", Pattern.CASE_INSENSITIVE)
+            .matcher(text).find();
+    }
 
-        // Morning infusions & teas (typically ~5-15 kcal per serving)
-        if (query.contains("tea") || query.contains("water") || query.contains("infusion") || query.contains("brew") || query.contains("decoction")) {
-            return ResolvedNutrientProfile.builder()
-                .foodName(query)
-                .quantityG(quantityG)
-                .calories(Math.round(8.0 * factor * 10.0) / 10.0)
-                .proteinG(Math.round(0.2 * factor * 10.0) / 10.0)
-                .carbsG(Math.round(1.5 * factor * 10.0) / 10.0)
-                .fatG(Math.round(0.1 * factor * 10.0) / 10.0)
-                .fiberG(Math.round(0.2 * factor * 10.0) / 10.0)
-                .sodiumMg(Math.round(5.0 * factor * 10.0) / 10.0)
-                .unmatched(false)
-                .source("CURATED_REFERENCE_INFUSION")
-                .build();
-        }
+    private Double parseIngredientGrams(String qtyStr) {
+        if (qtyStr == null || qtyStr.isBlank()) return null;
+        String lower = qtyStr.toLowerCase(Locale.ROOT).trim();
+        Matcher m = QTY_NUMBER_PATTERN.matcher(lower);
+        if (!m.find()) return null;
+        double num = Double.parseDouble(m.group(1));
+        if (lower.contains("kg")) return num * 1000.0;
+        if (lower.contains("tbsp") || lower.contains("tablespoon")) return num * 15.0;
+        if (lower.contains("tsp") || lower.contains("teaspoon")) return num * 5.0;
+        if (lower.contains("cup") || lower.contains("katori")) return num * 150.0;
+        if (lower.contains("pc") || lower.contains("piece") || lower.contains("slice") || lower.contains("roti")) return num * 35.0;
+        return num; // g or ml assumed 1:1 nominal
+    }
 
-        // Fruits (papaya, apple, orange, guava, banana, pomegranate)
-        if (query.contains("apple") || query.contains("papaya") || query.contains("orange") || query.contains("guava") || query.contains("fruit") || query.contains("pomegranate") || query.contains("banana")) {
-            return ResolvedNutrientProfile.builder()
-                .foodName(query)
-                .quantityG(quantityG)
-                .calories(Math.round(52.0 * factor * 10.0) / 10.0)
-                .proteinG(Math.round(0.6 * factor * 10.0) / 10.0)
-                .carbsG(Math.round(13.5 * factor * 10.0) / 10.0)
-                .fatG(Math.round(0.2 * factor * 10.0) / 10.0)
-                .fiberG(Math.round(2.5 * factor * 10.0) / 10.0)
-                .sodiumMg(Math.round(2.0 * factor * 10.0) / 10.0)
-                .unmatched(false)
-                .source("CURATED_REFERENCE_FRUIT")
-                .build();
-        }
-
-        // Nuts & Seeds (almonds, walnuts, chia, flax, pumpkin seeds)
-        if (query.contains("almond") || query.contains("walnut") || query.contains("chia") || query.contains("flax") || query.contains("seed")) {
-            return ResolvedNutrientProfile.builder()
-                .foodName(query)
-                .quantityG(quantityG)
-                .calories(Math.round(580.0 * factor * 10.0) / 10.0)
-                .proteinG(Math.round(20.0 * factor * 10.0) / 10.0)
-                .carbsG(Math.round(15.0 * factor * 10.0) / 10.0)
-                .fatG(Math.round(50.0 * factor * 10.0) / 10.0)
-                .fiberG(Math.round(10.0 * factor * 10.0) / 10.0)
-                .sodiumMg(Math.round(5.0 * factor * 10.0) / 10.0)
-                .unmatched(false)
-                .source("CURATED_REFERENCE_NUTS")
-                .build();
-        }
-
-        // Soups & broth
-        if (query.contains("soup") || query.contains("shorba") || query.contains("rasam")) {
-            return ResolvedNutrientProfile.builder()
-                .foodName(query)
-                .quantityG(quantityG)
-                .calories(Math.round(35.0 * factor * 10.0) / 10.0)
-                .proteinG(Math.round(1.5 * factor * 10.0) / 10.0)
-                .carbsG(Math.round(6.0 * factor * 10.0) / 10.0)
-                .fatG(Math.round(0.8 * factor * 10.0) / 10.0)
-                .fiberG(Math.round(1.2 * factor * 10.0) / 10.0)
-                .sodiumMg(Math.round(140.0 * factor * 10.0) / 10.0)
-                .unmatched(false)
-                .source("CURATED_REFERENCE_SOUP")
-                .build();
-        }
-
-        return null;
+    private static double round1(double v) {
+        return Math.round(v * 10.0) / 10.0;
     }
 }
 

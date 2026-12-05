@@ -8,14 +8,19 @@ export default function PatientConsultations() {
   const [loading, setLoading] = useState(true);
   const [showBookModal, setShowBookModal] = useState(false);
   const [doctors, setDoctors] = useState([]);
+  const localDateTime = () => {
+    const d = new Date();
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  };
   const [booking, setBooking] = useState(false);
   const [bookSuccess, setBookSuccess] = useState("");
+  const [bookError, setBookError] = useState("");
   const [copiedId, setCopiedId] = useState(null);
 
   const [bookForm, setBookForm] = useState({
     doctorId: "",
     chiefComplaint: "",
-    consultationDate: new Date().toISOString().slice(0, 16),
+    consultationDate: localDateTime(),
   });
 
   const fetchConsultations = async () => {
@@ -47,6 +52,7 @@ export default function PatientConsultations() {
     e.preventDefault();
     setBooking(true);
     setBookSuccess("");
+    setBookError("");
     try {
       const res = await createConsultation({
         doctorUserId: Number(bookForm.doctorId),
@@ -55,17 +61,17 @@ export default function PatientConsultations() {
         status: "PENDING",
       });
       const created = res?.data || res;
-      setBookSuccess(`Consultation booked! Your 4-digit verification code is: ${created?.verificationOtp || created?.otp || "generated"}.`);
+      setBookSuccess(`Consultation booked! Verification OTP (${created?.verificationOtp || created?.otp || "generated"}) is saved with your clinician.`);
       setShowBookModal(false);
       setBookForm({
         doctorId: doctors[0]?.userId || "",
         chiefComplaint: "",
-        consultationDate: new Date().toISOString().slice(0, 16),
+        consultationDate: localDateTime(),
       });
       fetchConsultations();
     } catch (err) {
       console.error("Booking error:", err);
-      alert(err.response?.data?.message || "Could not book the consultation. Please try again.");
+      setBookError(err.response?.data?.message || "Could not book the consultation. Please try again.");
     } finally {
       setBooking(false);
     }
@@ -114,6 +120,12 @@ Follow-up: ${c.followUpDate ? new Date(c.followUpDate).toLocaleDateString() : "A
         </button>
       </div>
 
+      {bookError && (
+        <div role="alert" style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", color: "#dc2626", padding: "1rem", borderRadius: "10px" }}>
+          {bookError}
+        </div>
+      )}
+
       {bookSuccess && (
         <div style={{ background: "rgba(16, 185, 129, 0.15)", border: "1px solid rgba(16, 185, 129, 0.3)", color: "#10B981", padding: "1rem", borderRadius: "10px", display: "flex", alignItems: "center", gap: "0.6rem" }}>
           <CheckCircle2 size={18} />
@@ -124,7 +136,7 @@ Follow-up: ${c.followUpDate ? new Date(c.followUpDate).toLocaleDateString() : "A
       {/* Consultations List */}
       <div style={{ display: "grid", gap: "1.5rem" }}>
         {consultations.length === 0 ? (
-          <div className="glass-panel" style={{ padding: "3rem", textAlign: "center", color: "#64748b" }}>
+          <div className="glass-panel" style={{ padding: "3rem", textAlign: "center", color: "var(--ns-text-muted)" }}>
             <AlertCircle size={40} style={{ margin: "0 auto 0.75rem auto", opacity: 0.5 }} />
             <p>No consultations found. Click &quot;Schedule Consultation&quot; above to book your clinical review.</p>
           </div>
@@ -205,7 +217,7 @@ Follow-up: ${c.followUpDate ? new Date(c.followUpDate).toLocaleDateString() : "A
                 </div>
 
                 {/* Date & Time Bar */}
-                <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap", fontSize: "0.85rem", color: "#64748b" }}>
+                <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap", fontSize: "0.85rem", color: "var(--ns-text-muted)" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
                     <Calendar size={16} color="#0284c7" />
                     <span>Appointment Date: {c.consultationDate ? new Date(c.consultationDate).toLocaleDateString() : "Scheduled"}</span>
@@ -324,7 +336,7 @@ Follow-up: ${c.followUpDate ? new Date(c.followUpDate).toLocaleDateString() : "A
                         <div style={{ fontSize: "0.85rem", fontWeight: 700, color: "#d97706" }}>
                           CONSULTATION VERIFICATION OTP
                         </div>
-                        <div style={{ fontSize: "0.8rem", color: "#64748b" }}>
+                        <div style={{ fontSize: "0.8rem", color: "var(--ns-text-muted)" }}>
                           Provide this 4-digit OTP to your doctor during appointment to authorize visit completion.
                         </div>
                       </div>
@@ -336,8 +348,8 @@ Follow-up: ${c.followUpDate ? new Date(c.followUpDate).toLocaleDateString() : "A
                           fontSize: "1.85rem",
                           fontWeight: 900,
                           letterSpacing: "0.25em",
-                          background: "#ffffff",
-                          color: "#0f172a",
+                          background: "var(--ns-surface)",
+                          color: "var(--ns-text)",
                           padding: "0.4rem 1.25rem",
                           borderRadius: "10px",
                           border: "2px solid #f59e0b",
@@ -370,8 +382,8 @@ Follow-up: ${c.followUpDate ? new Date(c.followUpDate).toLocaleDateString() : "A
             padding: "1rem",
           }}
         >
-          <div className="glass-panel" style={{ maxWidth: "520px", width: "100%", padding: "2rem", borderRadius: "16px", background: "#ffffff" }}>
-            <h3 style={{ margin: "0 0 1rem 0", color: "#0f172a", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <div className="glass-panel" style={{ maxWidth: "520px", width: "100%", padding: "2rem", borderRadius: "16px", background: "var(--ns-surface)" }}>
+            <h3 style={{ margin: "0 0 1rem 0", color: "var(--ns-text)", display: "flex", alignItems: "center", gap: "0.5rem" }}>
               <ShieldCheck size={20} color="#0284c7" /> Schedule Medical Consultation
             </h3>
             <form onSubmit={handleBookConsultation} style={{ display: "grid", gap: "1rem" }}>
@@ -421,7 +433,7 @@ Follow-up: ${c.followUpDate ? new Date(c.followUpDate).toLocaleDateString() : "A
                 />
               </div>
 
-              <div style={{ background: "#f8fafc", padding: "0.85rem", borderRadius: "8px", fontSize: "0.82rem", color: "#64748b" }}>
+              <div style={{ background: "var(--ns-surface-alt)", padding: "0.85rem", borderRadius: "8px", fontSize: "0.82rem", color: "var(--ns-text-muted)" }}>
                 🔒 <strong>Verification OTP:</strong> Once scheduled, a unique 4-digit verification code will appear on this page. Share it with your physician during the appointment.
               </div>
 

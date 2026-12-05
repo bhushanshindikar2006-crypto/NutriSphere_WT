@@ -15,8 +15,11 @@ import {
   EyeOff
 } from "lucide-react";
 import { changePassword } from "../../services/userService";
+import { useTranslation } from "react-i18next";
+import PrivacyAndSecurityPanel from "../../components/settings/PrivacyAndSecurityPanel";
 
 export default function Settings() {
+  const { t, i18n } = useTranslation();
   const { user, logout } = useContext(AuthContext);
   const navigate = useNavigate();
 
@@ -47,6 +50,10 @@ export default function Settings() {
         return "/doctor/profile";
       case "DIETITIAN":
         return "/dietitian/profile";
+      case "HOTEL":
+        return "/hotel/profile";
+      case "ADMIN":
+        return "/admin";
       case "PATIENT":
       default:
         return "/patient/profile";
@@ -59,6 +66,10 @@ export default function Settings() {
         return "/doctor/profile/edit";
       case "DIETITIAN":
         return "/dietitian/profile/edit";
+      case "HOTEL":
+        return "/hotel/profile";
+      case "ADMIN":
+        return "/admin/config";
       case "PATIENT":
       default:
         return "/patient/profile/edit";
@@ -117,7 +128,7 @@ export default function Settings() {
             <SettingsIcon size={24} />
           </div>
           <div>
-            <h2 style={{ margin: 0, fontSize: "1.65rem", fontWeight: 800, color: "#0f172a" }}>
+            <h2 style={{ margin: 0, fontSize: "1.65rem", fontWeight: 800, color: "var(--ns-text)" }}>
               Account & Clinical Settings
             </h2>
             <p className="text-muted" style={{ margin: "0.3rem 0 0 0", fontSize: "0.9rem" }}>
@@ -129,8 +140,8 @@ export default function Settings() {
 
       {/* Profile Overview Card */}
       <div className="glass-panel" style={{
-        background: "#ffffff",
-        border: "1px solid #e2e8f0",
+        background: "var(--ns-surface)",
+        border: "1px solid var(--ns-border)",
         borderRadius: "16px",
         padding: "1.75rem",
         boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.05)"
@@ -160,7 +171,7 @@ export default function Settings() {
             </div>
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-                <h3 style={{ margin: 0, fontSize: "1.25rem", color: "#0f172a" }}>
+                <h3 style={{ margin: 0, fontSize: "1.25rem", color: "var(--ns-text)" }}>
                   {user?.firstName} {user?.lastName}
                 </h3>
                 <span style={{
@@ -175,7 +186,7 @@ export default function Settings() {
                   {user?.role}
                 </span>
               </div>
-              <div style={{ color: "#64748b", fontSize: "0.85rem", marginTop: "0.2rem" }}>
+              <div style={{ color: "var(--ns-text-muted)", fontSize: "0.85rem", marginTop: "0.2rem" }}>
                 {user?.email}
               </div>
             </div>
@@ -185,13 +196,13 @@ export default function Settings() {
             <button
               onClick={() => navigate(getProfilePath())}
               style={{
-                background: "#f8fafc",
-                border: "1px solid #cbd5e1",
+                background: "var(--ns-surface-alt)",
+                border: "1px solid var(--ns-border)",
                 padding: "0.6rem 1.1rem",
                 borderRadius: "10px",
                 fontWeight: 600,
                 fontSize: "0.875rem",
-                color: "#334155",
+                color: "var(--ns-text-secondary)",
                 cursor: "pointer",
                 display: "inline-flex",
                 alignItems: "center",
@@ -227,15 +238,15 @@ export default function Settings() {
 
       {/* Change Password Card */}
       <div className="glass-panel" style={{
-        background: "#ffffff",
-        border: "1px solid #e2e8f0",
+        background: "var(--ns-surface)",
+        border: "1px solid var(--ns-border)",
         borderRadius: "16px",
         padding: "1.75rem",
         boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.05)"
       }}>
         <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "0.5rem" }}>
           <Lock size={18} color="#0284c7" />
-          <h3 style={{ margin: 0, fontSize: "1.15rem", color: "#0f172a" }}>
+          <h3 style={{ margin: 0, fontSize: "1.15rem", color: "var(--ns-text)" }}>
             Security & Change Password
           </h3>
         </div>
@@ -281,7 +292,7 @@ export default function Settings() {
 
         <form onSubmit={handlePasswordSubmit} style={{ display: "grid", gap: "1.2rem", maxWidth: "540px" }}>
           <div>
-            <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#334155", marginBottom: "0.4rem" }}>
+            <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "var(--ns-text-secondary)", marginBottom: "0.4rem" }}>
               Current Password
             </label>
             <div style={{ position: "relative" }}>
@@ -293,7 +304,7 @@ export default function Settings() {
                 style={{
                   width: "100%",
                   padding: "0.65rem 2.5rem 0.65rem 0.85rem",
-                  border: "1px solid #cbd5e1",
+                  border: "1px solid var(--ns-border)",
                   borderRadius: "10px",
                   fontSize: "0.9rem",
                   boxSizing: "border-box"
@@ -319,7 +330,7 @@ export default function Settings() {
           </div>
 
           <div>
-            <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#334155", marginBottom: "0.4rem" }}>
+            <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "var(--ns-text-secondary)", marginBottom: "0.4rem" }}>
               New Password (minimum 8 characters)
             </label>
             <input
@@ -330,7 +341,7 @@ export default function Settings() {
               style={{
                 width: "100%",
                 padding: "0.65rem 0.85rem",
-                border: "1px solid #cbd5e1",
+                border: "1px solid var(--ns-border)",
                 borderRadius: "10px",
                 fontSize: "0.9rem",
                 boxSizing: "border-box"
@@ -339,7 +350,7 @@ export default function Settings() {
           </div>
 
           <div>
-            <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#334155", marginBottom: "0.4rem" }}>
+            <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "var(--ns-text-secondary)", marginBottom: "0.4rem" }}>
               Confirm New Password
             </label>
             <input
@@ -350,7 +361,7 @@ export default function Settings() {
               style={{
                 width: "100%",
                 padding: "0.65rem 0.85rem",
-                border: "1px solid #cbd5e1",
+                border: "1px solid var(--ns-border)",
                 borderRadius: "10px",
                 fontSize: "0.9rem",
                 boxSizing: "border-box"
@@ -386,8 +397,8 @@ export default function Settings() {
 
       {/* Notifications Preferences */}
       <div className="glass-panel" style={{
-        background: "#ffffff",
-        border: "1px solid #e2e8f0",
+        background: "var(--ns-surface)",
+        border: "1px solid var(--ns-border)",
         borderRadius: "16px",
         padding: "1.75rem",
         boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.05)"
@@ -395,7 +406,7 @@ export default function Settings() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
             <Bell size={18} color="#0284c7" />
-            <h3 style={{ margin: 0, fontSize: "1.15rem", color: "#0f172a" }}>
+            <h3 style={{ margin: 0, fontSize: "1.15rem", color: "var(--ns-text)" }}>
               Notification Preferences
             </h3>
           </div>
@@ -425,15 +436,15 @@ export default function Settings() {
                 alignItems: "center",
                 padding: "0.85rem 1rem",
                 borderRadius: "10px",
-                border: "1px solid #f1f5f9",
-                background: "#f8fafc",
+                border: "1px solid var(--ns-border-subtle)",
+                background: "var(--ns-surface-alt)",
                 cursor: "pointer",
                 transition: "background 0.2s"
               }}
             >
               <div>
-                <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "#1e293b" }}>{item.label}</div>
-                <div style={{ fontSize: "0.78rem", color: "#64748b" }}>{item.desc}</div>
+                <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "var(--ns-text)" }}>{item.label}</div>
+                <div style={{ fontSize: "0.78rem", color: "var(--ns-text-muted)" }}>{item.desc}</div>
               </div>
               <div style={{
                 width: "44px",
@@ -447,7 +458,7 @@ export default function Settings() {
                   width: "18px",
                   height: "18px",
                   borderRadius: "50%",
-                  background: "#ffffff",
+                  background: "var(--ns-surface)",
                   position: "absolute",
                   top: "3px",
                   left: notifications[item.key] ? "23px" : "3px",
@@ -462,13 +473,13 @@ export default function Settings() {
 
       {/* Measurement Units */}
       <div className="glass-panel" style={{
-        background: "#ffffff",
-        border: "1px solid #e2e8f0",
+        background: "var(--ns-surface)",
+        border: "1px solid var(--ns-border)",
         borderRadius: "16px",
         padding: "1.75rem",
         boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.05)"
       }}>
-        <h3 style={{ margin: "0 0 0.5rem 0", fontSize: "1.15rem", color: "#0f172a" }}>
+        <h3 style={{ margin: "0 0 0.5rem 0", fontSize: "1.15rem", color: "var(--ns-text)" }}>
           Clinical Units & Standards
         </h3>
         <p className="text-muted" style={{ margin: "0 0 1.25rem 0", fontSize: "0.85rem" }}>
@@ -483,7 +494,7 @@ export default function Settings() {
               flex: 1,
               padding: "0.85rem 1rem",
               borderRadius: "10px",
-              border: unitSystem === "metric" ? "2px solid #0284c7" : "1px solid #cbd5e1",
+              border: unitSystem === "metric" ? "2px solid #0284c7" : "1px solid var(--ns-border)",
               background: unitSystem === "metric" ? "#f0f9ff" : "#ffffff",
               color: unitSystem === "metric" ? "#0284c7" : "#475569",
               fontWeight: 700,
@@ -492,7 +503,7 @@ export default function Settings() {
             }}
           >
             <div>Metric (kg, cm, Liters)</div>
-            <div style={{ fontSize: "0.75rem", fontWeight: 400, color: "#64748b", marginTop: "0.2rem" }}>
+            <div style={{ fontSize: "0.75rem", fontWeight: 400, color: "var(--ns-text-muted)", marginTop: "0.2rem" }}>
               Standard WHO & Indian clinical guidelines
             </div>
           </button>
@@ -504,7 +515,7 @@ export default function Settings() {
               flex: 1,
               padding: "0.85rem 1rem",
               borderRadius: "10px",
-              border: unitSystem === "imperial" ? "2px solid #0284c7" : "1px solid #cbd5e1",
+              border: unitSystem === "imperial" ? "2px solid #0284c7" : "1px solid var(--ns-border)",
               background: unitSystem === "imperial" ? "#f0f9ff" : "#ffffff",
               color: unitSystem === "imperial" ? "#0284c7" : "#475569",
               fontWeight: 700,
@@ -513,12 +524,42 @@ export default function Settings() {
             }}
           >
             <div>Imperial (lbs, inches, fl oz)</div>
-            <div style={{ fontSize: "0.75rem", fontWeight: 400, color: "#64748b", marginTop: "0.2rem" }}>
+            <div style={{ fontSize: "0.75rem", fontWeight: 400, color: "var(--ns-text-muted)", marginTop: "0.2rem" }}>
               US customary clinical units
             </div>
           </button>
         </div>
       </div>
+
+      {/* Language Selector & Privacy / Security */}
+      <div className="ns-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
+        <div>
+          <h3 style={{ margin: 0, fontSize: "1.05rem", color: "var(--ns-text)" }}>{t("language.label")}</h3>
+          <p className="text-muted" style={{ margin: "0.2rem 0 0 0", fontSize: "0.82rem" }}>English, Hindi (हिन्दी), Marathi (मराठी)</p>
+        </div>
+        <select
+          className="input-field"
+          style={{ width: "auto" }}
+          aria-label="Language Preference"
+          value={i18n.language}
+          onChange={(e) => {
+            i18n.changeLanguage(e.target.value);
+            localStorage.setItem("nutrisphere_lang", e.target.value);
+          }}
+        >
+          <option value="en">English</option>
+          <option value="hi">हिन्दी (Hindi)</option>
+          <option value="mr">मराठी (Marathi)</option>
+        </select>
+      </div>
+
+      <PrivacyAndSecurityPanel
+        role={user?.role}
+        onAccountDeleted={() => {
+          logout();
+          navigate("/login");
+        }}
+      />
 
       {/* Logout Action Card */}
       <div style={{

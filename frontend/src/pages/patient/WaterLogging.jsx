@@ -275,7 +275,7 @@ export default function WaterLogging() {
                       border: "2px solid #3b82f6",
                     }}
                   >
-                    <label style={{ display: "grid", gap: "0.2rem", fontSize: "0.75rem", color: "#64748b" }}>
+                    <label style={{ display: "grid", gap: "0.2rem", fontSize: "0.75rem", color: "var(--ns-text-muted)" }}>
                       Amount ({unitLabel(unit)})
                       <input
                         type="number"
@@ -289,7 +289,7 @@ export default function WaterLogging() {
                         autoFocus
                       />
                     </label>
-                    <label style={{ display: "grid", gap: "0.2rem", fontSize: "0.75rem", color: "#64748b" }}>
+                    <label style={{ display: "grid", gap: "0.2rem", fontSize: "0.75rem", color: "var(--ns-text-muted)" }}>
                       Time
                       <input
                         type="time"
@@ -299,7 +299,7 @@ export default function WaterLogging() {
                         onChange={(e) => setEditForm({ ...editForm, logTime: e.target.value })}
                       />
                     </label>
-                    <label style={{ display: "grid", gap: "0.2rem", fontSize: "0.75rem", color: "#64748b", flex: 1, minWidth: "140px" }}>
+                    <label style={{ display: "grid", gap: "0.2rem", fontSize: "0.75rem", color: "var(--ns-text-muted)", flex: 1, minWidth: "140px" }}>
                       Note
                       <input
                         type="text"

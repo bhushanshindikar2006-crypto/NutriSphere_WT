@@ -11,18 +11,28 @@ export default function PatientProfile() {
   const navigate = useNavigate();
   const [patient, setPatient] = useState(null);
   const [twin, setTwin] = useState(null);
-// eslint-disable-next-line unused-imports/no-unused-vars
   const [barriers, setBarriers] = useState([]);
   const [reality, setReality] = useState(null);
+  const [activePlan, setActivePlan] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchPatientData = async () => {
       try {
         const res = await api.get(`/dietitians/patients/${id}`);
-        setPatient(res.data?.data || res.data);
+        const pat = res.data?.data || res.data;
+        setPatient(pat);
+        if (pat?.activePlan) setActivePlan(pat.activePlan);
       } catch (err) {
         console.error("Failed to fetch dietitian patient dossier", err);
+      }
+
+      try {
+        const planRes = await api.get(`/nutrition/diet-plans/active?patientUserId=${id}`);
+        const plan = planRes.data?.data || planRes.data;
+        if (plan) setActivePlan(plan);
+      } catch (_e) {
+        // leave patient.activePlan if present
       }
 
       try {
@@ -129,31 +139,40 @@ export default function PatientProfile() {
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.5rem" }}>
         <div className="glass-panel" style={{ padding: "1.5rem", borderRadius: "var(--radius-lg)" }}>
           <h4 style={{ margin: "0 0 1rem 0" }}>Current Active Diet Plan</h4>
-          {patient.activePlan ? (
-            <div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "0.75rem" }}>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: "1.1rem" }}>{patient.activePlan.name}</h3>
-                  <span className="text-muted" style={{ fontSize: "0.8rem" }}>Daily Target: {patient.activePlan.dailyCalories} kcal</span>
+          {(activePlan || patient.activePlan) ? (() => {
+            const planObj = activePlan || patient.activePlan;
+            return (
+              <div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "0.75rem" }}>
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: "1.1rem" }}>{planObj.title || planObj.name || `Plan #${planObj.id}`}</h3>
+                    <span className="text-muted" style={{ fontSize: "0.8rem" }}>
+                      Daily Target: {planObj.targetCalories ?? planObj.dailyCalories ?? "—"} kcal
+                    </span>
+                  </div>
+                  <span className="badge badge-success">{planObj.status}</span>
                 </div>
-                <span className="badge badge-success">{patient.activePlan.status}</span>
+                <button
+                  onClick={() => navigate(`/dietitian/plans/${planObj.id}`)}
+                  className="btn btn-sm btn-outline"
+                  style={{ marginTop: "1rem" }}
+                >
+                  Inspect Plan Details
+                </button>
               </div>
-              <button
-                onClick={() => navigate(`/dietitian/plans/${patient.activePlan.id}`)}
-                className="btn btn-sm btn-outline"
-                style={{ marginTop: "1rem" }}
-              >
-                Inspect Plan Details
-              </button>
-            </div>
-          ) : (
+            );
+          })() : (
             <p className="text-muted">No active diet plan assigned yet.</p>
           )}
         </div>
 
         <BarrierAnalysisCard
-          barriers={[]}
-          barrierCounts={{ TIME_CONSTRAINT: 3, FOOD_UNAVAILABLE: 1 }}
+          barriers={barriers}
+          barrierCounts={barriers.reduce((acc, b) => {
+            const key = b.barrierType || b.type || "OTHER";
+            acc[key] = (acc[key] || 0) + 1;
+            return acc;
+          }, {})}
         />
       </div>
     </div>

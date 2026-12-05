@@ -56,7 +56,14 @@ public class FileStorageService {
             Path target = dir.resolve(stored).normalize();
             Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
 
-            boolean isPub = "profile-images".equalsIgnoreCase(category) || "food-images".equalsIgnoreCase(category);
+            boolean clinicalEntity = entityType != null && (
+                entityType.toUpperCase().contains("REPORT")
+                || entityType.toUpperCase().contains("LAB")
+                || entityType.toUpperCase().contains("LICENSE")
+                || entityType.toUpperCase().contains("CONSULT")
+                || entityType.toUpperCase().contains("MEDICAL")
+            );
+            boolean isPub = !clinicalEntity && ("profile-images".equalsIgnoreCase(category) || "food-images".equalsIgnoreCase(category));
             StoredFile sf = StoredFile.builder()
                 .uploaderUserId(userId)
                 .originalFilename(file.getOriginalFilename())

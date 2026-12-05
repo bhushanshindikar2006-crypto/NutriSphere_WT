@@ -10,6 +10,7 @@ export default function RealityScore() {
   const [scoreData, setScoreData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [recalculating, setRecalculating] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     const fetchCohort = async () => {
@@ -17,9 +18,15 @@ export default function RealityScore() {
         const res = await api.get("/dietitians/patients");
         const list = res.data?.data || res.data || [];
         setPatients(list);
-        if (list.length > 0) setSelectedPatientId(list[0].id || list[0].patientUserId || null);
+        if (list.length > 0) {
+          setSelectedPatientId(list[0].patientUserId || list[0].userId || list[0].id || null);
+        } else {
+          setLoading(false);
+        }
       } catch (_err) {
         setPatients([]);
+        setError("Unable to load assigned patients.");
+        setLoading(false);
       }
     };
     fetchCohort();
@@ -49,12 +56,14 @@ export default function RealityScore() {
   }, [selectedPatientId]);
 
   const handleRecalculate = async () => {
+    if (!selectedPatientId) return;
     setRecalculating(true);
+    setError("");
     try {
       await api.post(`/reality-score/calculate?patientUserId=${selectedPatientId}`);
       await fetchScore();
-    } catch (_err) {
-      await fetchScore();
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to recalculate Reality Score.");
     } finally {
       setRecalculating(false);
     }
@@ -73,20 +82,24 @@ export default function RealityScore() {
         <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
           <select
             className="input-field"
-            value={selectedPatientId}
-            onChange={(e) => setSelectedPatientId(Number(e.target.value))}
+            value={selectedPatientId || ""}
+            onChange={(e) => setSelectedPatientId(e.target.value ? Number(e.target.value) : null)}
           >
-            {patients.map((p) => (
-              <option key={p.id || p.patientUserId} value={p.id || p.patientUserId}>
-                {p.patientName || `${p.firstName} ${p.lastName}`}
-              </option>
-            ))}
+            {patients.length === 0 && <option value="">No assigned patients</option>}
+            {patients.map((p) => {
+              const pid = p.patientUserId || p.userId || p.id;
+              return (
+                <option key={pid} value={pid}>
+                  {p.patientName || `${p.firstName || ""} ${p.lastName || ""}`.trim() || `Patient #${pid}`}
+                </option>
+              );
+            })}
           </select>
 
           <button
             onClick={handleRecalculate}
             className="btn btn-primary"
-            disabled={recalculating}
+            disabled={recalculating || !selectedPatientId}
             style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
           >
             <RefreshCw size={16} className={recalculating ? "spin" : ""} />
@@ -94,6 +107,12 @@ export default function RealityScore() {
           </button>
         </div>
       </div>
+
+      {error && (
+        <div role="alert" style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", color: "#dc2626", padding: "0.75rem 1rem", borderRadius: "8px", fontSize: "0.875rem" }}>
+          {error}
+        </div>
+      )}
 
       {loading ? (
         <div className="loading-screen">Evaluating Adherence Feasibility Dimensions...</div>

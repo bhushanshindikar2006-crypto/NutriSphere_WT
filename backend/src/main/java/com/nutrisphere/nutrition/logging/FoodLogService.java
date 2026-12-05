@@ -48,16 +48,21 @@ public class FoodLogService {
         Long foodItemId = req.getFoodItemId();
 
         // Calculate nutritional values dynamically from ICMR-NIN food composition database
+        String resolvedNotes = req.getNotes();
         if ((calories == null || calories == 0.0) && req.getFoodName() != null && foodCompositionService != null) {
             double qty = (req.getQuantityG() != null && req.getQuantityG() > 0) ? req.getQuantityG() : 100.0;
             var resolved = foodCompositionService.resolveNutrients(req.getFoodName(), qty);
-            calories = resolved.getCalories();
-            proteinG = resolved.getProteinG();
-            carbsG = resolved.getCarbsG();
-            fatG = resolved.getFatG();
-            fiberG = resolved.getFiberG();
-            if (foodItemId == null) {
-                foodItemId = resolved.getFoodItemId();
+            if (!resolved.isUnmatched()) {
+                calories = resolved.getCalories();
+                proteinG = resolved.getProteinG();
+                carbsG = resolved.getCarbsG();
+                fatG = resolved.getFatG();
+                fiberG = resolved.getFiberG();
+                if (foodItemId == null) {
+                    foodItemId = resolved.getFoodItemId();
+                }
+            } else if (resolvedNotes == null || resolvedNotes.isBlank()) {
+                resolvedNotes = "Unmatched in food composition database; enter verified nutrition if known.";
             }
         }
 
@@ -72,7 +77,7 @@ public class FoodLogService {
             .carbsG(carbsG != null ? carbsG : 0.0)
             .fatG(fatG != null ? fatG : 0.0)
             .fiberG(fiberG != null ? fiberG : 0.0)
-            .notes(req.getNotes()).dietPlanMealId(req.getDietPlanMealId())
+            .notes(resolvedNotes).dietPlanMealId(req.getDietPlanMealId())
             .difficultyReason(req.getDifficultyReason())
             .difficultyRating(req.getDifficultyRating())
             .symptomsReported(req.getSymptomsReported())
@@ -109,7 +114,9 @@ public class FoodLogService {
         r.setActualCarbsG(logs.stream().mapToDouble(l -> l.getCarbsG() != null ? l.getCarbsG() : 0).sum());
         r.setActualFatG(logs.stream().mapToDouble(l -> l.getFatG() != null ? l.getFatG() : 0).sum());
 
-        planRepo.findByPatientUserIdAndStatus(patientUserId, DietPlanStatus.APPROVED).ifPresent(plan -> {
+        planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.APPROVED)
+            .or(() -> planRepo.findByPatientUserIdAndStatus(patientUserId, DietPlanStatus.APPROVED))
+            .ifPresent(plan -> {
             r.setPlannedCalories(plan.getTargetCalories() != null ? plan.getTargetCalories() : 0);
             r.setPlannedProteinG(plan.getTargetProteinG() != null ? plan.getTargetProteinG() : 0);
             r.setPlannedCarbsG(plan.getTargetCarbsG() != null ? plan.getTargetCarbsG() : 0);
@@ -147,12 +154,14 @@ public class FoodLogService {
         } else if (foodCompositionService != null && log.getFoodName() != null) {
             double qty = log.getQuantityG() != null && log.getQuantityG() > 0 ? log.getQuantityG() : 100.0;
             var resolved = foodCompositionService.resolveNutrients(log.getFoodName(), qty);
-            log.setCalories(resolved.getCalories());
-            log.setProteinG(resolved.getProteinG());
-            log.setCarbsG(resolved.getCarbsG());
-            log.setFatG(resolved.getFatG());
-            log.setFiberG(resolved.getFiberG());
-            if (log.getFoodItemId() == null) log.setFoodItemId(resolved.getFoodItemId());
+            if (!resolved.isUnmatched()) {
+                log.setCalories(resolved.getCalories() != null ? resolved.getCalories() : 0.0);
+                log.setProteinG(resolved.getProteinG() != null ? resolved.getProteinG() : 0.0);
+                log.setCarbsG(resolved.getCarbsG() != null ? resolved.getCarbsG() : 0.0);
+                log.setFatG(resolved.getFatG() != null ? resolved.getFatG() : 0.0);
+                log.setFiberG(resolved.getFiberG() != null ? resolved.getFiberG() : 0.0);
+                if (log.getFoodItemId() == null) log.setFoodItemId(resolved.getFoodItemId());
+            }
         }
 
         return toResponse(logRepo.save(log));
@@ -252,7 +261,8 @@ public class FoodLogService {
         double plannedFat = 0.0;
         double plannedWaterMl = 0.0;
 
-        var approvedPlan = planRepo.findByPatientUserIdAndStatus(patientUserId, DietPlanStatus.APPROVED);
+        var approvedPlan = planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.APPROVED)
+            .or(() -> planRepo.findByPatientUserIdAndStatus(patientUserId, DietPlanStatus.APPROVED));
         if (approvedPlan.isPresent()) {
             DietPlan p = approvedPlan.get();
             if (p.getTargetCalories() != null && p.getTargetCalories() > 0) plannedCalories = p.getTargetCalories();
@@ -378,6 +388,77 @@ public class FoodLogService {
             .patientNotes(patientNotes)
             .clinicalReviewStatus("AUTOMATICALLY_SHARED_WITH_CARE_TEAM")
             .build();
+    }
+
+    public List<Map<String, Object>> getRecentFoods(Long patientUserId, int limit) {
+        LocalDate to = LocalDate.now();
+        LocalDate from = to.minusDays(45);
+        List<FoodLog> logs = logRepo.findByPatientUserIdAndLogDateBetweenOrderByLogDateAscLogTimeAsc(patientUserId, from, to);
+        Map<String, Map<String, Object>> seen = new LinkedHashMap<>();
+        List<FoodLog> rev = new ArrayList<>(logs);
+        Collections.reverse(rev);
+        for (FoodLog l : rev) {
+            if (l.getFoodName() == null || l.getFoodName().isBlank()) continue;
+            String key = l.getFoodName().trim().toLowerCase(Locale.ROOT);
+            if (!seen.containsKey(key)) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("foodItemId", l.getFoodItemId());
+                m.put("foodName", l.getFoodName());
+                m.put("quantityG", l.getQuantityG());
+                m.put("calories", l.getCalories());
+                m.put("proteinG", l.getProteinG());
+                m.put("carbsG", l.getCarbsG());
+                m.put("fatG", l.getFatG());
+                m.put("fiberG", l.getFiberG());
+                m.put("lastLoggedDate", l.getLogDate());
+                seen.put(key, m);
+                if (seen.size() >= limit) break;
+            }
+        }
+        return new ArrayList<>(seen.values());
+    }
+
+    public Map<String, Object> getLoggingStreaks(Long patientUserId) {
+        LocalDate today = LocalDate.now();
+        LocalDate start = today.minusDays(90);
+        Set<LocalDate> activeDates = new HashSet<>();
+        for (FoodLog f : logRepo.findByPatientUserIdAndLogDateBetweenOrderByLogDateAscLogTimeAsc(patientUserId, start, today)) {
+            if (f.getLogDate() != null) activeDates.add(f.getLogDate());
+        }
+        for (var w : waterLogRepo.findByPatientUserIdAndLogDateBetweenOrderByLogDateAscLogTimeAsc(patientUserId, start, today)) {
+            if (w.getLogDate() != null) activeDates.add(w.getLogDate());
+        }
+
+        boolean loggedToday = activeDates.contains(today);
+        int currentStreak = 0;
+        LocalDate cursor = loggedToday ? today : today.minusDays(1);
+        while (activeDates.contains(cursor)) {
+            currentStreak++;
+            cursor = cursor.minusDays(1);
+        }
+
+        List<LocalDate> sorted = activeDates.stream().sorted().collect(Collectors.toList());
+        int longest = 0;
+        int run = 0;
+        LocalDate prev = null;
+        for (LocalDate d : sorted) {
+            if (prev != null && prev.plusDays(1).equals(d)) {
+                run++;
+            } else {
+                run = 1;
+            }
+            longest = Math.max(longest, run);
+            prev = d;
+        }
+
+        long activeLast30 = activeDates.stream().filter(d -> !d.isBefore(today.minusDays(29))).count();
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("currentStreakDays", currentStreak);
+        out.put("longestStreakDays", longest);
+        out.put("loggedToday", loggedToday);
+        out.put("activeDaysLast30", activeLast30);
+        return out;
     }
 
     private void assertMealBelongsToPatient(Long mealId, Long patientUserId) {

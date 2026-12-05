@@ -1,6 +1,7 @@
 package com.nutrisphere.nutrition.dietplan.dto;
 
 import com.nutrisphere.nutrition.dietplan.DietPlanStatus;
+import com.nutrisphere.nutrition.dietplan.GenerationSource;
 import lombok.Data;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -29,6 +30,8 @@ public class DietPlanResponse {
     private String notes;
     private String generationModel;
     private String generationProvider;
+    private GenerationSource generationSource;
+    private PlanValidationReport validationReport;
     private Integer version;
     private String batchStatus;
     private String failedDates;

@@ -1,36 +1,87 @@
-import { useContext, useState, useRef, useEffect } from "react";
+import { useContext, useState, useRef, useEffect, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { AuthContext } from "../context/AuthContext";
 import { CartContext } from "../context/CartContext";
+import { NotificationContext } from "../context/NotificationContext";
+import { useTheme } from "../context/ThemeContext";
 import { Outlet, useNavigate, Link, useLocation } from "react-router-dom";
-import { 
-  LogOut, 
-  User as UserIcon, 
-  Settings as SettingsIcon,
-  LayoutDashboard, 
-  Apple, 
-  Users, 
-  ClipboardList, 
-  Stethoscope, 
-  Utensils, 
-  ShoppingBag,
-  ShieldAlert,
-  Target,
-  Activity,
-  UserCheck
+import {
+  LogOut, User as UserIcon, Settings as SettingsIcon, LayoutDashboard,
+  Apple, Users, ClipboardList, Stethoscope, Utensils, ShoppingBag,
+  ShieldAlert, Target, Activity, UserCheck, Sun, Moon, Menu, X, Bell
 } from "lucide-react";
+import Breadcrumbs from "../components/common/Breadcrumbs";
+
+const SEGMENT_LABELS = {
+  patient: "Patient",
+  doctor: "Doctor",
+  dietitian: "Dietitian",
+  hotel: "Kitchen",
+  admin: "Admin",
+  dashboard: "Dashboard",
+  "diet-plan": "Nutrition Plan",
+  "nutrition-targets": "Nutrition Targets",
+  "health-records": "Health Records",
+  progress: "Progress",
+  "healthcare-team": "Healthcare Team",
+  consultations: "Consultations",
+  directory: "Care Directory",
+  profile: "Profile",
+  settings: "Settings",
+  notifications: "Notifications",
+  plans: "Diet Plans",
+  "create-plan": "Create Plan",
+  "diet-plans": "Plan Review",
+  adaptive: "Adaptive Engine",
+  "adaptive-engine": "Adaptive Engine",
+  calculator: "Requirement Calculator",
+  assessment: "Assessments",
+  "new-assessment": "New Assessment",
+  "reality-score": "Reality Score",
+  barriers: "Barriers",
+  "digital-twin": "Digital Twin",
+  "planned-vs-actual": "Planned vs Actual",
+  measurements: "Measurements",
+  "food-database": "Food Database",
+  "food-logs": "Food Logs",
+  adherence: "Adherence",
+  patients: "Patients",
+  "assign-dietitian": "Assign Dietitian",
+  reports: "Reports",
+  conditions: "Conditions",
+  "medical-history": "Medical History",
+  orders: "Orders",
+  menu: "Culinary Menu",
+  cart: "Cart",
+  checkout: "Checkout",
+  "manage-categories": "Categories",
+  verifications: "Verifications",
+  users: "Users Directory",
+  "water-logging": "Hydration",
+  "home-food": "Home Food Mode",
+  "food-alternatives": "Food Alternatives",
+};
 
 export default function MainLayout() {
+  const { t, i18n } = useTranslation();
   const { user, logout } = useContext(AuthContext);
   const { cartItems } = useContext(CartContext) || { cartItems: [] };
   const cartCount = (cartItems || []).reduce((acc, item) => acc + (item.quantity || 1), 0);
+  const { unreadCount = 0 } = useContext(NotificationContext) || {};
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const dropdownRef = useRef(null);
 
   const isHotelUser = user?.role === "HOTEL";
   const isPatientUser = user?.role === "PATIENT";
   const isPatientInHotel = isPatientUser && location.pathname.includes("/hotel");
+
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [location.pathname, location.search]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -41,6 +92,7 @@ export default function MainLayout() {
     const handleKeyDown = (event) => {
       if (event.key === "Escape") {
         setDropdownOpen(false);
+        setSidebarOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -58,51 +110,46 @@ export default function MainLayout() {
 
   const getProfilePath = () => {
     switch (user?.role) {
-      case "DOCTOR":
-        return "/doctor/profile";
-      case "DIETITIAN":
-        return "/dietitian/profile";
-      case "PATIENT":
-      default:
-        return "/patient/profile";
+      case "DOCTOR": return "/doctor/profile";
+      case "DIETITIAN": return "/dietitian/profile";
+      case "HOTEL": return "/hotel/profile";
+      default: return "/patient/profile";
     }
   };
 
-  const getSettingsPath = () => {
+  const getNotificationsPath = () => {
     switch (user?.role) {
-      case "PATIENT":
-        return "/patient/settings";
-      default:
-        return "/settings";
+      case "DOCTOR": return "/doctor/notifications";
+      case "DIETITIAN": return "/dietitian/notifications";
+      case "HOTEL": return "/hotel/notifications";
+      default: return "/patient/notifications";
     }
   };
 
-  const getHotelPath = () => {
-    return user?.role === "HOTEL" ? "/hotel/menu" : "/patient/hotel/menu";
-  };
+  const getSettingsPath = () => (user?.role === "PATIENT" ? "/patient/settings" : "/settings");
 
-  const getNavLinks = () => {
+  const navLinks = useMemo(() => {
     if (!user) return [];
-
     switch (user.role) {
       case "PATIENT":
         return [
-          { name: "Dashboard", path: "/patient", icon: <LayoutDashboard size={18} /> },
-          { name: "Nutrition Plan", path: "/patient/diet-plan", icon: <ClipboardList size={18} /> },
-          { name: "My Nutritional Requirements", path: "/patient/nutritional-requirements", icon: <Target size={18} /> },
-          { name: "My Health Records", path: "/patient/health-records", icon: <ShieldAlert size={18} /> },
-          { name: "My Progress", path: "/patient/progress", icon: <Activity size={18} /> },
-          { name: "My Healthcare Team", path: "/patient/healthcare-team", icon: <Users size={18} /> },
-          { name: "Consultations & Rx", path: "/patient/consultations", icon: <Stethoscope size={18} /> },
-          { name: "Care Team Directory", path: "/patient/directory", icon: <UserCheck size={18} /> },
+          { name: t("nav.dashboard"), path: "/patient", icon: <LayoutDashboard size={18} /> },
+          { name: t("nav.dietPlan"), path: "/patient/diet-plan", icon: <ClipboardList size={18} /> },
+          { name: t("nav.nutritionTargets"), path: "/patient/nutrition-targets", icon: <Target size={18} /> },
+          { name: t("nav.healthRecords"), path: "/patient/health-records", icon: <ShieldAlert size={18} /> },
+          { name: t("nav.progress"), path: "/patient/progress", icon: <Activity size={18} /> },
+          { name: t("nav.healthcareTeam"), path: "/patient/healthcare-team", icon: <Users size={18} /> },
+          { name: t("nav.consultations"), path: "/patient/consultations", icon: <Stethoscope size={18} /> },
+          { name: t("nav.directory"), path: "/patient/directory", icon: <UserCheck size={18} /> },
         ];
       case "DIETITIAN":
         return [
           { name: "Dashboard", path: "/dietitian", icon: <LayoutDashboard size={18} /> },
           { name: "Patients", path: "/dietitian/patients", icon: <Users size={18} /> },
           { name: "Diet Plans", path: "/dietitian/plans", icon: <ClipboardList size={18} /> },
-          { name: "Plan Approvals", path: "/dietitian/approvals", icon: <ClipboardList size={18} /> },
+          { name: "Plan Approvals", path: "/dietitian/plans?tab=pending", icon: <ClipboardList size={18} /> },
           { name: "Adaptive Engine", path: "/dietitian/adaptive", icon: <Apple size={18} /> },
+          { name: "Food Database", path: "/dietitian/food-database", icon: <Utensils size={18} /> },
         ];
       case "DOCTOR":
         return [
@@ -123,506 +170,213 @@ export default function MainLayout() {
           { name: "Overview", path: "/admin", icon: <LayoutDashboard size={18} /> },
           { name: "License Verifications", path: "/admin/verifications", icon: <Stethoscope size={18} /> },
           { name: "Users Directory", path: "/admin/users", icon: <Users size={18} /> },
+          { name: "Audit Logs", path: "/admin/audit-logs", icon: <ShieldAlert size={18} /> },
+          { name: "Food Database", path: "/admin/food-database", icon: <Utensils size={18} /> },
+          { name: "System Health", path: "/admin/system-health", icon: <Activity size={18} /> },
+          { name: "Platform Config", path: "/admin/config", icon: <SettingsIcon size={18} /> },
         ];
       default:
         return [];
     }
-  };
+  }, [user, t]);
+
+  const breadcrumbs = useMemo(() => {
+    const parts = location.pathname.split("/").filter(Boolean);
+    if (parts.length === 0) return [];
+    return parts.map((seg, idx) => {
+      const path = "/" + parts.slice(0, idx + 1).join("/");
+      const label = SEGMENT_LABELS[seg] || (/^\d+$/.test(seg) ? `#${seg}` : seg.replace(/-/g, " "));
+      return idx < parts.length - 1 ? { label, path } : { label };
+    });
+  }, [location.pathname]);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh", background: "var(--bg-color)" }}>
-      {/* Navbar */}
-      <nav style={{
-        background: "rgba(255, 255, 255, 0.95)",
-        backdropFilter: "blur(12px)",
-        WebkitBackdropFilter: "blur(12px)",
-        borderBottom: "1px solid var(--border-color)",
-        padding: "0 2rem",
-        height: "64px",
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        position: "sticky",
-        top: 0,
-        zIndex: 50,
-        boxShadow: "0 1px 3px rgba(0, 0, 0, 0.03)",
-        boxSizing: "border-box",
-        flexShrink: 0
-      }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "1.25rem" }}>
-          <Link to="/" style={{ display: "flex", alignItems: "center", gap: "0.75rem", textDecoration: "none" }}>
-            <div style={{
-              width: "36px",
-              height: "36px",
-              background: "linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%)",
-              color: "#ffffff",
-              borderRadius: "10px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: "1.35rem",
-              fontWeight: "800",
-              boxShadow: "0 4px 12px rgba(2, 132, 199, 0.28)"
-            }}>
-              +
-            </div>
-            <div>
-              <span style={{ fontSize: "1.35rem", fontWeight: "800", color: "#0284c7", letterSpacing: "-0.02em" }}>
-                NutriSphere
-              </span>
-              <p style={{ margin: 0, fontSize: "0.68rem", color: "#64748b", fontWeight: 600, letterSpacing: "0.04em", textTransform: "uppercase" }}>
-                Clinical Intelligence
-              </p>
-            </div>
-          </Link>
+    <div className="ns-shell" data-role={user?.role || "PATIENT"}>
+      <a href="#main-content" className="ns-skip-link">Skip to main content</a>
 
-          <span style={{ 
-            background: "#f0f9ff", 
-            color: "#0284c7", 
-            padding: "0.25rem 0.75rem", 
-            borderRadius: "9999px", 
-            fontSize: "0.75rem",
-            fontWeight: 700,
-            border: "1px solid rgba(2, 132, 199, 0.2)",
-            letterSpacing: "0.04em"
-          }}>
-            {user?.role}
-          </span>
-        </div>
-        
-        {/* Top Right: Profile Symbol & Dropdown Menu */}
+      <header className="ns-header">
         <div style={{ display: "flex", alignItems: "center", gap: "0.85rem" }}>
-          <div ref={dropdownRef} style={{ position: "relative" }}>
           <button
-            onClick={() => setDropdownOpen(!dropdownOpen)}
-            aria-label="User Profile Menu"
-            aria-expanded={dropdownOpen}
-            style={{
-              width: "42px",
-              height: "42px",
-              borderRadius: "50%",
-              background: dropdownOpen ? "#e0f2fe" : "#f0f9ff",
-              border: dropdownOpen ? "2px solid #0284c7" : "1.5px solid rgba(2, 132, 199, 0.28)",
-              color: "#0284c7",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-              boxShadow: dropdownOpen 
-                ? "0 0 0 4px rgba(2, 132, 199, 0.18)" 
-                : "0 2px 6px rgba(2, 132, 199, 0.12)",
-              transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
-              padding: 0
-            }}
-            onMouseEnter={(e) => {
-              if (!dropdownOpen) {
-                e.currentTarget.style.background = "#e0f2fe";
-                e.currentTarget.style.borderColor = "#0284c7";
-                e.currentTarget.style.transform = "scale(1.05)";
-              }
-            }}
-            onMouseLeave={(e) => {
-              if (!dropdownOpen) {
-                e.currentTarget.style.background = "#f0f9ff";
-                e.currentTarget.style.borderColor = "rgba(2, 132, 199, 0.28)";
-                e.currentTarget.style.transform = "scale(1)";
-              }
-            }}
+            type="button"
+            className="ns-mobile-toggle"
+            onClick={() => setSidebarOpen((s) => !s)}
+            aria-label={sidebarOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={sidebarOpen}
           >
-            <span style={{ fontSize: "1.1rem", fontWeight: 800, textTransform: "uppercase", color: "#0284c7", lineHeight: 1 }}>
-              {(user?.email || user?.firstName || "U").charAt(0).toUpperCase()}
-            </span>
+            {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
 
-          {/* Profile Dropdown Menu */}
-          {dropdownOpen && (
-            <div style={{
-              position: "absolute",
-              top: "calc(100% + 10px)",
-              right: 0,
-              width: "250px",
-              background: "#ffffff",
-              borderRadius: "14px",
-              boxShadow: "0 12px 28px -4px rgba(0, 0, 0, 0.12), 0 8px 12px -6px rgba(0, 0, 0, 0.08)",
-              border: "1px solid #e2e8f0",
-              padding: "0.5rem",
-              zIndex: 100,
-              boxSizing: "border-box"
-            }}>
-              {/* User preview header */}
-              <div style={{
-                padding: "0.75rem 0.85rem 0.85rem",
-                borderBottom: "1px solid #f1f5f9",
-                marginBottom: "0.35rem"
-              }}>
-                <div style={{
-                  fontWeight: 700,
-                  fontSize: "0.92rem",
-                  color: "#0f172a",
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis"
-                }}>
-                  {user?.firstName ? `${user.firstName} ${user?.lastName || ""}` : "My Account"}
-                </div>
-                <div style={{
-                  color: "#64748b",
-                  fontSize: "0.78rem",
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  marginTop: "0.15rem"
-                }}>
-                  {user?.email}
-                </div>
-                <span style={{
-                  display: "inline-block",
-                  marginTop: "0.45rem",
-                  background: "#f0f9ff",
-                  color: "#0284c7",
-                  border: "1px solid rgba(2, 132, 199, 0.25)",
-                  padding: "0.15rem 0.55rem",
-                  borderRadius: "9999px",
-                  fontSize: "0.7rem",
-                  fontWeight: 700,
-                  letterSpacing: "0.03em"
-                }}>
-                  {user?.role}
-                </span>
-              </div>
+          <Link to="/" className="ns-header-brand">
+            <span style={{
+              width: "34px", height: "34px", background: "var(--role-accent)", color: "#fff",
+              borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center",
+              fontWeight: 800, fontSize: "1.2rem"
+            }}>+</span>
+            <span>NutriSphere</span>
+          </Link>
 
-              {/* Option 1: My Profile */}
-              <button
-                onClick={() => {
-                  setDropdownOpen(false);
-                  navigate(getProfilePath());
-                }}
-                style={{
-                  width: "100%",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "0.75rem",
-                  padding: "0.65rem 0.75rem",
-                  borderRadius: "10px",
-                  border: "none",
-                  background: "transparent",
-                  color: "#1e293b",
-                  fontSize: "0.875rem",
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  textAlign: "left",
-                  transition: "background 0.15s ease"
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = "#f0f9ff";
-                  e.currentTarget.style.color = "#0284c7";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = "transparent";
-                  e.currentTarget.style.color = "#1e293b";
-                }}
-              >
-                <div style={{
-                  width: "32px",
-                  height: "32px",
-                  borderRadius: "8px",
-                  background: "#f0f9ff",
-                  color: "#0284c7",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  flexShrink: 0
-                }}>
-                  <UserIcon size={16} />
-                </div>
-                <span style={{ fontWeight: 600, fontSize: "0.875rem" }}>My Profile</span>
-              </button>
+          <span className="ns-chip ns-chip-info">{user?.role}</span>
+        </div>
 
-              {/* Option 2: Settings */}
-              <button
-                onClick={() => {
-                  setDropdownOpen(false);
-                  navigate(getSettingsPath());
-                }}
-                style={{
-                  width: "100%",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "0.75rem",
-                  padding: "0.6rem 0.75rem",
-                  borderRadius: "10px",
-                  border: "none",
-                  background: "transparent",
-                  color: "#1e293b",
-                  fontSize: "0.875rem",
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  textAlign: "left",
-                  transition: "background 0.15s ease"
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = "#f0f9ff";
-                  e.currentTarget.style.color = "#0284c7";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = "transparent";
-                  e.currentTarget.style.color = "#1e293b";
-                }}
-              >
-                <div style={{
-                  width: "32px",
-                  height: "32px",
-                  borderRadius: "8px",
-                  background: "#f8fafc",
-                  color: "#475569",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  flexShrink: 0
-                }}>
-                  <SettingsIcon size={16} />
-                </div>
-                <span style={{ fontWeight: 600, fontSize: "0.875rem" }}>Settings</span>
-              </button>
-
-              <div style={{ height: "1px", background: "#f1f5f9", margin: "0.35rem 0.5rem" }} />
-
-              {/* Option 3: Logout */}
-              <button
-                onClick={() => {
-                  setDropdownOpen(false);
-                  handleLogout();
-                }}
-                style={{
-                  width: "100%",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "0.75rem",
-                  padding: "0.6rem 0.75rem",
-                  borderRadius: "10px",
-                  border: "none",
-                  background: "transparent",
-                  color: "#dc2626",
-                  fontSize: "0.875rem",
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  textAlign: "left",
-                  transition: "background 0.15s ease"
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = "#fef2f2";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = "transparent";
-                }}
-              >
-                <div style={{
-                  width: "32px",
-                  height: "32px",
-                  borderRadius: "8px",
-                  background: "#fef2f2",
-                  color: "#dc2626",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  flexShrink: 0
-                }}>
-                  <LogOut size={16} />
-                </div>
-                <span style={{ fontWeight: 600, fontSize: "0.875rem" }}>Log Out</span>
-              </button>
-            </div>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
+          {isPatientUser && (
+            <select
+              aria-label="Select patient language"
+              value={i18n.language}
+              onChange={(e) => {
+                i18n.changeLanguage(e.target.value);
+                localStorage.setItem("nutrisphere_lang", e.target.value);
+              }}
+              className="input-field"
+              style={{ width: "auto", padding: "0.28rem 0.55rem", fontSize: "0.8rem" }}
+            >
+              <option value="en">EN</option>
+              <option value="hi">हिन्दी</option>
+              <option value="mr">मराठी</option>
+            </select>
           )}
-        </div>
-        </div>
-      </nav>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="ns-icon-btn"
+            aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`}
+            title={`Switch to ${theme === "light" ? "dark" : "light"} theme`}
+          >
+            {theme === "light" ? <Moon size={16} /> : <Sun size={16} />}
+          </button>
 
-      {/* Body with Sidebar */}
-      <div style={{ display: "flex", flex: 1 }}>
-        <aside style={{
-          width: "260px",
-          flexShrink: 0,
-          borderRight: "1px solid #e2e8f0",
-          background: isHotelUser ? "#fffdf9" : "#ffffff",
-          padding: "1.5rem 1rem",
-          position: "sticky",
-          top: "64px",
-          height: "calc(100vh - 64px)",
-          overflowY: "auto",
-          alignSelf: "flex-start",
-          boxSizing: "border-box",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between"
-        }}>
-          <div>
-            {isHotelUser ? (
-              <div style={{
-                padding: "0.85rem 1rem",
-                marginBottom: "1.25rem",
-                background: "linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)",
-                borderRadius: "14px",
-                border: "1.5px solid #fde68a"
-              }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "0.25rem" }}>
-                  <div style={{
-                    width: "32px",
-                    height: "32px",
-                    borderRadius: "10px",
-                    background: "linear-gradient(135deg, #d97706 0%, #f59e0b 100%)",
-                    color: "#ffffff",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: "1rem",
-                    boxShadow: "0 2px 6px rgba(217, 119, 6, 0.25)"
-                  }}>
-                    🍽️
+          <button
+            type="button"
+            onClick={() => navigate(getNotificationsPath())}
+            className="ns-icon-btn"
+            style={{ position: "relative" }}
+            aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
+            title="Notifications"
+          >
+            <Bell size={16} />
+            {unreadCount > 0 && (
+              <span
+                style={{
+                  position: "absolute",
+                  top: "-4px",
+                  right: "-4px",
+                  minWidth: "16px",
+                  height: "16px",
+                  padding: "0 4px",
+                  borderRadius: "9999px",
+                  background: "var(--ns-danger, #ef4444)",
+                  color: "#fff",
+                  fontSize: "0.65rem",
+                  fontWeight: 700,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            )}
+          </button>
+
+          <div ref={dropdownRef} style={{ position: "relative" }}>
+            <button
+              type="button"
+              onClick={() => setDropdownOpen((o) => !o)}
+              aria-label="User Profile Menu"
+              aria-expanded={dropdownOpen}
+              className="ns-icon-btn"
+              style={{ fontWeight: 800, color: "var(--role-accent)" }}
+            >
+              {(user?.email || user?.firstName || "U").charAt(0).toUpperCase()}
+            </button>
+
+            {dropdownOpen && (
+              <div className="ns-select-dropdown" style={{ width: "240px", left: "auto", right: 0, top: "calc(100% + 8px)" }}>
+                <div style={{ padding: "0.75rem 1rem", borderBottom: "1px solid var(--ns-border-subtle)" }}>
+                  <div style={{ fontWeight: 700, fontSize: "0.9rem" }}>
+                    {user?.firstName ? `${user.firstName} ${user?.lastName || ""}` : "My Account"}
                   </div>
-                  <div>
-                    <div style={{ fontSize: "0.88rem", fontWeight: 800, color: "#78350f" }}>
-                      Hotel Kitchen Portal
-                    </div>
-                    <div style={{ fontSize: "0.68rem", fontWeight: 600, color: "#b45309" }}>
-                      Orders & Culinary
-                    </div>
+                  <div className="text-muted" style={{ fontSize: "0.78rem", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    {user?.email}
                   </div>
                 </div>
-              </div>
-            ) : (
-              <div style={{ padding: "0 0.75rem 0.75rem 0.75rem", fontSize: "0.72rem", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.06em" }}>
-                Workspace Navigation
+
+                <button
+                  type="button"
+                  onClick={() => { setDropdownOpen(false); navigate(getProfilePath()); }}
+                  className="ns-select-option"
+                  style={{ width: "100%", border: "none", background: "transparent", justifyContent: "flex-start", gap: "0.65rem" }}
+                >
+                  <UserIcon size={16} /> <span>My Profile</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setDropdownOpen(false); navigate(getSettingsPath()); }}
+                  className="ns-select-option"
+                  style={{ width: "100%", border: "none", background: "transparent", justifyContent: "flex-start", gap: "0.65rem" }}
+                >
+                  <SettingsIcon size={16} /> <span>Settings</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setDropdownOpen(false); handleLogout(); }}
+                  className="ns-select-option"
+                  style={{ width: "100%", border: "none", background: "transparent", justifyContent: "flex-start", gap: "0.65rem", color: "var(--ns-danger)" }}
+                >
+                  <LogOut size={16} /> <span>Log Out</span>
+                </button>
               </div>
             )}
+          </div>
+        </div>
+      </header>
 
-            <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-              {getNavLinks().map(link => {
-                const isActive = location.pathname === link.path;
+      <div className={`ns-sidebar-backdrop ${sidebarOpen ? "is-open" : ""}`} onClick={() => setSidebarOpen(false)} />
+
+      <div className="ns-body-layout">
+        <aside className={`ns-sidebar ${sidebarOpen ? "is-open" : ""}`} aria-label="Workspace Navigation">
+          <div style={{ flex: 1 }}>
+            <div style={{ padding: "0 0.75rem 0.65rem", fontSize: "0.72rem", fontWeight: 700, color: "var(--ns-text-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+              {isHotelUser ? "Hotel Kitchen Portal" : `${user?.role || ""} Workspace`}
+            </div>
+            <ul className="ns-nav-list">
+              {navLinks.map((link) => {
+                const isActive = link.path.includes("?")
+                  ? location.pathname + location.search === link.path
+                  : location.pathname === link.path;
                 return (
-                  <li key={link.path} style={{ marginBottom: "0.35rem" }}>
-                    <Link to={link.path} style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      padding: "0.7rem 1rem",
-                      borderRadius: "10px",
-                      textDecoration: "none",
-                      color: isActive ? (isHotelUser ? "#78350f" : "#0284c7") : "#475569",
-                      background: isActive ? (isHotelUser ? "#fef3c7" : "#f0f9ff") : "transparent",
-                      fontWeight: isActive ? 700 : 500,
-                      fontSize: "0.9rem",
-                      borderLeft: isActive ? (isHotelUser ? "3px solid #d97706" : "3px solid #0284c7") : "3px solid transparent",
-                      boxShadow: isActive ? (isHotelUser ? "0 1px 3px rgba(217, 119, 6, 0.12)" : "0 1px 3px rgba(2, 132, 199, 0.06)") : "none",
-                      transition: "var(--transition)"
-                    }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-                        <span style={{ color: isActive ? (isHotelUser ? "#d97706" : "#0284c7") : "#64748b", display: "flex" }}>
-                          {link.icon}
-                        </span>
+                  <li key={link.path}>
+                    <Link to={link.path} className={`ns-nav-link ${isActive ? "is-active" : ""}`}>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: "0.7rem" }}>
+                        {link.icon}
                         <span>{link.name}</span>
-                      </div>
-                      {link.badge && (
-                        <span style={{
-                          background: isHotelUser ? "#d97706" : "#0284c7",
-                          color: "#ffffff",
-                          padding: "0.1rem 0.45rem",
-                          borderRadius: "9999px",
-                          fontSize: "0.72rem",
-                          fontWeight: 800
-                        }}>
-                          {link.badge}
-                        </span>
-                      )}
+                      </span>
                     </Link>
                   </li>
-                )
+                );
               })}
             </ul>
           </div>
 
-          {/* Separated lower section for Hotel / Dining */}
           {isPatientUser && (
-            <div style={{
-              marginTop: "auto",
-              paddingTop: "1.25rem",
-              borderTop: "1.5px dashed #cbd5e1",
-              display: "flex",
-              flexDirection: "column",
-              gap: "0.45rem"
-            }}>
-              <div style={{
-                padding: "0 0.35rem",
-                fontSize: "0.7rem",
-                fontWeight: 800,
-                color: "#b45309",
-                textTransform: "uppercase",
-                letterSpacing: "0.08em",
-                display: "flex",
-                alignItems: "center",
-                gap: "0.35rem"
-              }}>
-                <span>🌿</span>
-                <span>Culinary & Meal Services</span>
-              </div>
-
+            <div style={{ marginTop: "1rem", paddingTop: "1rem", borderTop: "1px dashed var(--ns-border)" }}>
               <Link
                 to="/patient/hotel/menu"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "0.8rem 1rem",
-                  borderRadius: "14px",
-                  textDecoration: "none",
-                  color: "#78350f",
-                  background: isPatientInHotel
-                    ? "linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)"
-                    : "linear-gradient(135deg, #fefce8 0%, #fef3c7 50%, #fde68a 100%)",
-                  fontWeight: 700,
-                  fontSize: "0.88rem",
-                  border: isPatientInHotel ? "2px solid #d97706" : "1.5px solid #fcd34d",
-                  boxShadow: isPatientInHotel
-                    ? "0 4px 14px rgba(217, 119, 6, 0.22)"
-                    : "0 3px 10px rgba(217, 119, 6, 0.12)",
-                  transition: "all 0.2s ease"
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.transform = "translateY(-1px)";
-                  e.currentTarget.style.boxShadow = "0 6px 14px rgba(217, 119, 6, 0.2)";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = "none";
-                  e.currentTarget.style.boxShadow = isPatientInHotel
-                    ? "0 4px 14px rgba(217, 119, 6, 0.22)"
-                    : "0 3px 10px rgba(217, 119, 6, 0.12)";
-                }}
+                className={`ns-nav-link ${isPatientInHotel ? "is-active" : ""}`}
+                style={{ background: "var(--ns-warning-bg)", color: "var(--ns-warning)", border: "1px solid var(--ns-warning-border)" }}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
-                  <span style={{ fontSize: "1.15rem", lineHeight: 1 }}>🍽️</span>
-                  <div>
-                    <div style={{ color: "#78350f", fontWeight: 800, fontSize: "0.88rem" }}>Hotel & Dining</div>
-                    <div style={{ color: "#b45309", fontSize: "0.69rem", fontWeight: 600 }}>Therapeutic Meals</div>
-                  </div>
-                </div>
-                <span style={{
-                  fontSize: "0.72rem",
-                  background: "#d97706",
-                  color: "#ffffff",
-                  padding: "0.2rem 0.6rem",
-                  borderRadius: "9999px",
-                  fontWeight: 800,
-                  boxShadow: "0 2px 4px rgba(217, 119, 6, 0.3)"
-                }}>
-                  {isPatientInHotel ? "Active" : "Order"}
+                <span style={{ display: "inline-flex", alignItems: "center", gap: "0.6rem" }}>
+                  <Utensils size={16} /> <span>Hotel & Dining</span>
                 </span>
+                {cartCount > 0 && <span className="ns-chip ns-chip-warning">{cartCount}</span>}
               </Link>
             </div>
           )}
         </aside>
 
-        {/* Main Content Area */}
-        <main style={{ flex: 1, minWidth: 0, padding: "2.5rem 2.5rem", background: "var(--bg-color)" }}>
-          <div style={{ maxWidth: "1280px", margin: "0 auto" }}>
+        <main id="main-content" className="ns-main">
+          <div className="ns-main-inner">
+            <Breadcrumbs items={breadcrumbs} />
             <Outlet />
           </div>
         </main>

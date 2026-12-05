@@ -16,6 +16,7 @@ public class UserMapper {
         r.setRole(user.getRole());
         r.setStatus(user.getStatus().name());
         r.setEmailVerified(user.isEmailVerified());
+        r.setTotpEnabled(user.isTotpEnabled());
         r.setProfileImageUrl(user.getProfileImageUrl());
         r.setCreatedAt(user.getCreatedAt());
         r.setLastLoginAt(user.getLastLoginAt());

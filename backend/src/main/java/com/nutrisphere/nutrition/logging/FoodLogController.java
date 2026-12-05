@@ -93,6 +93,25 @@ public class FoodLogController {
         return ApiResponse.success(foodLogService.updateFoodLog(id, securityUtils.getCurrentUserId(), req));
     }
 
+    @GetMapping("/recent")
+    @PreAuthorize("hasAnyRole('PATIENT','DIETITIAN','DOCTOR','ADMIN')")
+    public ApiResponse<List<java.util.Map<String, Object>>> recentFoods(
+            @RequestParam(required = false) Long patientUserId,
+            @RequestParam(defaultValue = "10") int limit) {
+        Long uid = patientUserId != null ? patientUserId : securityUtils.getCurrentUserId();
+        securityUtils.assertPatientAccess(uid);
+        return ApiResponse.success(foodLogService.getRecentFoods(uid, Math.min(Math.max(limit, 1), 30)));
+    }
+
+    @GetMapping("/streak")
+    @PreAuthorize("hasAnyRole('PATIENT','DIETITIAN','DOCTOR','ADMIN')")
+    public ApiResponse<java.util.Map<String, Object>> streaks(
+            @RequestParam(required = false) Long patientUserId) {
+        Long uid = patientUserId != null ? patientUserId : securityUtils.getCurrentUserId();
+        securityUtils.assertPatientAccess(uid);
+        return ApiResponse.success(foodLogService.getLoggingStreaks(uid));
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('PATIENT')")
     public ApiResponse<Void> deleteFoodLog(@PathVariable Long id) {

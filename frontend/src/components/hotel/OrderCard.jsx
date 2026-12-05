@@ -30,9 +30,18 @@ export default function OrderCard({ order, onUpdateStatus, isHotelOwner = false 
         </div>
       </div>
 
-      {isHotelOwner && order.status !== "DELIVERED" && order.status !== "CANCELLED" && (
+      {isHotelOwner && order.status !== "DELIVERED" && order.status !== "COMPLETED" && order.status !== "CANCELLED" && (
         <div style={{ display: "flex", gap: "0.5rem", marginTop: "1rem", flexWrap: "wrap" }}>
           {order.status === "PENDING" && (
+            <button
+              onClick={() => onUpdateStatus(order.id, "CONFIRMED")}
+              className="btn btn-primary"
+              style={{ fontSize: "0.75rem", padding: "0.35rem 0.75rem" }}
+            >
+              Confirm Order
+            </button>
+          )}
+          {order.status === "CONFIRMED" && (
             <button
               onClick={() => onUpdateStatus(order.id, "PREPARING")}
               className="btn btn-primary"
@@ -43,14 +52,14 @@ export default function OrderCard({ order, onUpdateStatus, isHotelOwner = false 
           )}
           {order.status === "PREPARING" && (
             <button
-              onClick={() => onUpdateStatus(order.id, "OUT_FOR_DELIVERY")}
+              onClick={() => onUpdateStatus(order.id, "READY")}
               className="btn btn-primary"
               style={{ fontSize: "0.75rem", padding: "0.35rem 0.75rem" }}
             >
-              Dispatch Delivery
+              Mark Ready
             </button>
           )}
-          {order.status === "OUT_FOR_DELIVERY" && (
+          {order.status === "READY" && (
             <button
               onClick={() => onUpdateStatus(order.id, "DELIVERED")}
               className="btn btn-primary"
@@ -59,13 +68,15 @@ export default function OrderCard({ order, onUpdateStatus, isHotelOwner = false 
               Mark Delivered
             </button>
           )}
-          <button
-            onClick={() => onUpdateStatus(order.id, "CANCELLED")}
-            className="btn btn-outline"
-            style={{ fontSize: "0.75rem", padding: "0.35rem 0.75rem", color: "#EF4444" }}
-          >
-            Cancel Order
-          </button>
+          {(order.status === "PENDING" || order.status === "CONFIRMED") && (
+            <button
+              onClick={() => onUpdateStatus(order.id, "CANCELLED")}
+              className="btn btn-outline"
+              style={{ fontSize: "0.75rem", padding: "0.35rem 0.75rem", color: "#EF4444" }}
+            >
+              Cancel Order
+            </button>
+          )}
         </div>
       )}
     </div>

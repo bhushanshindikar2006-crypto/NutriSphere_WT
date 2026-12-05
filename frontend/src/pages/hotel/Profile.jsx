@@ -29,13 +29,14 @@ export default function Profile() {
   const [isEditing, setIsEditing] = useState(searchParams.get("edit") === "true");
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
+  const [saveError, setSaveError] = useState("");
 
   const [formData, setFormData] = useState({
-    kitchenName: "",
-    phone: "",
-    address: "",
-    hours: "",
-    bio: "",
+    hotelName: "",
+    phoneNumber: "",
+    hotelAddress: "",
+    cuisineType: "",
+    description: "",
   });
 
   const fetchProfile = async () => {
@@ -47,23 +48,15 @@ export default function Profile() {
       if (p) {
         setProfile(p);
         setFormData({
-          kitchenName: p.kitchenName || p.hotelName || user?.hotelName || "",
-          phone: p.phone || user?.phone || "",
-          address: p.address || user?.address || "",
-          hours: p.hours || user?.hours || "Mon-Sun: 7:00 AM - 10:30 PM IST",
-          bio: p.bio || user?.bio || "",
+          hotelName: p.hotelName || "",
+          phoneNumber: p.phoneNumber || "",
+          hotelAddress: p.hotelAddress || "",
+          cuisineType: p.cuisineType || "",
+          description: p.description || "",
         });
       }
-    } catch (_err) {
-      const fallback = {
-        kitchenName: user?.hotelName || "NutriKitchen Clinical Hub - Mumbai",
-        phone: user?.phone || "+91 98220 12345",
-        address: user?.address || "Unit 4B, Health Tech Park, BKC, Mumbai, Maharashtra 400051",
-        hours: user?.hours || "Mon-Sun: 7:00 AM - 10:30 PM IST",
-        bio: user?.bio || "Specializing in medically tailored Indian satvik meals, diabetic glycemic portions, and heart-healthy thalis.",
-      };
-      setProfile(fallback);
-      setFormData(fallback);
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to load kitchen profile.");
     } finally {
       setLoading(false);
     }
@@ -81,31 +74,31 @@ export default function Profile() {
     setIsEditing(mode);
     setSearchParams(mode ? { edit: "true" } : {});
     setSuccessMsg("");
+    setSaveError("");
   };
 
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
     setSuccessMsg("");
+    setSaveError("");
     try {
-      await api.put("/hotel/profile", formData);
-      setProfile((prev) => ({
-        ...prev,
-        ...formData,
-      }));
+      const res = await api.put("/hotel/profile", formData);
+      const updated = res.data?.data || res.data;
+      if (updated) {
+        setProfile(updated);
+      } else {
+        setProfile((prev) => ({
+          ...prev,
+          ...formData,
+        }));
+      }
       setSuccessMsg("Kitchen profile successfully updated.");
       setTimeout(() => {
         toggleEdit(false);
-      }, 1000);
-    } catch (_err) {
-      setProfile((prev) => ({
-        ...prev,
-        ...formData,
-      }));
-      setSuccessMsg("Kitchen profile saved locally.");
-      setTimeout(() => {
-        toggleEdit(false);
-      }, 1000);
+      }, 800);
+    } catch (err) {
+      setSaveError(err.response?.data?.message || "Failed to save kitchen profile changes.");
     } finally {
       setSaving(false);
     }
@@ -160,6 +153,12 @@ export default function Profile() {
         </div>
       </div>
 
+      {saveError && (
+        <div role="alert" style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", color: "#dc2626", padding: "0.85rem 1.25rem", borderRadius: "10px", fontSize: "0.875rem", fontWeight: 600 }}>
+          {saveError}
+        </div>
+      )}
+
       {successMsg && (
         <div style={{
           background: "#ecfdf5",
@@ -185,45 +184,45 @@ export default function Profile() {
             <FormField
               label="Establishment / Kitchen Name"
               required
-              name="kitchenName"
-              value={formData.kitchenName}
-              onChange={(e) => setFormData({ ...formData, kitchenName: e.target.value })}
-              placeholder="e.g. NutriKitchen Clinical Hub - Mumbai"
+              name="hotelName"
+              value={formData.hotelName}
+              onChange={(e) => setFormData({ ...formData, hotelName: e.target.value })}
+              placeholder="Enter kitchen name"
             />
 
             <FormField
               label="Contact Phone"
               type="tel"
-              name="phone"
-              value={formData.phone}
-              onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-              placeholder="e.g. +91 98220 12345"
+              name="phoneNumber"
+              value={formData.phoneNumber}
+              onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
+              placeholder="Enter contact phone number"
             />
 
             <FormField
-              label="Operating Hours"
-              name="hours"
-              value={formData.hours}
-              onChange={(e) => setFormData({ ...formData, hours: e.target.value })}
-              placeholder="e.g. Mon-Sun: 7:00 AM - 10:30 PM IST"
+              label="Cuisine Type & Specialty"
+              name="cuisineType"
+              value={formData.cuisineType}
+              onChange={(e) => setFormData({ ...formData, cuisineType: e.target.value })}
+              placeholder="e.g. Therapeutic Indian Vegetarian"
             />
 
             <FormField
               label="Physical Kitchen Address"
-              name="address"
-              value={formData.address}
-              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-              placeholder="e.g. Unit 4B, Health Tech Park, BKC, Mumbai"
+              name="hotelAddress"
+              value={formData.hotelAddress}
+              onChange={(e) => setFormData({ ...formData, hotelAddress: e.target.value })}
+              placeholder="Enter complete kitchen dispatch address"
             />
 
             <FormField
-              label="Kitchen Overview & Dietary Specialties"
+              label="Kitchen Overview & Dietary Protocols"
               type="textarea"
               rows={4}
-              name="bio"
-              value={formData.bio}
-              onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
-              placeholder="Describe satvik preparation, allergen isolation protocols, diabetic portions..."
+              name="description"
+              value={formData.description}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              placeholder="Describe preparation protocols, allergen isolation, and clinical meal focus..."
             />
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "1rem" }}>
@@ -266,55 +265,60 @@ export default function Profile() {
               <Utensils size={36} />
             </div>
             <div>
-              <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
                 <h3 style={{ margin: 0, fontSize: "1.35rem" }}>
-                  {profile?.kitchenName || "NutriKitchen Clinical Hub"}
+                  {profile?.hotelName || "Kitchen Profile"}
                 </h3>
-                <StatusBadge status="ACTIVE">Licensed Kitchen</StatusBadge>
+                <StatusBadge status={profile?.verificationStatus || (profile?.active ? "ACTIVE" : "PENDING")}>
+                  {profile?.verificationStatus || (profile?.active ? "Active" : "Pending Verification")}
+                </StatusBadge>
               </div>
               <span style={{ color: "var(--primary)", fontSize: "0.9rem", fontWeight: 600 }}>
-                Therapeutic Indian Meal Preparation
+                {profile?.cuisineType || "Cuisine specialty not specified"}
               </span>
             </div>
           </div>
 
-          {profile?.bio && (
+          {profile?.description && (
             <p style={{ lineHeight: 1.6, color: "var(--text-secondary)", marginBottom: "1.5rem" }}>
-              {profile.bio}
+              {profile.description}
             </p>
           )}
 
           {/* SINGLE COLUMN KITCHEN ATTRIBUTES */}
           <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", background: "#f8fafc", padding: "0.85rem 1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", background: "var(--ns-surface-alt)", padding: "0.85rem 1rem", borderRadius: "10px", border: "1px solid var(--ns-border-subtle)" }}>
               <Building size={18} color="var(--primary)" />
               <div style={{ display: "flex", flexDirection: "column" }}>
-                <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Establishment</span>
-                <strong style={{ fontSize: "0.95rem" }}>{profile?.kitchenName}</strong>
+                <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Establishment & License</span>
+                <strong style={{ fontSize: "0.95rem" }}>
+                  {profile?.hotelName || "Not specified"}
+                  {profile?.licenseNumber ? ` (${profile.licenseNumber})` : ""}
+                </strong>
               </div>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", background: "#f8fafc", padding: "0.85rem 1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", background: "var(--ns-surface-alt)", padding: "0.85rem 1rem", borderRadius: "10px", border: "1px solid var(--ns-border-subtle)" }}>
               <Clock size={18} color="var(--primary)" />
               <div style={{ display: "flex", flexDirection: "column" }}>
-                <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Operating Hours</span>
-                <strong style={{ fontSize: "0.95rem" }}>{profile?.hours || "Mon-Sun: 7:00 AM - 10:30 PM IST"}</strong>
+                <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Cuisine Specialty</span>
+                <strong style={{ fontSize: "0.95rem" }}>{profile?.cuisineType || "Not specified"}</strong>
               </div>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", background: "#f8fafc", padding: "0.85rem 1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", background: "var(--ns-surface-alt)", padding: "0.85rem 1rem", borderRadius: "10px", border: "1px solid var(--ns-border-subtle)" }}>
               <MapPin size={18} color="var(--primary)" />
               <div style={{ display: "flex", flexDirection: "column" }}>
                 <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Physical Dispatch Address</span>
-                <strong style={{ fontSize: "0.95rem" }}>{profile?.address || "Address pending"}</strong>
+                <strong style={{ fontSize: "0.95rem" }}>{profile?.hotelAddress || "Address pending"}</strong>
               </div>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", background: "#f8fafc", padding: "0.85rem 1rem", borderRadius: "10px", border: "1px solid #f1f5f9" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", background: "var(--ns-surface-alt)", padding: "0.85rem 1rem", borderRadius: "10px", border: "1px solid var(--ns-border-subtle)" }}>
               <Phone size={18} color="var(--primary)" />
               <div style={{ display: "flex", flexDirection: "column" }}>
                 <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Dispatch Desk Phone</span>
-                <strong style={{ fontSize: "0.95rem" }}>{profile?.phone || "Not specified"}</strong>
+                <strong style={{ fontSize: "0.95rem" }}>{profile?.phoneNumber || "Not specified"}</strong>
               </div>
             </div>
           </div>

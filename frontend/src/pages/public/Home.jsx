@@ -273,7 +273,7 @@ export default function Home() {
       </section>
 
       {/* Featured Specialists Spotlight */}
-      <section id="specialists" className="landing-section" style={{ background: "#f8fafc", borderRadius: "32px" }}>
+      <section id="specialists" className="landing-section" style={{ background: "var(--ns-surface-alt)", borderRadius: "32px" }}>
         <div className="section-header">
           <span className="section-tag">Supervising Clinicians</span>
           <h2 className="section-title">Verified Specialists You Can Trust</h2>

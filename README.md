@@ -2,7 +2,8 @@
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.4-brightgreen.svg)
-![React](https://img.shields.io/badge/React-19.0-blue.svg)
+![React](https://img.shields.io/badge/React-19.2-blue.svg)
+![Vite](https://img.shields.io/badge/Vite-8.3-purple.svg)
 ![MySQL](https://img.shields.io/badge/MySQL-8.0-orange.svg)
 ![Java](https://img.shields.io/badge/Java-17-red.svg)
 
@@ -27,8 +28,8 @@
 
 ## 🏗️ Architecture & Technology Stack
 
-- **Backend**: Spring Boot 3.3.4, Java 17, Spring Security 6 (Stateless JWT), Spring Data JPA, Hibernate 6.5, Flyway Migration.
-- **Frontend**: React 19, Vite 8, React Router v6, Vanilla CSS Custom Design System (Glassmorphic, dark/light clinical themes).
+- **Backend**: Spring Boot 3.3.4, Java 17, Spring Security 6 (Stateless JWT), Spring Data JPA, Hibernate 6.5, Flyway Migration (`V19+`).
+- **Frontend**: React 19.2, Vite 8.3, React Router v7 (`react-router-dom` 7.x), TypeScript (`allowJs` hybrid migration), CSS Variables Design System (light/dark themes, responsive to 360px).
 - **Database**: MySQL 8.0 with relational integrity across 40 managed tables.
 
 ---
@@ -64,7 +65,7 @@ npm run dev
 
 ## 🧪 Running Tests
 
-NutriSphere features a comprehensive suite of 180+ isolated unit tests verifying authentication, security filters, clinical nutrition calculators, adaptive engine decision support, catering safety guards, digital twin projections, and exception handling.
+NutriSphere features a suite of 230+ isolated backend unit tests verifying authentication, security filters, clinical nutrition calculators, plan validation/fallback reliability, adaptive engine decision support, catering safety guards, digital twin projections, and exception handling.
 
 ### Run All Backend Tests
 ```bash

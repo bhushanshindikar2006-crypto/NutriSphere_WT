@@ -15,4 +15,6 @@ public class FoodRequest {
     private Double fiberG;
     private Double sugarG;
     private Double sodiumMg;
+    private String source;
+    private String sourceVersion;
 }

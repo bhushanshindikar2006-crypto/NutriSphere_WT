@@ -21,6 +21,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtFilter;
+    private final AuthRateLimitFilter rateLimitFilter;
     private final CustomUserDetailsService userDetailsService;
     private final AuthenticationEntryPoint authEntryPoint;
     private final AccessDeniedHandler accessDeniedHandler;
@@ -35,13 +36,20 @@ public class SecurityConfig {
                 .accessDeniedHandler(accessDeniedHandler))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                .requestMatchers("/api/auth/**").permitAll()
+                .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/refresh",
+                    "/api/auth/forgot-password", "/api/auth/reset-password",
+                    "/api/auth/verify-email", "/api/auth/resend-verification").permitAll()
+                .requestMatchers("/api/auth/2fa/**").hasAnyRole("DOCTOR", "DIETITIAN", "ADMIN")
+                .requestMatchers("/api/auth/me", "/api/auth/logout").authenticated()
                 .requestMatchers("/api/files/upload-license", "/api/files/public/**").permitAll()
-                .requestMatchers("/api/health").permitAll()
+                .requestMatchers("/api/health", "/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+                .requestMatchers("/actuator/**").hasRole("ADMIN")
                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.GET, "/api/doctors/directory", "/api/doctors/*").authenticated()
-                .requestMatchers(HttpMethod.GET, "/api/dietitians/directory", "/api/dietitians/*").authenticated()
+                .requestMatchers("/api/doctors/profile", "/api/doctors/dashboard", "/api/doctors/patients/**").hasAnyRole("DOCTOR", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/doctors/directory", "/api/doctors/{id:[0-9]+}").authenticated()
+                .requestMatchers("/api/dietitians/profile", "/api/dietitians/dashboard", "/api/dietitians/patients/**").hasAnyRole("DIETITIAN", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/dietitians/directory", "/api/dietitians/{id:[0-9]+}").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/hotel/meals/public", "/api/hotel/meals/available").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/hotel/meals/*").authenticated()
                 .requestMatchers("/api/hotel/categories/**").hasAnyRole("HOTEL", "PATIENT", "ADMIN")
@@ -56,7 +64,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/patients/**", "/api/patient/**").authenticated()
                 .requestMatchers("/api/medical/**").hasAnyRole("DOCTOR", "DIETITIAN", "PATIENT", "ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/nutrition/progress/**").hasAnyRole("DOCTOR", "DIETITIAN", "PATIENT", "ADMIN")
-                .requestMatchers("/api/nutrition/**").hasAnyRole("DIETITIAN", "PATIENT", "ADMIN")
+                .requestMatchers("/api/nutrition/**", "/api/diet-plans/**").hasAnyRole("DOCTOR", "DIETITIAN", "PATIENT", "ADMIN")
                 .requestMatchers("/api/food-logs/**").hasAnyRole("PATIENT", "DIETITIAN", "ADMIN")
                 .requestMatchers("/api/water-logs/**").hasAnyRole("PATIENT", "DIETITIAN", "ADMIN")
                 .requestMatchers("/api/adherence/**").hasAnyRole("DIETITIAN", "PATIENT", "ADMIN")
@@ -65,13 +73,14 @@ public class SecurityConfig {
                 .requestMatchers("/api/adaptive/**").hasAnyRole("DIETITIAN", "PATIENT", "ADMIN")
                 .requestMatchers("/api/home-food/**").hasAnyRole("PATIENT", "DIETITIAN", "ADMIN")
                 .requestMatchers("/api/digital-twin/**").hasAnyRole("DIETITIAN", "PATIENT", "DOCTOR", "ADMIN")
-                .requestMatchers("/api/ai/**").hasAnyRole("DIETITIAN", "DOCTOR", "ADMIN")
+                .requestMatchers("/api/ai/**").hasAnyRole("PATIENT", "DIETITIAN", "DOCTOR", "ADMIN")
                 .requestMatchers("/api/notifications/**").authenticated()
                 .requestMatchers("/api/files/**").authenticated()
-                .requestMatchers("/api/audit/**").hasAnyRole("DOCTOR", "DIETITIAN", "ADMIN")
+                .requestMatchers("/api/audit/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
             )
-            .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterBefore(rateLimitFilter, JwtAuthenticationFilter.class);
         return http.build();
     }
 

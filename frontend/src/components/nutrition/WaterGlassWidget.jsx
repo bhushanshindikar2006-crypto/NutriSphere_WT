@@ -159,7 +159,7 @@ export default function WaterGlassWidget({
                 padding: "0.75rem 1rem",
                 marginBottom: "0.75rem",
                 fontSize: "0.92rem",
-                color: "#0f172a",
+                color: "var(--ns-text)",
               }}
             >
               <span>Water added here will contribute to your total water target.</span>
@@ -180,7 +180,7 @@ export default function WaterGlassWidget({
                 border: "1px solid var(--border-color, #e2e8f0)",
                 borderRadius: "12px",
                 padding: "0.75rem 1rem",
-                background: "#f8fafc",
+                background: "var(--ns-surface-alt)",
                 marginBottom: "0.75rem",
               }}
             >

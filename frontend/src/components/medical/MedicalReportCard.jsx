@@ -1,10 +1,30 @@
 
+import { useState } from "react";
 import { formatDate } from "../../utils/dateUtils";
 import { FileText, ExternalLink } from "lucide-react";
 import Badge from "../common/Badge";
+import api from "../../services/api";
 
 export default function MedicalReportCard({ report }) {
+  const [docError, setDocError] = useState("");
   if (!report) return null;
+
+  const docUrl = report.filePath || report.fileUrl;
+  const summaryText = report.summary || report.description || report.notes;
+
+  const handleOpenDocument = async () => {
+    if (!docUrl) return;
+    setDocError("");
+    try {
+      const cleaned = docUrl.replace(/^\/api(?=\/)/, "");
+      const res = await api.get(cleaned, { responseType: "blob" });
+      const blobUrl = URL.createObjectURL(res.data);
+      window.open(blobUrl, "_blank", "noopener,noreferrer");
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+    } catch (err) {
+      setDocError(err.response?.data?.message || "Unable to open attached document.");
+    }
+  };
 
   return (
     <div className="glass-panel" style={{ padding: "1.25rem", borderRadius: "var(--radius-lg)" }}>
@@ -23,22 +43,25 @@ export default function MedicalReportCard({ report }) {
         <Badge variant="neutral">{report.reportType || "LAB_REPORT"}</Badge>
       </div>
 
-      {report.summary && (
+      {summaryText && (
         <p className="text-muted" style={{ fontSize: "0.8125rem", margin: "0.75rem 0", lineHeight: 1.4 }}>
-          {report.summary}
+          {summaryText}
         </p>
       )}
 
-      {report.fileUrl && (
-        <a
-          href={report.fileUrl}
-          target="_blank"
-          rel="noopener noreferrer"
+      {docError && (
+        <p style={{ fontSize: "0.75rem", color: "#dc2626", margin: "0.4rem 0" }}>{docError}</p>
+      )}
+
+      {docUrl && (
+        <button
+          type="button"
+          onClick={handleOpenDocument}
           className="btn btn-outline"
-          style={{ width: "100%", fontSize: "0.75rem", textDecoration: "none", display: "inline-flex", justifyContent: "center", alignItems: "center", gap: "0.4rem" }}
+          style={{ width: "100%", fontSize: "0.75rem", display: "inline-flex", justifyContent: "center", alignItems: "center", gap: "0.4rem" }}
         >
-          <ExternalLink size={14} /> View Attached Document
-        </a>
+          <ExternalLink size={14} /> View Attached Document{report.fileName ? ` (${report.fileName})` : ""}
+        </button>
       )}
     </div>
   );

@@ -219,6 +219,7 @@ class AuthServiceTest {
 
         User user = User.builder()
             .email("user@example.com")
+            .passwordHash("hashed")
             .firstName("Test")
             .lastName("User")
             .role(Role.PATIENT)
@@ -228,6 +229,7 @@ class AuthServiceTest {
         user.setId(5L);
 
         when(userRepository.findByEmail("user@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("Pass@123", "hashed")).thenReturn(true);
         when(jwtService.generateRefreshToken("user@example.com")).thenReturn("refresh-tok");
         when(jwtService.generateToken(eq("user@example.com"), anyMap())).thenReturn("access-tok");
 
@@ -248,13 +250,34 @@ class AuthServiceTest {
 
         User user = User.builder()
             .email("pending@example.com")
+            .passwordHash("hashed")
             .status(Status.PENDING)
             .build();
 
         when(userRepository.findByEmail("pending@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("Pass@123", "hashed")).thenReturn(true);
 
         UnauthorizedException ex = assertThrows(UnauthorizedException.class, () -> authService.login(req));
         assertTrue(ex.getMessage().contains("PENDING administrator verification"));
+    }
+
+    @Test
+    void login_PendingUserWrongPassword_DoesNotLeakPendingStatus() {
+        LoginRequest req = new LoginRequest();
+        req.setEmail("pending@example.com");
+        req.setPassword("WrongPass");
+
+        User user = User.builder()
+            .email("pending@example.com")
+            .passwordHash("hashed")
+            .status(Status.PENDING)
+            .build();
+
+        when(userRepository.findByEmail("pending@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("WrongPass", "hashed")).thenReturn(false);
+
+        UnauthorizedException ex = assertThrows(UnauthorizedException.class, () -> authService.login(req));
+        assertEquals("Invalid email or password", ex.getMessage());
     }
 
     @Test
@@ -265,10 +288,12 @@ class AuthServiceTest {
 
         User user = User.builder()
             .email("suspended@example.com")
+            .passwordHash("hashed")
             .status(Status.SUSPENDED)
             .build();
 
         when(userRepository.findByEmail("suspended@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("Pass@123", "hashed")).thenReturn(true);
 
         UnauthorizedException ex = assertThrows(UnauthorizedException.class, () -> authService.login(req));
         assertTrue(ex.getMessage().contains("suspended or rejected"));
@@ -292,6 +317,7 @@ class AuthServiceTest {
             .firstName("Test")
             .lastName("User")
             .role(Role.PATIENT)
+            .emailVerified(true)
             .build();
         user.setId(7L);
 
@@ -309,7 +335,7 @@ class AuthServiceTest {
 
     @Test
     void refreshToken_ExpiredOrInvalid_ThrowsUnauthorized() {
-        User user = User.builder().email("user@example.com").build();
+        User user = User.builder().email("user@example.com").emailVerified(true).build();
         when(userRepository.findByRefreshToken("expired-refresh")).thenReturn(Optional.of(user));
         when(jwtService.isTokenValid("expired-refresh", "user@example.com")).thenReturn(false);
 

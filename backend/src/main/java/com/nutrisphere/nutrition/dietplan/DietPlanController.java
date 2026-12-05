@@ -6,11 +6,17 @@ import com.nutrisphere.security.SecurityUtils;
 import com.nutrisphere.user.User;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 @RestController 
 @RequestMapping({"/api/nutrition/diet-plans", "/api/diet-plans"}) 
@@ -18,6 +24,9 @@ import java.util.List;
 public class DietPlanController {
     private final DietPlanService dietPlanService;
     private final SecurityUtils securityUtils;
+
+    @Autowired(required = false)
+    private DietPlanGroceryAndPdfService groceryAndPdfService;
 
     @PostMapping
     @PreAuthorize("hasAnyRole('DIETITIAN', 'DOCTOR', 'PATIENT', 'ADMIN')")
@@ -27,16 +36,30 @@ public class DietPlanController {
         return ApiResponse.success(dietPlanService.createPlan(securityUtils.getCurrentUserId(), req));
     }
 
-    @PostMapping({"/generate-rule-based", "/generate", "/generate-ai"})
+    @PostMapping({"/generate", "/generate-ai"})
     @PreAuthorize("hasAnyRole('PATIENT', 'DIETITIAN', 'DOCTOR', 'ADMIN')")
-    public ApiResponse<DietPlanResponse> generateAiDietPlan(
+    public ApiResponse<DietPlanResponse> generatePlan(
             @RequestParam(required = false) Long patientUserId,
             @RequestParam(defaultValue = "30") Integer durationDays,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate) {
         Long targetPatientId = patientUserId != null ? patientUserId : securityUtils.getCurrentUserId();
         securityUtils.assertPatientAccess(targetPatientId);
         LocalDate start = startDate != null ? startDate : LocalDate.now();
-        return ApiResponse.success(dietPlanService.generateAiPlan(targetPatientId, securityUtils.getCurrentUserId(), 30, start));
+        int days = durationDays != null && durationDays > 0 ? durationDays : 30;
+        return ApiResponse.success(dietPlanService.generatePlan(targetPatientId, securityUtils.getCurrentUserId(), days, start, true));
+    }
+
+    @PostMapping("/generate-rule-based")
+    @PreAuthorize("hasAnyRole('PATIENT', 'DIETITIAN', 'DOCTOR', 'ADMIN')")
+    public ApiResponse<DietPlanResponse> generateRuleBasedPlan(
+            @RequestParam(required = false) Long patientUserId,
+            @RequestParam(defaultValue = "30") Integer durationDays,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate) {
+        Long targetPatientId = patientUserId != null ? patientUserId : securityUtils.getCurrentUserId();
+        securityUtils.assertPatientAccess(targetPatientId);
+        LocalDate start = startDate != null ? startDate : LocalDate.now();
+        int days = durationDays != null && durationDays > 0 ? durationDays : 30;
+        return ApiResponse.success(dietPlanService.generateRuleBasedPlan(targetPatientId, securityUtils.getCurrentUserId(), days, start));
     }
 
     @PostMapping("/generate-date")
@@ -60,7 +83,8 @@ public class DietPlanController {
         LocalDate today = LocalDate.now();
         int y = year != null ? year : today.getYear();
         int m = month != null ? month : today.getMonthValue();
-        return ApiResponse.success(dietPlanService.getCalendarMonth(targetPatientId, y, m));
+        boolean approvedOnly = securityUtils.hasRole("PATIENT");
+        return ApiResponse.success(dietPlanService.getCalendarMonth(targetPatientId, y, m, approvedOnly));
     }
 
     @GetMapping("/date/{date}")
@@ -70,7 +94,8 @@ public class DietPlanController {
             @RequestParam(required = false) Long patientUserId) {
         Long targetPatientId = patientUserId != null ? patientUserId : securityUtils.getCurrentUserId();
         securityUtils.assertPatientAccess(targetPatientId);
-        return ApiResponse.success(dietPlanService.getMealsForDate(targetPatientId, date));
+        boolean approvedOnly = securityUtils.hasRole("PATIENT");
+        return ApiResponse.success(dietPlanService.getMealsForDate(targetPatientId, date, approvedOnly));
     }
 
     @GetMapping("/daily-review/{date}")
@@ -336,5 +361,29 @@ public class DietPlanController {
         securityUtils.assertPatientAccess(basePlan.getPatientUserId());
         DietPlan newPlan = dietPlanService.createPlanVersion(basePlan, securityUtils.getCurrentUserId(), reason);
         return ApiResponse.success(dietPlanService.toResponsePublic(newPlan));
+    }
+
+    @GetMapping("/{id}/grocery-list")
+    @PreAuthorize("hasAnyRole('PATIENT', 'DIETITIAN', 'DOCTOR', 'ADMIN')")
+    public ApiResponse<Map<String, Object>> getGroceryList(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "7") Integer days) {
+        DietPlanResponse plan = dietPlanService.getPlanById(id);
+        securityUtils.assertPatientAccess(plan.getPatientUserId());
+        DietPlanGroceryAndPdfService svc = groceryAndPdfService != null ? groceryAndPdfService : new DietPlanGroceryAndPdfService();
+        return ApiResponse.success(svc.generateGroceryList(plan, days));
+    }
+
+    @GetMapping("/{id}/export-pdf")
+    @PreAuthorize("hasAnyRole('PATIENT', 'DIETITIAN', 'DOCTOR', 'ADMIN')")
+    public ResponseEntity<byte[]> exportPlanPdf(@PathVariable Long id) throws IOException {
+        DietPlanResponse plan = dietPlanService.getPlanById(id);
+        securityUtils.assertPatientAccess(plan.getPatientUserId());
+        DietPlanGroceryAndPdfService svc = groceryAndPdfService != null ? groceryAndPdfService : new DietPlanGroceryAndPdfService();
+        byte[] pdfBytes = svc.exportPlanPdf(plan);
+        return ResponseEntity.ok()
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"nutrisphere-diet-plan-" + id + ".pdf\"")
+            .contentType(MediaType.APPLICATION_PDF)
+            .body(pdfBytes);
     }
 }

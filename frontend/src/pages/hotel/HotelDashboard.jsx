@@ -1,155 +1,127 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import api from "../../services/api";
 import { Utensils, ShoppingBag, CheckCircle, Clock, ArrowRight } from "lucide-react";
+import Loading from "../../components/common/Loading";
+import ErrorState from "../../components/common/ErrorState";
+import EmptyState from "../../components/common/EmptyState";
+import StatusBadge from "../../components/common/StatusBadge";
 
 export default function HotelDashboard() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const fetchOrders = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await api.get("/orders/hotel");
+      setOrders(res.data?.data || []);
+    } catch {
+      setError("Unable to load incoming kitchen orders.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchOrders = async () => {
-      try {
-        const res = await api.get("/orders/hotel");
-        setOrders(res.data.data || []);
-      } catch (err) {
-        console.error("Error fetching kitchen orders:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchOrders();
   }, []);
 
-  if (loading) return (
-    <div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "350px", gap: "0.75rem", color: "#0284c7" }}>
-      <div className="spinner" />
-      <span style={{ fontWeight: 600 }}>Loading Kitchen Operations...</span>
-    </div>
-  );
+  if (loading) return <Loading message="Loading Kitchen Operations..." />;
+  if (error) return <ErrorState title="Kitchen Dashboard Unavailable" message={error} onRetry={fetchOrders} />;
+
+  const pendingCount = orders.filter((o) => o.status === "PENDING" || o.status === "CONFIRMED").length;
+  const preparingCount = orders.filter((o) => o.status === "PREPARING" || o.status === "READY").length;
+  const completedCount = orders.filter((o) => o.status === "COMPLETED" || o.status === "DELIVERED").length;
+  const orderChartData = [
+    { status: "Pending", count: pendingCount },
+    { status: "Preparing", count: preparingCount },
+    { status: "Completed", count: completedCount }
+  ];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "2rem" }}>
-      {/* Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
+    <div className="ns-page-stack">
+      <div className="ns-page-head">
         <div>
-          <h1 style={{ fontSize: "1.85rem", fontWeight: 800, margin: "0 0 0.35rem 0", color: "#0f172a", letterSpacing: "-0.02em" }}>
-            Kitchen & Culinary Operations
-          </h1>
-          <p style={{ color: "#64748b", margin: 0, fontSize: "0.95rem" }}>
-            Manage therapeutic culinary preparation, review patient dietary orders, and track fulfillment status.
-          </p>
+          <h1 className="ns-page-title">Kitchen & Culinary Operations</h1>
+          <p className="ns-page-sub">Manage therapeutic meal preparation, dietary restrictions, and fulfillment status.</p>
         </div>
-        <div style={{ display: "flex", gap: "0.75rem" }}>
-          <Link to="/hotel/menu" className="btn btn-primary" style={{ gap: "0.4rem" }}>
-            <Utensils size={18} /> Culinary Menu
-          </Link>
-          <Link to="/hotel/orders" className="btn btn-outline" style={{ gap: "0.4rem" }}>
-            <ShoppingBag size={18} /> All Orders
-          </Link>
+        <div className="ns-action-row">
+          <Link to="/hotel/menu" className="btn btn-primary"><Utensils size={17} /> Culinary Menu</Link>
+          <Link to="/hotel/orders" className="btn btn-outline"><ShoppingBag size={17} /> All Orders</Link>
         </div>
       </div>
 
-      {/* Metric Cards */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "1.5rem" }}>
-        <div className="glass-panel" style={{ padding: "1.5rem", display: "flex", alignItems: "center", gap: "1.25rem" }}>
-          <div style={{ background: "#fffbeb", color: "#d97706", padding: "1rem", borderRadius: "14px", display: "flex" }}>
-            <Clock size={28} />
+      <div className="ns-stat-grid">
+        <div className="ns-card">
+          <div className="ns-stat-head">
+            <div><p className="ns-page-sub">Pending Preparation</p><h3 className="ns-stat-value">{pendingCount}</h3></div>
+            <div className="ns-stat-icon"><Clock size={22} /></div>
           </div>
-          <div>
-            <h3 style={{ fontSize: "1.85rem", margin: 0, fontWeight: 800, color: "#0f172a" }}>
-              {orders.filter(o => o.status === 'PENDING').length}
-            </h3>
-            <p style={{ margin: "0.2rem 0 0 0", color: "#64748b", fontSize: "0.85rem", fontWeight: 600 }}>Pending Preparation</p>
-          </div>
+          <StatusBadge status="PENDING" size="sm">Queued</StatusBadge>
         </div>
-
-        <div className="glass-panel" style={{ padding: "1.5rem", display: "flex", alignItems: "center", gap: "1.25rem" }}>
-          <div style={{ background: "#e0f2fe", color: "#0284c7", padding: "1rem", borderRadius: "14px", display: "flex" }}>
-            <Utensils size={28} />
+        <div className="ns-card">
+          <div className="ns-stat-head">
+            <div><p className="ns-page-sub">Active in Kitchen</p><h3 className="ns-stat-value">{preparingCount}</h3></div>
+            <div className="ns-stat-icon"><Utensils size={22} /></div>
           </div>
-          <div>
-            <h3 style={{ fontSize: "1.85rem", margin: 0, fontWeight: 800, color: "#0f172a" }}>
-              {orders.filter(o => o.status === 'PREPARING').length}
-            </h3>
-            <p style={{ margin: "0.2rem 0 0 0", color: "#64748b", fontSize: "0.85rem", fontWeight: 600 }}>Active in Kitchen</p>
-          </div>
+          <StatusBadge status="IN_PROGRESS" size="sm">Cooking</StatusBadge>
         </div>
-
-        <div className="glass-panel" style={{ padding: "1.5rem", display: "flex", alignItems: "center", gap: "1.25rem" }}>
-          <div style={{ background: "#ecfdf5", color: "#059669", padding: "1rem", borderRadius: "14px", display: "flex" }}>
-            <CheckCircle size={28} />
+        <div className="ns-card">
+          <div className="ns-stat-head">
+            <div><p className="ns-page-sub">Fulfilled Orders</p><h3 className="ns-stat-value">{completedCount}</h3></div>
+            <div className="ns-stat-icon"><CheckCircle size={22} /></div>
           </div>
-          <div>
-            <h3 style={{ fontSize: "1.85rem", margin: 0, fontWeight: 800, color: "#0f172a" }}>
-              {orders.filter(o => o.status === 'COMPLETED').length}
-            </h3>
-            <p style={{ margin: "0.2rem 0 0 0", color: "#64748b", fontSize: "0.85rem", fontWeight: 600 }}>Fulfilled Today</p>
-          </div>
+          <StatusBadge status="COMPLETED" size="sm">Delivered</StatusBadge>
         </div>
       </div>
 
-      {/* Orders Table Panel */}
-      <div className="glass-panel" style={{ padding: "1.75rem" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem" }}>
-          <h3 style={{ margin: 0, fontSize: "1.2rem", fontWeight: 700, color: "#0f172a", display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <ShoppingBag size={20} color="#0284c7" /> Live Incoming Patient Orders
-          </h3>
-          <Link to="/hotel/orders" style={{ fontSize: "0.85rem", color: "#0284c7", textDecoration: "none", fontWeight: 700, display: "flex", alignItems: "center", gap: "0.25rem" }}>
-            View Order Queue <ArrowRight size={14} />
-          </Link>
+      <div className="ns-dash-split">
+        <div className="ns-card">
+          <h3 style={{ margin: "0 0 1rem 0", fontSize: "1.1rem" }}>Fulfillment Pipeline Distribution</h3>
+          <div style={{ width: "100%", height: "220px" }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={orderChartData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--ns-border)" />
+                <XAxis dataKey="status" tick={{ fill: "var(--ns-text-muted)", fontSize: 12 }} />
+                <YAxis allowDecimals={false} tick={{ fill: "var(--ns-text-muted)", fontSize: 12 }} />
+                <Tooltip />
+                <Bar dataKey="count" fill="#d97706" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         </div>
 
-        {orders.length === 0 ? (
-          <div style={{ textAlign: "center", padding: "3rem 1rem", border: "1px dashed #e2e8f0", borderRadius: "14px", background: "#f8fafc" }}>
-            <ShoppingBag size={40} style={{ color: "#94a3b8", opacity: 0.6, marginBottom: "0.75rem" }} />
-            <p style={{ margin: 0, fontWeight: 700, color: "#0f172a" }}>No active culinary orders</p>
-            <p style={{ margin: "0.25rem 0 0 0", fontSize: "0.85rem", color: "#64748b" }}>
-              Incoming therapeutic meal orders from prescribed patients will appear here in real time.
-            </p>
+        <div className="ns-card">
+          <div className="ns-card-header">
+            <h3 className="ns-card-title"><ShoppingBag size={18} style={{ verticalAlign: "middle", marginRight: 6 }} />Live Patient Orders</h3>
+            <Link to="/hotel/orders" className="link">View Queue <ArrowRight size={14} /></Link>
           </div>
-        ) : (
-          <div style={{ overflowX: "auto" }}>
-            <table>
-              <thead>
-                <tr>
-                  <th>Order Reference</th>
-                  <th>Clinical Status</th>
-                  <th>Total Amount</th>
-                  <th>Timestamp</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders.slice(0, 6).map((order) => {
-                  const isPending = order.status === 'PENDING';
-                  const isPreparing = order.status === 'PREPARING';
-                  return (
+          {orders.length === 0 ? (
+            <EmptyState title="No Active Culinary Orders" description="Incoming therapeutic meal orders will appear here." />
+          ) : (
+            <div className="ns-table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Order</th><th>Status</th><th>Amount</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                  {orders.slice(0, 6).map((order) => (
                     <tr key={order.id}>
-                      <td style={{ fontWeight: 700, color: "#0f172a" }}>#{order.id}</td>
-                      <td>
-                        <span className={`badge ${isPending ? 'badge-warning' : isPreparing ? 'badge-primary' : 'badge-success'}`}>
-                          {order.status}
-                        </span>
-                      </td>
-                      <td style={{ fontWeight: 600, color: "#0f172a" }}>
-                        ${order.totalAmount != null ? order.totalAmount.toFixed(2) : "0.00"}
-                      </td>
-                      <td style={{ color: "#64748b", fontSize: "0.85rem" }}>
-                        {order.createdAt ? new Date(order.createdAt).toLocaleDateString() : "Today"}
-                      </td>
-                      <td>
-                        <Link to={`/hotel/orders`} className="btn btn-outline" style={{ fontSize: "0.8rem", padding: "0.35rem 0.75rem" }}>
-                          Manage Order
-                        </Link>
-                      </td>
+                      <td><strong>#{order.id}</strong></td>
+                      <td><StatusBadge status={order.status} size="sm" /></td>
+                      <td>₹{order.totalAmount != null ? order.totalAmount.toFixed(2) : "0.00"}</td>
+                      <td><Link to="/hotel/orders" className="btn btn-outline">Manage</Link></td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

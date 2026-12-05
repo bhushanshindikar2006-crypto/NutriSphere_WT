@@ -24,12 +24,19 @@ public class DigitalTwinService {
     private final DietPlanRepository planRepo;
     private final RealityScoreRepository realityScoreRepo;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.medical.condition.PatientConditionRepository patientConditionRepo;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.nutrition.progress.MeasurementRepository measurementRepo;
+
     public DigitalTwinData buildDigitalTwin(Long patientUserId) {
         DigitalTwinData twin = new DigitalTwinData();
         twin.setPatientUserId(patientUserId);
 
         userRepo.findById(patientUserId).ifPresent(u -> twin.setPatientName(u.getFullName()));
 
+        List<String> conditionNames = new ArrayList<>();
         patientRepo.findByUserId(patientUserId).ifPresent(p -> {
             twin.setCurrentWeightKg(p.getWeightKg());
             twin.setHeightCm(p.getHeightCm());
@@ -38,7 +45,38 @@ public class DigitalTwinService {
                 twin.setBmi(Math.round((p.getWeightKg() / (h*h)) * 10.0) / 10.0);
             }
             twin.setBloodType(p.getBloodType());
+            if (p.getDiagnosedConditions() != null && !p.getDiagnosedConditions().isBlank()) {
+                Arrays.stream(p.getDiagnosedConditions().split("[,;]"))
+                    .map(String::trim).filter(s -> !s.isEmpty()).forEach(conditionNames::add);
+            }
         });
+        if (patientConditionRepo != null) {
+            try {
+                patientConditionRepo.findByPatientUserIdAndActiveTrue(patientUserId).forEach(c -> {
+                    if (c.getConditionName() != null && !c.getConditionName().isBlank() && !conditionNames.contains(c.getConditionName())) {
+                        conditionNames.add(c.getConditionName());
+                    }
+                });
+            } catch (Exception ignored) {}
+        }
+        twin.setConditions(conditionNames);
+
+        if (measurementRepo != null) {
+            try {
+                List<DigitalTwinData.WeightRecord> wh = new ArrayList<>();
+                var ms = measurementRepo.findByPatientUserIdOrderByMeasurementDateDesc(patientUserId);
+                for (int i = Math.min(ms.size() - 1, 14); i >= 0; i--) {
+                    var m = ms.get(i);
+                    if (m.getMeasurementDate() != null && m.getWeightKg() != null) {
+                        DigitalTwinData.WeightRecord wr = new DigitalTwinData.WeightRecord();
+                        wr.setDate(m.getMeasurementDate());
+                        wr.setWeightKg(m.getWeightKg());
+                        wh.add(wr);
+                    }
+                }
+                twin.setWeightHistory(wh);
+            } catch (Exception ignored) {}
+        }
 
         // Nutrition 7-day
         LocalDate today = LocalDate.now();
@@ -57,16 +95,22 @@ public class DigitalTwinService {
 
         // Water 7-day
         double totalWater = 0;
+        Map<LocalDate, Double> waterByDay = new LinkedHashMap<>();
         for (int i=0; i<7; i++) {
-            Double amount = waterRepo.sumAmountForDate(patientUserId, today.minusDays(i));
-            totalWater += amount != null ? amount : 0.0;
-            waterLogCount += waterRepo.findByPatientUserIdAndLogDateOrderByLogTime(patientUserId, today.minusDays(i)).size();
+            LocalDate day = today.minusDays(i);
+            Double amount = waterRepo.sumAmountForDate(patientUserId, day);
+            double amt = amount != null ? amount : 0.0;
+            totalWater += amt;
+            waterByDay.put(day, amt);
+            waterLogCount += waterRepo.findByPatientUserIdAndLogDateOrderByLogTime(patientUserId, day).size();
         }
         twin.setAvgDailyWaterMl(totalWater / 7.0);
         twin.setTotalWaterLogs(waterLogCount);
 
         // Diet plan targets
-        planRepo.findByPatientUserIdAndStatus(patientUserId, DietPlanStatus.APPROVED).ifPresent(plan -> {
+        planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.APPROVED)
+            .or(() -> planRepo.findByPatientUserIdAndStatus(patientUserId, DietPlanStatus.APPROVED))
+            .ifPresent(plan -> {
             twin.setTargetCalories(plan.getTargetCalories());
             twin.setTargetProteinG(plan.getTargetProteinG());
             twin.setTargetCarbsG(plan.getTargetCarbsG());
@@ -127,6 +171,7 @@ public class DigitalTwinService {
             LocalDate d = today.minusDays(i);
             DigitalTwinData.DailyNutrition dn = new DigitalTwinData.DailyNutrition();
             dn.setDate(d);
+            dn.setWaterMl(waterByDay.getOrDefault(d, 0.0));
             byDate.put(d, dn);
         }
         logs.forEach(l -> {

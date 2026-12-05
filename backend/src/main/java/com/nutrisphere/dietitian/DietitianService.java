@@ -30,6 +30,10 @@ public class DietitianService {
     public DietitianProfileResponse updateProfile(Long userId, DietitianProfileRequest req) {
         var user = userRepository.findById(userId)
             .orElseThrow(() -> new ResourceNotFoundException("User", userId));
+        if (req.getFirstName() != null && !req.getFirstName().isBlank()) user.setFirstName(req.getFirstName().trim());
+        if (req.getLastName() != null && !req.getLastName().isBlank()) user.setLastName(req.getLastName().trim());
+        if (req.getPhoneNumber() != null) user.setPhoneNumber(req.getPhoneNumber().trim());
+        userRepository.save(user);
         DietitianProfile p = dietitianRepository.findByUserId(userId).orElse(new DietitianProfile());
         p.setUser(user);
         if (req.getSpecialization() != null) p.setSpecialization(req.getSpecialization());
@@ -60,14 +64,18 @@ public class DietitianService {
         DietitianDashboardResponse r = new DietitianDashboardResponse();
         r.setDietitianId(userId);
         r.setDietitianName(profile != null && profile.getUser() != null ? profile.getUser().getFullName() : "Clinical Dietitian");
-        r.setTotalPatients((int) dietitianPatientRepository.countByDietitianUserId(userId));
+        r.setTotalPatients((int) dietitianPatientRepository.countByDietitianUserIdAndActiveTrue(userId));
 
         var assignedPatients = dietitianPatientRepository.findByDietitianUserIdAndActiveTrue(userId);
         var patientIds = assignedPatients.stream().map(com.nutrisphere.assignment.DietitianPatient::getPatientUserId).toList();
 
         var plans = dietPlanRepository.findByDietitianUserIdOrderByCreatedAtDesc(userId);
         long activeCount = plans.stream().filter(p -> p.getStatus() == com.nutrisphere.nutrition.dietplan.DietPlanStatus.APPROVED).count();
-        long pendingCount = plans.stream().filter(p -> p.getStatus() == com.nutrisphere.nutrition.dietplan.DietPlanStatus.SUBMITTED).count();
+        long pendingCount = plans.stream().filter(p ->
+            p.getStatus() == com.nutrisphere.nutrition.dietplan.DietPlanStatus.SUBMITTED
+                || p.getStatus() == com.nutrisphere.nutrition.dietplan.DietPlanStatus.PENDING_REVIEW
+                || p.getStatus() == com.nutrisphere.nutrition.dietplan.DietPlanStatus.UNDER_REVIEW
+        ).count();
 
         // Also count if plans are assigned directly to the patients
         if (activeCount == 0 && !patientIds.isEmpty()) {

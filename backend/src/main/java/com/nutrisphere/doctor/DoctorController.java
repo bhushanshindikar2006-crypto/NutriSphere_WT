@@ -5,6 +5,7 @@ import com.nutrisphere.doctor.dto.*;
 import com.nutrisphere.security.SecurityUtils;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -23,7 +24,8 @@ public class DoctorController {
     }
 
     @PutMapping("/profile")
-    public ApiResponse<DoctorProfileResponse> updateProfile(@RequestBody DoctorProfileRequest req) {
+    @PreAuthorize("hasAnyRole('DOCTOR','ADMIN')")
+    public ApiResponse<DoctorProfileResponse> updateProfile(@Valid @RequestBody DoctorProfileRequest req) {
         return ApiResponse.success(doctorService.updateProfile(securityUtils.getCurrentUserId(), req));
     }
 
@@ -43,12 +45,15 @@ public class DoctorController {
     }
 
     @GetMapping("/patients")
+    @PreAuthorize("hasAnyRole('DOCTOR','ADMIN')")
     public ApiResponse<java.util.List<com.nutrisphere.assignment.dto.AssignmentResponse>> getPatients() {
         return ApiResponse.success(assignmentService.getDoctorPatients(securityUtils.getCurrentUserId()));
     }
 
     @GetMapping("/patients/{patientId}")
+    @PreAuthorize("hasAnyRole('DOCTOR','ADMIN')")
     public ApiResponse<com.nutrisphere.patient.dto.PatientProfileResponse> getPatientDetail(@PathVariable Long patientId) {
+        securityUtils.assertPatientAccess(patientId);
         return ApiResponse.success(patientService.getProfileByPatientId(patientId));
     }
 

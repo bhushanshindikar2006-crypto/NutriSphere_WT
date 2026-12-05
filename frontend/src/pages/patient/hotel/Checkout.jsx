@@ -1,4 +1,4 @@
-import {  useState, useContext  } from "react";
+import { useState, useContext, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { CartContext } from "../../../context/CartContext";
 import { ArrowLeft, CheckCircle, CreditCard, MapPin } from "lucide-react";
@@ -8,12 +8,25 @@ import api from "../../../services/api";
 export default function Checkout() {
   const navigate = useNavigate();
   const { cartItems, totalAmount, clearCart } = useContext(CartContext);
-  const [address, setAddress] = useState("Flat 402, Shanti Niketan, Bandra West, Mumbai, Maharashtra 400050");
-  const [deliveryNotes, setDeliveryNotes] = useState("Please ring bell, deliver to front door.");
-  const [paymentMethod, setPaymentMethod] = useState("CREDIT_CARD");
+  const [address, setAddress] = useState("");
+  const [deliveryNotes, setDeliveryNotes] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("UPI_ON_DELIVERY");
   const [loading, setLoading] = useState(false);
   const [successOrder, setSuccessOrder] = useState(null);
   const [orderError, setOrderError] = useState("");
+
+  useEffect(() => {
+    api
+      .get("/patients/profile")
+      .then((res) => {
+        const p = res.data?.data || res.data;
+        if (p?.address && !address) {
+          setAddress(p.address);
+        }
+      })
+      .catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (cartItems.length === 0 && !successOrder) {
     return (
@@ -33,11 +46,18 @@ export default function Checkout() {
     setOrderError("");
     setLoading(true);
     try {
+      const combinedInstructions = [
+        deliveryNotes.trim(),
+        paymentMethod ? `Settlement preference: ${paymentMethod.replace(/_/g, " ")}` : "",
+      ]
+        .filter(Boolean)
+        .join(" | ");
       const orderPayload = {
+        hotelUserId: cartItems[0]?.hotelId || undefined,
         items: cartItems.map((i) => ({ mealId: i.mealId, quantity: i.quantity, unitPrice: i.price })),
-        deliveryAddress: address,
-        specialInstructions: deliveryNotes,
-        notes: deliveryNotes,
+        deliveryAddress: address.trim(),
+        specialInstructions: combinedInstructions,
+        notes: combinedInstructions,
       };
 
       const res = await api.post("/orders", orderPayload);
@@ -124,6 +144,7 @@ export default function Checkout() {
             type="text"
             className="input-field"
             required
+            placeholder="Enter complete delivery address with flat/house number and PIN code..."
             value={address}
             onChange={(e) => setAddress(e.target.value)}
             style={{ width: "100%", marginBottom: "0.75rem" }}
@@ -131,7 +152,7 @@ export default function Checkout() {
           <input
             type="text"
             className="input-field"
-            placeholder="Delivery landmark / instructions (e.g. Near Metro Station, Flat 402, 6-digit PIN)..."
+            placeholder="Delivery landmark / dietary notes (optional)..."
             value={deliveryNotes}
             onChange={(e) => setDeliveryNotes(e.target.value)}
             style={{ width: "100%" }}
@@ -140,14 +161,16 @@ export default function Checkout() {
 
         {/* Payment */}
         <div className="glass-panel" style={{ padding: "1.5rem", borderRadius: "var(--radius-lg)" }}>
-          <h4 style={{ margin: "0 0 1rem 0", display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <CreditCard size={18} color="var(--primary)" /> Payment Method
+          <h4 style={{ margin: "0 0 0.5rem 0", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+            <CreditCard size={18} color="var(--primary)" /> Payment Settlement on Delivery
           </h4>
+          <p className="text-muted" style={{ fontSize: "0.8rem", margin: "0 0 1rem 0" }}>
+            Collected directly by the partner kitchen courier upon delivery.
+          </p>
           <div style={{ display: "grid", gap: "0.5rem" }}>
             {[
-              { id: "UPI", label: "UPI (Google Pay, PhonePe, Paytm, BHIM QR)" },
-              { id: "CREDIT_CARD", label: "Credit / Debit Card (RuPay, Visa, Mastercard)" },
-              { id: "NET_BANKING", label: "Net Banking (SBI, HDFC, ICICI, Axis & others)" },
+              { id: "UPI_ON_DELIVERY", label: "UPI on Delivery (Scan QR at doorstep)" },
+              { id: "CARD_ON_DELIVERY", label: "Card on Delivery (POS terminal)" },
               { id: "CASH_ON_DELIVERY", label: "Cash on Delivery (COD)" },
             ].map((p) => (
               <label
@@ -178,7 +201,7 @@ export default function Checkout() {
         <div className="glass-panel" style={{ padding: "1.5rem", borderRadius: "var(--radius-lg)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div>
             <span className="text-muted" style={{ fontSize: "0.8rem", display: "block" }}>Final Order Total</span>
-            <strong style={{ fontSize: "1.5rem", color: "var(--primary)" }}>{formatCurrency(totalAmount + 40)}</strong>
+            <strong style={{ fontSize: "1.5rem", color: "var(--primary)" }}>{formatCurrency(totalAmount)}</strong>
           </div>
           <button type="submit" className="btn btn-primary" disabled={loading} style={{ padding: "0.75rem 2rem" }}>
             {loading ? "Confirming Order..." : "Place Delivery Order"}

@@ -6,6 +6,7 @@ import java.time.LocalDate;
 public class AssessmentResponse {
     private Long id;
     private Long patientUserId;
+    private String patientName;
     private Long dietitianUserId;
     private LocalDate assessmentDate;
     private String assessmentType;

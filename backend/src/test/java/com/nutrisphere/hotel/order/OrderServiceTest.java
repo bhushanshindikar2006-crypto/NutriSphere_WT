@@ -260,4 +260,35 @@ class OrderServiceTest {
         assertNotNull(service.getById(100L, 10L));
         assertNotNull(service.getById(100L, 20L));
     }
+
+    @Test
+    void updateStatus_InvalidJumpThrowsBadRequest() {
+        HotelOrder order = HotelOrder.builder().patientUserId(10L).hotelUserId(20L).status(OrderStatus.PENDING).build();
+        order.setId(101L);
+        when(orderRepo.findById(101L)).thenReturn(Optional.of(order));
+
+        OrderStatusRequest req = new OrderStatusRequest();
+        req.setStatus(OrderStatus.DELIVERED);
+
+        BadRequestException ex = assertThrows(BadRequestException.class, () -> service.updateStatus(101L, 20L, req));
+        assertTrue(ex.getMessage().contains("Invalid order status transition"));
+    }
+
+    @Test
+    void cancelOrderByPatient_ConfirmedSucceeds_ReadyAndWrongPatientThrow() {
+        HotelOrder confirmed = HotelOrder.builder().patientUserId(10L).hotelUserId(20L).status(OrderStatus.CONFIRMED).build();
+        confirmed.setId(102L);
+        when(orderRepo.findById(102L)).thenReturn(Optional.of(confirmed));
+
+        OrderResponse cancelled = service.cancelOrderByPatient(102L, 10L, "Changed mind");
+        assertEquals(OrderStatus.CANCELLED, cancelled.getStatus());
+        verify(historyRepo).save(any(OrderStatusHistory.class));
+
+        HotelOrder ready = HotelOrder.builder().patientUserId(10L).hotelUserId(20L).status(OrderStatus.READY).build();
+        ready.setId(103L);
+        when(orderRepo.findById(103L)).thenReturn(Optional.of(ready));
+        assertThrows(BadRequestException.class, () -> service.cancelOrderByPatient(103L, 10L, "Too late"));
+
+        assertThrows(ForbiddenException.class, () -> service.cancelOrderByPatient(103L, 999L, "Intruder"));
+    }
 }

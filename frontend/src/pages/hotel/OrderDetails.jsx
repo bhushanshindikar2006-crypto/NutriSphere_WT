@@ -96,7 +96,11 @@ export default function OrderDetails() {
                 <div>
                   <strong>{item.quantity}x {item.mealName}</strong>
                 </div>
-                <span>{formatCurrency(item.price * item.quantity)}</span>
+                <span>
+                  {formatCurrency(
+                    item.totalPrice ?? (item.unitPrice ?? item.price ?? 0) * (item.quantity || 1)
+                  )}
+                </span>
               </div>
             ))}
           </div>
@@ -107,7 +111,11 @@ export default function OrderDetails() {
           <div>
             <strong>Delivery Destination:</strong>
             <p style={{ margin: "0.25rem 0 0 0" }}>{order.deliveryAddress}</p>
-            {order.notes && <p className="text-muted" style={{ margin: "0.25rem 0 0 0", fontSize: "0.8rem" }}>Note: {order.notes}</p>}
+            {(order.specialInstructions || order.notes) && (
+              <p className="text-muted" style={{ margin: "0.25rem 0 0 0", fontSize: "0.8rem" }}>
+                Note: {order.specialInstructions || order.notes}
+              </p>
+            )}
           </div>
         </div>
 

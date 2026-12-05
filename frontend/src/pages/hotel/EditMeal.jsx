@@ -19,6 +19,7 @@ export default function EditMeal() {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     const fetchMeal = async () => {
@@ -50,11 +51,12 @@ export default function EditMeal() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
+    setError("");
     try {
-      await api.put(`/hotel/meals/${id}`, formData);
+      await api.put(`/hotel/meals/${id}`, { ...formData, available: formData.isAvailable });
       navigate("/hotel/menu");
     } catch (err) {
-      alert(err.response?.data?.message || "Failed to save meal.");
+      setError(err.response?.data?.message || "Failed to save meal.");
     } finally {
       setSaving(false);
     }
@@ -75,6 +77,12 @@ export default function EditMeal() {
 
       <h2>Edit Menu Item</h2>
 
+      {error && (
+        <div role="alert" style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", color: "#dc2626", padding: "0.75rem 1rem", borderRadius: "8px", marginTop: "0.75rem", fontSize: "0.875rem" }}>
+          {error}
+        </div>
+      )}
+
       <div className="glass-panel" style={{ padding: "2rem", borderRadius: "var(--radius-lg)", marginTop: "1rem" }}>
         <form onSubmit={handleSubmit} style={{ display: "grid", gap: "1.25rem" }}>
           <div>
@@ -91,7 +99,7 @@ export default function EditMeal() {
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "1rem" }}>
             <div>
-              <label className="form-label">Price ($)</label>
+              <label className="form-label">Price (₹)</label>
               <input
                 type="number"
                 step="0.01"
@@ -124,6 +132,37 @@ export default function EditMeal() {
                 style={{ width: "100%" }}
               />
             </div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "1rem", alignItems: "end" }}>
+            <div>
+              <label className="form-label">Carbs (g)</label>
+              <input
+                type="number"
+                className="input-field"
+                value={formData.carbsG}
+                onChange={(e) => setFormData({ ...formData, carbsG: Number(e.target.value) })}
+                style={{ width: "100%" }}
+              />
+            </div>
+            <div>
+              <label className="form-label">Fat (g)</label>
+              <input
+                type="number"
+                className="input-field"
+                value={formData.fatG}
+                onChange={(e) => setFormData({ ...formData, fatG: Number(e.target.value) })}
+                style={{ width: "100%" }}
+              />
+            </div>
+            <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.875rem", paddingBottom: "0.5rem", cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                checked={Boolean(formData.isAvailable)}
+                onChange={(e) => setFormData({ ...formData, isAvailable: e.target.checked })}
+              />
+              <span>Available on Patient Menu</span>
+            </label>
           </div>
 
           <div>

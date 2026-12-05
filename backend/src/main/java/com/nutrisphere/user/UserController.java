@@ -3,8 +3,10 @@ import com.nutrisphere.common.ApiResponse;
 import com.nutrisphere.exception.ResourceNotFoundException;
 import com.nutrisphere.security.SecurityUtils;
 import com.nutrisphere.user.dto.*;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 @RestController @RequestMapping("/api/users") @RequiredArgsConstructor
 public class UserController {
@@ -21,7 +23,8 @@ public class UserController {
     }
 
     @PutMapping("/profile")
-    public ApiResponse<UserResponse> updateProfile(@RequestBody UpdateUserRequest req) {
+    @Transactional
+    public ApiResponse<UserResponse> updateProfile(@Valid @RequestBody UpdateUserRequest req) {
         var user = userRepository.findById(securityUtils.getCurrentUserId())
             .orElseThrow(() -> new ResourceNotFoundException("User", securityUtils.getCurrentUserId()));
         user.setFirstName(req.getFirstName());
@@ -31,7 +34,8 @@ public class UserController {
     }
 
     @PostMapping("/change-password")
-    public ApiResponse<Void> changePassword(@RequestBody ChangePasswordRequest req) {
+    @Transactional
+    public ApiResponse<Void> changePassword(@Valid @RequestBody ChangePasswordRequest req) {
         var user = userRepository.findById(securityUtils.getCurrentUserId())
             .orElseThrow(() -> new ResourceNotFoundException("User", securityUtils.getCurrentUserId()));
         if (!passwordEncoder.matches(req.getCurrentPassword(), user.getPasswordHash())) {

@@ -66,6 +66,28 @@ public class AssignmentController {
         return ApiResponse.success(assignmentService.assignPatientToDietitian(dietitianId, securityUtils.getCurrentUserId(), notes));
     }
 
+    @GetMapping("/patients/lookup")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'DIETITIAN', 'ADMIN')")
+    public ApiResponse<java.util.Map<String, Object>> lookupPatientByEmail(@RequestParam String email) {
+        return ApiResponse.success(assignmentService.lookupPatientByEmail(email));
+    }
+
+    @PostMapping("/doctor/assign-by-email")
+    @PreAuthorize("hasRole('DOCTOR')")
+    public ApiResponse<AssignmentResponse> assignToDoctorByEmail(@RequestBody java.util.Map<String, String> body) {
+        String email = body != null ? body.get("email") : null;
+        String notes = body != null ? body.get("notes") : null;
+        return ApiResponse.success(assignmentService.assignPatientToDoctorByEmail(securityUtils.getCurrentUserId(), email, notes));
+    }
+
+    @PostMapping("/dietitian/assign-by-email")
+    @PreAuthorize("hasRole('DIETITIAN')")
+    public ApiResponse<AssignmentResponse> assignToDietitianByEmail(@RequestBody java.util.Map<String, String> body) {
+        String email = body != null ? body.get("email") : null;
+        String notes = body != null ? body.get("notes") : null;
+        return ApiResponse.success(assignmentService.assignPatientToDietitianByEmail(securityUtils.getCurrentUserId(), email, notes));
+    }
+
     @PostMapping("/doctor/assign-dietitian")
     @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN')")
     public ApiResponse<AssignmentResponse> doctorAssignDietitian(@RequestBody java.util.Map<String, Object> body) {
@@ -83,6 +105,7 @@ public class AssignmentController {
             dietitianId = Long.valueOf(body.get("dietitianUserId").toString());
         }
 
+        securityUtils.assertPatientAccess(patientId);
         String notes = body.get("notes") != null ? body.get("notes").toString() : "Assigned by Doctor referral";
         return ApiResponse.success(assignmentService.assignPatientToDietitian(dietitianId, patientId, notes));
     }

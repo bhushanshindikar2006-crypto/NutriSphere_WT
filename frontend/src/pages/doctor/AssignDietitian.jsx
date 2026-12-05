@@ -154,7 +154,7 @@ export default function AssignDietitian() {
 
       {/* Patient Selection & Referral Configuration Panel */}
       <div className="glass-panel" style={{ padding: "1.5rem", borderRadius: "var(--radius-lg)" }}>
-        <h4 style={{ margin: "0 0 1rem 0", fontSize: "1.05rem", color: "#0f172a" }}>
+        <h4 style={{ margin: "0 0 1rem 0", fontSize: "1.05rem", color: "var(--ns-text)" }}>
           1. Select Target Patient for Referral
         </h4>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1.25rem", alignItems: "flex-end" }}>
@@ -291,7 +291,7 @@ export default function AssignDietitian() {
                         {diet.firstName ? diet.firstName.charAt(0) : "D"}
                       </div>
                       <div>
-                        <h4 style={{ margin: "0 0 0.2rem 0", fontSize: "1.05rem", fontWeight: 700, color: "#0f172a" }}>
+                        <h4 style={{ margin: "0 0 0.2rem 0", fontSize: "1.05rem", fontWeight: 700, color: "var(--ns-text)" }}>
                           {diet.fullName || `Dr. ${diet.firstName || ""} ${diet.lastName || ""}`.trim()}
                         </h4>
                         <div style={{ color: "#0284c7", fontSize: "0.82rem", fontWeight: 600 }}>
@@ -318,7 +318,7 @@ export default function AssignDietitian() {
                   </div>
 
                   {/* Body Details */}
-                  <div style={{ display: "grid", gap: "0.6rem", fontSize: "0.82rem", color: "#64748b", marginBottom: "1.25rem" }}>
+                  <div style={{ display: "grid", gap: "0.6rem", fontSize: "0.82rem", color: "var(--ns-text-muted)", marginBottom: "1.25rem" }}>
                     {diet.clinicName && (
                       <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                         <Building size={14} color="#0284c7" />
@@ -343,7 +343,7 @@ export default function AssignDietitian() {
                     {diet.achievements && (
                       <div style={{ display: "flex", alignItems: "flex-start", gap: "0.5rem", background: "rgba(245, 158, 11, 0.05)", padding: "0.5rem 0.75rem", borderRadius: "6px" }}>
                         <Award size={14} color="#f59e0b" style={{ flexShrink: 0, marginTop: "2px" }} />
-                        <span style={{ color: "#475569" }}>{diet.achievements}</span>
+                        <span style={{ color: "var(--ns-text-muted)" }}>{diet.achievements}</span>
                       </div>
                     )}
                   </div>

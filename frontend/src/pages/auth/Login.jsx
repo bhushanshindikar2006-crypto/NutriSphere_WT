@@ -8,7 +8,8 @@ import PasswordInput from "../../components/common/PasswordInput";
 export default function Login() {
   const { login } = useContext(AuthContext);
   const navigate = useNavigate();
-  const [formData, setFormData] = useState({ email: "", password: "" });
+  const [formData, setFormData] = useState({ email: "", password: "", totpCode: "" });
+  const [requires2fa, setRequires2fa] = useState(false);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [needsVerification, setNeedsVerification] = useState(false);
@@ -31,7 +32,11 @@ export default function Login() {
     setResendState({ sending: false, message: "" });
     setIsLoading(true);
     try {
-      await login(formData.email, formData.password);
+      const result = await login(formData.email, formData.password, requires2fa ? formData.totpCode : undefined);
+      if (result?.requires2fa) {
+        setRequires2fa(true);
+        return;
+      }
       navigate("/");
     } catch (err) {
       const message = err.response?.data?.message || "Failed to sign in. Please verify your credentials.";
@@ -79,10 +84,10 @@ export default function Login() {
             </span>
           </Link>
 
-          <h2 style={{ fontSize: "1.65rem", fontWeight: "800", margin: "0 0 0.4rem 0", color: "#0f172a" }}>
+          <h2 style={{ fontSize: "1.65rem", fontWeight: "800", margin: "0 0 0.4rem 0", color: "var(--ns-text)" }}>
             Welcome Back
           </h2>
-          <p style={{ fontSize: "0.9rem", color: "#64748b", margin: 0 }}>
+          <p style={{ fontSize: "0.9rem", color: "var(--ns-text-muted)", margin: 0 }}>
             Enter your credentials to access your clinical portal
           </p>
         </div>
@@ -145,6 +150,23 @@ export default function Login() {
             />
           </div>
 
+          {requires2fa && (
+            <div className="form-group" style={{ marginBottom: "1.25rem" }}>
+              <label className="form-label">Authenticator 2FA Code (6 digits)</label>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                className="form-input"
+                value={formData.totpCode}
+                onChange={(e) => setFormData({ ...formData, totpCode: e.target.value })}
+                placeholder="123456"
+                autoFocus
+                required
+              />
+            </div>
+          )}
+
           <button
             type="submit"
             className="btn btn-primary"
@@ -155,8 +177,8 @@ export default function Login() {
           </button>
         </form>
 
-        <div style={{ marginTop: "1.75rem", textAlign: "center", borderTop: "1px solid #f1f5f9", paddingTop: "1.25rem" }}>
-          <p style={{ margin: 0, fontSize: "0.9rem", color: "#64748b" }}>
+        <div style={{ marginTop: "1.75rem", textAlign: "center", borderTop: "1px solid var(--ns-border-subtle)", paddingTop: "1.25rem" }}>
+          <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--ns-text-muted)" }}>
             Don't have an account?{" "}
             <Link to="/register" style={{ color: "#0284c7", textDecoration: "none", fontWeight: 700 }}>
               Register Now

@@ -15,6 +15,7 @@ public class UserResponse {
     private Role role;
     private String status;
     private boolean emailVerified;
+    private boolean totpEnabled;
     private String profileImageUrl;
     private LocalDateTime createdAt;
     private LocalDateTime lastLoginAt;

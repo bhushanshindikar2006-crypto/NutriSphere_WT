@@ -63,6 +63,14 @@ public class DietPlan extends BaseEntity {
     @Column(name = "generation_provider", length = 50)
     private String generationProvider;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "generation_source", length = 30, nullable = false)
+    @Builder.Default
+    private GenerationSource generationSource = GenerationSource.RULE_BASED;
+
+    @Column(name = "validation_report", columnDefinition = "TEXT")
+    private String validationReport;
+
     @Column(name = "version", nullable = false)
     @Builder.Default
     private Integer version = 1;

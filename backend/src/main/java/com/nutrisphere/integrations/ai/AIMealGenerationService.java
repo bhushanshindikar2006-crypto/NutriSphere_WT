@@ -47,6 +47,7 @@ public class AIMealGenerationService {
         private double targetFiberG;
         private List<LocalDate> targetDates;
         private List<String> recentMealNamesHistory; // For non-repetition context
+        private List<String> validationFeedback; // Post-generation validator failure feedback for retries
     }
 
     @Data
@@ -258,6 +259,13 @@ public class AIMealGenerationService {
             int limit = Math.min(ctx.getRecentMealNamesHistory().size(), 50);
             for (int i = 0; i < limit; i++) {
                 sb.append("  * ").append(ctx.getRecentMealNamesHistory().get(i)).append("\n");
+            }
+        }
+
+        if (ctx.getValidationFeedback() != null && !ctx.getValidationFeedback().isEmpty()) {
+            sb.append("\nPREVIOUS ATTEMPT FAILED CLINICAL VALIDATION — FIX ALL VIOLATIONS BELOW:\n");
+            for (String v : ctx.getValidationFeedback()) {
+                sb.append("  - ").append(v).append("\n");
             }
         }
 

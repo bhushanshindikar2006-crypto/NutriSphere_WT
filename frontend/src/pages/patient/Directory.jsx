@@ -228,7 +228,7 @@ export default function Directory() {
               }}
             >
               {isAssigned && (
-                <div style={{ position: "absolute", top: 0, right: 0, background: "var(--primary)", color: "#0f172a", fontWeight: 700, fontSize: "0.75rem", padding: "0.3rem 0.8rem", borderBottomLeftRadius: "8px" }}>
+                <div style={{ position: "absolute", top: 0, right: 0, background: "var(--primary)", color: "var(--ns-text)", fontWeight: 700, fontSize: "0.75rem", padding: "0.3rem 0.8rem", borderBottomLeftRadius: "8px" }}>
                   Assigned Doctor
                 </div>
               )}
@@ -362,7 +362,7 @@ export default function Directory() {
               }}
             >
               {isAssigned && (
-                <div style={{ position: "absolute", top: 0, right: 0, background: "var(--primary)", color: "#0f172a", fontWeight: 700, fontSize: "0.75rem", padding: "0.3rem 0.8rem", borderBottomLeftRadius: "8px" }}>
+                <div style={{ position: "absolute", top: 0, right: 0, background: "var(--primary)", color: "var(--ns-text)", fontWeight: 700, fontSize: "0.75rem", padding: "0.3rem 0.8rem", borderBottomLeftRadius: "8px" }}>
                   Assigned Dietitian
                 </div>
               )}
@@ -416,7 +416,7 @@ export default function Directory() {
                     <ShieldCheck size={16} /> Verified Dietetic License:
                   </div>
                   <code style={{ background: "rgba(0, 0, 0, 0.25)", padding: "0.2rem 0.4rem", borderRadius: "4px" }}>
-                    {diet.licenseNumber || "RD-CLIN-VERIFIED"}
+                    {diet.licenseNumber || "Pending"}
                   </code>
                 </div>
 
@@ -434,16 +434,12 @@ export default function Directory() {
                       <span>Experience: {diet.yearsExperience} Years Clinical Practice</span>
                     </div>
                   )}
-                  {/* Consultation Timings */}
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                    <Clock size={14} color="var(--primary)" />
-                    <span>Timings: Mon - Sat: 10:00 AM - 06:00 PM</span>
-                  </div>
-                  {/* Authorized Contact info */}
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                    <Mail size={14} color="var(--primary)" />
-                    <span>{diet.email || "dietetics.center@nutrisphere.org"}</span>
-                  </div>
+                  {diet.email && (
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                      <Mail size={14} color="var(--primary)" />
+                      <span>{diet.email}</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Achievements / Credentials */}

@@ -1,4 +1,6 @@
 package com.nutrisphere.hotel.category;
+import com.nutrisphere.exception.ForbiddenException;
+import com.nutrisphere.exception.ResourceNotFoundException;
 import com.nutrisphere.hotel.category.dto.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -17,6 +19,15 @@ public class CategoryService {
     }
     public List<CategoryResponse> getAll(Long hotelUserId) {
         return repo.findByHotelUserIdAndActiveTrue(hotelUserId).stream().map(this::toResponse).collect(Collectors.toList());
+    }
+    @Transactional
+    public void delete(Long id, Long hotelUserId) {
+        HotelCategory c = repo.findById(id).orElseThrow(() -> new ResourceNotFoundException("Category", id));
+        if (!c.getHotelUserId().equals(hotelUserId)) {
+            throw new ForbiddenException("Cannot delete another kitchen's category");
+        }
+        c.setActive(false);
+        repo.save(c);
     }
     private CategoryResponse toResponse(HotelCategory c) {
         CategoryResponse r = new CategoryResponse();

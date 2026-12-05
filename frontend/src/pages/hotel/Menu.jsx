@@ -9,13 +9,18 @@ export default function Menu() {
   const navigate = useNavigate();
   const [meals, setMeals] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
 
   const fetchMeals = async () => {
+    setLoading(true);
+    setError("");
     try {
       const res = await api.get("/hotel/meals");
       setMeals(res.data?.data || res.data || []);
-    } catch (_err) {
+    } catch (err) {
       setMeals([]);
+      setError(err.response?.data?.message || "Unable to load kitchen menu.");
     } finally {
       setLoading(false);
     }
@@ -27,25 +32,38 @@ export default function Menu() {
   }, []);
 
   const handleToggleAvailability = async (id, currentStatus) => {
+    setActionError("");
     try {
-      await api.put(`/hotel/meals/${id}/availability`, { isAvailable: !currentStatus });
+      const res = await api.put(`/hotel/meals/${id}/availability`, {
+        available: !currentStatus,
+        isAvailable: !currentStatus,
+      });
+      const updated = res.data?.data || res.data;
       setMeals((prev) =>
-        prev.map((m) => (m.id === id ? { ...m, isAvailable: !currentStatus } : m))
+        prev.map((m) =>
+          m.id === id
+            ? {
+                ...m,
+                ...(updated || {}),
+                available: updated?.available ?? updated?.isAvailable ?? !currentStatus,
+                isAvailable: updated?.isAvailable ?? updated?.available ?? !currentStatus,
+              }
+            : m
+        )
       );
-    } catch (_err) {
-      setMeals((prev) =>
-        prev.map((m) => (m.id === id ? { ...m, isAvailable: !currentStatus } : m))
-      );
+    } catch (err) {
+      setActionError(err.response?.data?.message || "Failed to update meal availability.");
     }
   };
 
   const handleDeleteMeal = async (id) => {
     if (!window.confirm("Are you sure you want to remove this meal from the menu?")) return;
+    setActionError("");
     try {
       await api.delete(`/hotel/meals/${id}`);
       setMeals((prev) => prev.filter((m) => m.id !== id));
-    } catch (_err) {
-      setMeals((prev) => prev.filter((m) => m.id !== id));
+    } catch (err) {
+      setActionError(err.response?.data?.message || "Failed to delete meal from menu.");
     }
   };
 
@@ -67,8 +85,21 @@ export default function Menu() {
         </button>
       </div>
 
+      {error && (
+        <div role="alert" style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", color: "#dc2626", padding: "0.75rem 1rem", borderRadius: "8px", fontSize: "0.875rem" }}>
+          {error}
+        </div>
+      )}
+      {actionError && (
+        <div role="alert" style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", color: "#dc2626", padding: "0.75rem 1rem", borderRadius: "8px", fontSize: "0.875rem" }}>
+          {actionError}
+        </div>
+      )}
+
       <div style={{ display: "grid", gap: "1rem" }}>
-        {meals.map((meal) => (
+        {meals.map((meal) => {
+          const isAvail = meal.isAvailable ?? meal.available ?? false;
+          return (
           <div
             key={meal.id}
             className="glass-panel"
@@ -98,12 +129,12 @@ export default function Menu() {
 
             <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
               <button
-                onClick={() => handleToggleAvailability(meal.id, meal.isAvailable)}
-                className={`btn btn-sm ${meal.isAvailable ? "btn-outline" : "btn-primary"}`}
+                onClick={() => handleToggleAvailability(meal.id, isAvail)}
+                className={`btn btn-sm ${isAvail ? "btn-outline" : "btn-primary"}`}
                 style={{ fontSize: "0.8rem", display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
               >
-                {meal.isAvailable ? <CheckCircle2 size={14} color="#10B981" /> : <XCircle size={14} />}
-                {meal.isAvailable ? "In Stock" : "Mark Available"}
+                {isAvail ? <CheckCircle2 size={14} color="#10B981" /> : <XCircle size={14} />}
+                {isAvail ? "In Stock" : "Mark Available"}
               </button>
 
               <button
@@ -125,7 +156,8 @@ export default function Menu() {
               </button>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

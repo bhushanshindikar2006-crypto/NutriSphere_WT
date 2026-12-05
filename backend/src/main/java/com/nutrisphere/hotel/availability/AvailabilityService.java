@@ -1,6 +1,11 @@
 package com.nutrisphere.hotel.availability;
+import com.nutrisphere.exception.ForbiddenException;
+import com.nutrisphere.exception.ResourceNotFoundException;
 import com.nutrisphere.hotel.availability.dto.*;
+import com.nutrisphere.hotel.menu.HotelMeal;
+import com.nutrisphere.hotel.menu.HotelMealRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -8,8 +13,18 @@ import java.util.stream.Collectors;
 @Service @RequiredArgsConstructor
 public class AvailabilityService {
     private final AvailabilityRepository repo;
+    @Autowired(required = false)
+    private HotelMealRepository mealRepo;
+
     @Transactional
     public AvailabilityResponse setAvailability(Long hotelUserId, AvailabilityRequest req) {
+        if (req.getMealId() != null && mealRepo != null) {
+            HotelMeal meal = mealRepo.findById(req.getMealId())
+                .orElseThrow(() -> new ResourceNotFoundException("Meal", req.getMealId()));
+            if (!meal.getHotelUserId().equals(hotelUserId)) {
+                throw new ForbiddenException("Cannot configure availability for another kitchen's meal");
+            }
+        }
         HotelAvailability a = HotelAvailability.builder()
             .mealId(req.getMealId()).hotelUserId(hotelUserId)
             .dayOfWeek(req.getDayOfWeek()).startTime(req.getStartTime())
