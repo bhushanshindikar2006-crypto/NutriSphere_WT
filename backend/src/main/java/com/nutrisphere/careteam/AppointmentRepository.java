@@ -15,5 +15,12 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     List<Appointment> findByPatientUserIdAndStatusOrderByAppointmentDateAsc(Long patientUserId, String status);
 
     long countByPatientUserIdAndStatus(Long patientUserId, String status);
+
+    List<Appointment> findByClinicianUserIdAndAppointmentDateBetweenAndStatusNot(
+        Long clinicianUserId,
+        java.time.LocalDateTime start,
+        java.time.LocalDateTime end,
+        String excludedStatus
+    );
 }
 

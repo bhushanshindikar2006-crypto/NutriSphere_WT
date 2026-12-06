@@ -20,4 +20,7 @@ public class HotelMeal extends BaseEntity {
     @Column(name = "preparation_time_min") private Integer preparationTimeMin;
     @Column(name = "image_url") private String imageUrl;
     @Column(name = "is_available") @Builder.Default private boolean available = true;
+    @Column(name = "verified_nutrition", nullable = false) @Builder.Default private boolean verifiedNutrition = false;
+    @Column(name = "nutrition_source", length = 60) private String nutritionSource;
+    @Column(name = "ingredients_json", columnDefinition = "TEXT") private String ingredientsJson;
 }

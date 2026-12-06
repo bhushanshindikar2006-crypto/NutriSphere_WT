@@ -81,6 +81,17 @@ public class User extends BaseEntity {
     @Builder.Default
     private boolean anonymized = false;
 
+    @Column(name = "token_version", nullable = false)
+    @Builder.Default
+    private int tokenVersion = 0;
+
+    @JsonIgnore
+    @Column(name = "last_totp_bucket")
+    private Long lastTotpBucket;
+
+    @Column(name = "preferences_json", columnDefinition = "TEXT")
+    private String preferencesJson;
+
     public String getFullName() {
         return firstName + " " + lastName;
     }

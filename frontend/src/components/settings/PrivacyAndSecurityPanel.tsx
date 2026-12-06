@@ -43,6 +43,7 @@ export default function PrivacyAndSecurityPanel({
   const [exporting, setExporting] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [dpdpError, setDpdpError] = useState("");
 
   // TOTP 2FA (Clinical/Admin)
   const [totpEnabled, setTotpEnabled] = useState(false);
@@ -90,6 +91,7 @@ export default function PrivacyAndSecurityPanel({
 
   const handleDpdpExport = async () => {
     setExporting(true);
+    setDpdpError("");
     try {
       const res = await api.get("/privacy/export");
       const blob = new Blob([JSON.stringify(res.data?.data || res.data, null, 2)], {
@@ -101,6 +103,8 @@ export default function PrivacyAndSecurityPanel({
       a.download = `nutrisphere-dpdp-export-${new Date().toISOString().split("T")[0]}.json`;
       a.click();
       URL.revokeObjectURL(url);
+    } catch (err: any) {
+      setDpdpError(err?.response?.data?.message || "Failed to generate DPDP personal data export.");
     } finally {
       setExporting(false);
     }
@@ -109,9 +113,12 @@ export default function PrivacyAndSecurityPanel({
   const handleDpdpDelete = async () => {
     if (deleteConfirmText.trim().toUpperCase() !== "DELETE") return;
     setDeleting(true);
+    setDpdpError("");
     try {
       await api.delete("/privacy/account", { data: { reason: "DPDP Act 2023 User Request" } });
       if (onAccountDeleted) onAccountDeleted();
+    } catch (err: any) {
+      setDpdpError(err?.response?.data?.message || "Failed to erase account data. Please try again.");
     } finally {
       setDeleting(false);
     }
@@ -310,6 +317,12 @@ export default function PrivacyAndSecurityPanel({
         <p className="text-muted" style={{ margin: "0 0 1rem 0", fontSize: "0.84rem" }}>
           Exercise your right to obtain a portable copy of your health &amp; nutrition records or permanently erase personal identifiers.
         </p>
+
+        {dpdpError && (
+          <div role="alert" className="ns-alert ns-alert-danger" style={{ marginBottom: "1rem" }}>
+            <AlertTriangle size={15} aria-hidden="true" /> <span>{dpdpError}</span>
+          </div>
+        )}
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1.25rem" }}>
           <button type="button" className="btn btn-outline" disabled={exporting} onClick={handleDpdpExport}>

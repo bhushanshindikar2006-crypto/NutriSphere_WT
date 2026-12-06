@@ -10,5 +10,6 @@ public class RealityScoreResult {
     private Map<String, Double> dimensionScores;
     private String explanation;
     private String interpretation;
+    private Boolean insufficientData;
     private List<String> recommendations;
 }

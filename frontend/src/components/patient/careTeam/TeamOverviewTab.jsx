@@ -10,7 +10,7 @@ import {
   Lock
 } from "lucide-react";
 import Card from "../../common/Card";
-export default function TeamOverviewTab({ openChatWith, activeTab, overview, setShowBookModal, setBookForm, assignedDoc, assignedDiet }) {
+export default function TeamOverviewTab({ openChatWith, activeTab, setShowBookModal, setBookForm, assignedDoc, assignedDiet }) {
   return (
     <>
       {/* ========================================================================= */}

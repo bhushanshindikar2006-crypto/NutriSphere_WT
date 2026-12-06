@@ -153,10 +153,7 @@ export default function Menu() {
               fontSize: "0.76rem",
               fontWeight: 700
             }}>
-              🟢 Live Kitchen Active • BKC Mumbai
-            </span>
-            <span style={{ fontSize: "0.82rem", color: "#fef3c7" }}>
-              ★ 4.9 Rating (1,240+ Delivered Patients)
+              Verified Partner Kitchens
             </span>
           </div>
 
@@ -170,15 +167,15 @@ export default function Menu() {
           <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap", fontSize: "0.86rem", color: "#f5f5f4" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
               <Clock size={16} color="#fbbf24" />
-              <span>Prep & Delivery: <strong>20-35 Mins IST</strong></span>
+              <span>Order status tracked live in <strong>My Orders</strong></span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
               <ShieldCheck size={16} color="#34d399" />
-              <span>License: <strong>FSSAI-LIC-11524999000123</strong></span>
+              <span>Kitchen FSSAI &amp; hygiene details shown in <strong>Kitchen Profile</strong></span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
               <CheckCircle2 size={16} color="#fbbf24" />
-              <span>Delivery Fee: <strong>₹40 (Flat across Mumbai)</strong></span>
+              <span>Allergen safety &amp; macros listed per dish</span>
             </div>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { FileText, Upload } from "lucide-react";
+import { FileText, Upload, TrendingUp } from "lucide-react";
 import Card from "../../common/Card";
 import StatusBadge from "../../common/StatusBadge";
 import EmptyState from "../../common/EmptyState";
@@ -7,6 +7,7 @@ import LabExtractionConfirmPanel from "../../medical/LabExtractionConfirmPanel";
 export default function LabReportsTab({
   patientUserId,
   reports = [],
+  longitudinal = null,
   showUploadModal,
   setShowUploadModal,
   onRefresh,
@@ -14,6 +15,48 @@ export default function LabReportsTab({
 }) {
   return (
     <div style={{ display: "grid", gap: "1.5rem" }}>
+      {longitudinal?.comparisons && longitudinal.comparisons.length > 0 && (
+        <Card style={{ padding: "1.25rem", background: "var(--ns-surface)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.85rem" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+              <TrendingUp size={18} color="var(--primary)" />
+              <h3 style={{ margin: 0, fontSize: "1.08rem", fontWeight: 700 }}>Longitudinal Biomarker Comparison</h3>
+            </div>
+            <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+              {longitudinal.previousReportDate || "Earlier"} vs {longitudinal.latestReportDate || "Latest"}
+            </span>
+          </div>
+          <div style={{ overflowX: "auto", border: "1px solid var(--border-color)", borderRadius: "8px" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem" }}>
+              <thead>
+                <tr style={{ background: "var(--ns-bg-subtle)", textAlign: "left", color: "var(--text-muted)" }}>
+                  <th style={{ padding: "0.5rem 0.75rem" }}>Biomarker</th>
+                  <th style={{ padding: "0.5rem 0.75rem" }}>Previous</th>
+                  <th style={{ padding: "0.5rem 0.75rem" }}>Latest</th>
+                  <th style={{ padding: "0.5rem 0.75rem" }}>Reference</th>
+                  <th style={{ padding: "0.5rem 0.75rem" }}>Trend</th>
+                </tr>
+              </thead>
+              <tbody>
+                {longitudinal.comparisons.map((c, idx) => (
+                  <tr key={`${c.parameterName}-${idx}`} style={{ borderBottom: "1px solid var(--ns-border-subtle)" }}>
+                    <td style={{ padding: "0.5rem 0.75rem", fontWeight: 600 }}>{c.parameterName}</td>
+                    <td style={{ padding: "0.5rem 0.75rem" }}>{c.previousValue || "—"} {c.unit || ""}</td>
+                    <td style={{ padding: "0.5rem 0.75rem", fontWeight: 700, color: "var(--primary)" }}>{c.latestValue || "—"} {c.unit || ""}</td>
+                    <td style={{ padding: "0.5rem 0.75rem", color: "var(--text-muted)" }}>{c.normalRange || "—"}</td>
+                    <td style={{ padding: "0.5rem 0.75rem" }}><StatusBadge status={c.changeStatus || "STABLE"} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {longitudinal.clinicalDisclaimer && (
+            <p style={{ margin: "0.75rem 0 0 0", fontSize: "0.76rem", color: "var(--text-muted)" }}>
+              {longitudinal.clinicalDisclaimer}
+            </p>
+          )}
+        </Card>
+      )}
       {reports.length === 0 ? (
         <Card style={{ padding: "3rem 1.5rem" }}>
           <EmptyState

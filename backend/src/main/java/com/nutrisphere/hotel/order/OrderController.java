@@ -12,6 +12,9 @@ public class OrderController {
     private final OrderService orderService;
     private final SecurityUtils securityUtils;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private OrderStatusService orderStatusService;
+
     @PostMapping
     @PreAuthorize("hasRole('PATIENT')")
     public ApiResponse<OrderResponse> placeOrder(@Valid @RequestBody OrderRequest req) {
@@ -19,8 +22,11 @@ public class OrderController {
     }
 
     @GetMapping
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('PATIENT', 'HOTEL', 'ADMIN')")
     public ApiResponse<List<OrderResponse>> getOrders() {
+        if (securityUtils.hasRole("ADMIN")) {
+            return ApiResponse.success(orderService.getAllOrders());
+        }
         if (securityUtils.hasRole("HOTEL")) {
             return ApiResponse.success(orderService.getHotelOrders(securityUtils.getCurrentUserId()));
         }
@@ -50,6 +56,15 @@ public class OrderController {
     public ApiResponse<OrderResponse> updateStatus(@PathVariable Long id,
             @RequestBody OrderStatusRequest req) {
         return ApiResponse.success(orderService.updateStatus(id, securityUtils.getCurrentUserId(), req));
+    }
+
+    @GetMapping("/{id}/history")
+    @PreAuthorize("hasAnyRole('PATIENT', 'HOTEL', 'ADMIN')")
+    public ApiResponse<List<OrderHistoryResponse>> getOrderHistory(@PathVariable Long id) {
+        if (!securityUtils.hasRole("ADMIN")) {
+            orderService.getById(id, securityUtils.getCurrentUserId());
+        }
+        return ApiResponse.success(orderStatusService != null ? orderStatusService.getHistory(id) : List.of());
     }
 
     @PostMapping("/{id}/cancel")

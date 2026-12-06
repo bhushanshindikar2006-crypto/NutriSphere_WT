@@ -170,6 +170,9 @@ export default function Measurements() {
       {/* Measurements Table */}
       <div className="glass-panel" style={{ padding: "1.5rem", borderRadius: "var(--radius-lg)" }}>
         <h4 style={{ margin: "0 0 1rem 0" }}>Historical Biometric Records</h4>
+        {loading ? (
+          <p className="text-muted">Loading biometric records...</p>
+        ) : (
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.9rem" }}>
             <thead>
@@ -203,6 +206,7 @@ export default function Measurements() {
             </tbody>
           </table>
         </div>
+        )}
       </div>
     </div>
   );

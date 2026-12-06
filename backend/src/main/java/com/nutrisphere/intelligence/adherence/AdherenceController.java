@@ -58,11 +58,13 @@ public class AdherenceController {
     }
 
     @PutMapping("/{id}/resolve")
-    public ApiResponse<String> resolveBarrier(@PathVariable Long id) {
+    public ApiResponse<AdherenceBarrier> resolveBarrier(
+            @PathVariable Long id,
+            @RequestParam(required = false) String notes) {
         AdherenceBarrier barrier = adherenceService.getBarrier(id);
         securityUtils.assertPatientAccess(barrier.getPatientUserId());
-        adherenceService.resolveBarrier(id);
-        return ApiResponse.success("Barrier resolved successfully", null);
+        AdherenceBarrier resolved = adherenceService.resolveBarrier(id, securityUtils.getCurrentUserId(), notes);
+        return ApiResponse.success("Barrier resolved successfully", resolved);
     }
 
     @Data

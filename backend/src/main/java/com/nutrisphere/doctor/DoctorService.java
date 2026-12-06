@@ -59,6 +59,7 @@ public class DoctorService {
 
     public DoctorProfileResponse getDoctorById(Long doctorUserId) {
         DoctorProfile p = doctorRepository.findByUserId(doctorUserId)
+            .filter(d -> d.getUser() == null || d.getUser().getStatus() == com.nutrisphere.common.enums.Status.ACTIVE)
             .orElseThrow(() -> new ResourceNotFoundException("Doctor", doctorUserId));
         return doctorMapper.toResponse(p);
     }

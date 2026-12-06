@@ -44,7 +44,7 @@ public class FileStorageService {
         }
 
         try {
-            String ext = getExtension(file.getOriginalFilename());
+            String ext = validationService.extensionForContentType(file.getContentType());
             String stored = UUID.randomUUID() + ext;
             Path dir = Paths.get(uploadDir).toAbsolutePath().normalize().resolve(category).normalize();
 
@@ -96,7 +96,7 @@ public class FileStorageService {
     public FileUploadResponse storeLicense(MultipartFile file) {
         validationService.validateLicenseFile(file);
         try {
-            String ext = getExtension(file.getOriginalFilename());
+            String ext = validationService.extensionForContentType(file.getContentType());
             String stored = UUID.randomUUID() + ext;
             Path dir = Paths.get(uploadDir).toAbsolutePath().normalize().resolve("licenses").normalize();
 
@@ -222,7 +222,7 @@ public class FileStorageService {
             case "LABORATORY_REPORT", "LAB_REPORT" -> laboratoryReportRepository.findById(entityId)
                 .orElseThrow(() -> new ResourceNotFoundException("LaboratoryReport", entityId))
                 .getPatientUserId();
-            default -> null;
+            default -> throw new ForbiddenException("Unrecognized clinical entity type for file upload");
         };
 
         if (patientUserId != null) {
@@ -243,7 +243,7 @@ public class FileStorageService {
             case "LABORATORY_REPORT", "LAB_REPORT" -> laboratoryReportRepository.findById(entityId)
                 .orElseThrow(() -> new ResourceNotFoundException("LaboratoryReport", entityId))
                 .getPatientUserId();
-            default -> null;
+            default -> throw new ForbiddenException("Unrecognized clinical entity type for file upload");
         };
 
         if (patientUserId == null) {

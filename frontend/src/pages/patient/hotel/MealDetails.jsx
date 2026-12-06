@@ -86,9 +86,11 @@ export default function MealDetails() {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1.5rem" }}>
-          <ShieldCheck size={20} color="#10B981" />
-          <span style={{ fontSize: "0.85rem", color: "#10B981" }}>
-            Certified Compliant with your Dietitian-prescribed nutritional plan.
+          <ShieldCheck size={20} color={meal.verifiedNutrition ? "#10B981" : "var(--text-muted)"} />
+          <span style={{ fontSize: "0.85rem", color: meal.verifiedNutrition ? "#10B981" : "var(--text-muted)" }}>
+            {meal.verifiedNutrition
+              ? `Nutrition verified (${meal.nutritionSource || "IFCT-2017 Reference"})`
+              : "Nutrition values supplied by partner kitchen — verify alignment with your prescribed diet plan."}
           </span>
         </div>
 

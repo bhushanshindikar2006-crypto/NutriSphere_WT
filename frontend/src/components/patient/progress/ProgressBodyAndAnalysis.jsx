@@ -8,16 +8,11 @@ import {
 import Card from "../../common/Card";
 import EmptyState from "../../common/EmptyState";
 const MACRO_COLORS = { protein: "#0284c7", carbs: "#0ea5e9", fat: "#6366f1", fiber: "#10b981" };
-const PIE_COLORS = ["#0284c7", "#0ea5e9", "#6366f1"];
 
 export default function ProgressBodyAndAnalysis({
-  todayStr, periodPreset, startDate, setStartDate, endDate, setEndDate, analytics, loading, error, refreshing,
-  calorieView, setCalorieView, selectedMacro, setSelectedMacro, adherenceTrendView, setAdherenceTrendView,
-  hydrationView, setHydrationView, showWeightHistory, setShowWeightHistory, selectedHeatmapDay, setSelectedHeatmapDay,
-  weightModalOpen, setWeightModalOpen, editingWeightId, setEditingWeightId, weightForm, setWeightForm, submittingWeight,
-  waterModalOpen, setWaterModalOpen, waterForm, setWaterForm, submittingWater, deleteConfirmId, setDeleteConfirmId, deletingWeight,
-  handleSelectPreset, loadAnalytics, handleSaveWeight, handleOpenEditWeight, handleDeleteWeight, handleSaveWater,
-  calorieTrendData, macroTrendData, hydrationTrendData, activityTrendData, macroPieData, weightTrendData
+  todayStr, analytics, hydrationView, setHydrationView, showWeightHistory, setShowWeightHistory,
+  setWeightModalOpen, setEditingWeightId, setWeightForm, setWaterModalOpen, setWaterForm,
+  setDeleteConfirmId, handleOpenEditWeight, hydrationTrendData, weightTrendData
 }) {
   return (
     <>
@@ -413,7 +408,11 @@ export default function ProgressBodyAndAnalysis({
             )}
           </div>
           <div style={{ marginTop: "0.5rem", paddingTop: "0.45rem", borderTop: "1px solid #f8fafc", fontSize: "0.75rem", color: "var(--text-muted)", display: "flex", justifyContent: "space-between" }}>
-            <span>RDA Targets: Iron 19 mg, Calcium 1,000 mg</span>
+            <span>
+              {analytics?.micronutrients?.ironTargetMg != null || analytics?.micronutrients?.calciumTargetMg != null
+                ? `RDA Targets: Iron ${analytics?.micronutrients?.ironTargetMg ?? "—"} mg, Calcium ${analytics?.micronutrients?.calciumTargetMg ?? "—"} mg`
+                : "ICMR-NIN 2020 age & sex-adjusted RDA targets"}
+            </span>
             <span>Blue: Fe | Light Blue: Ca</span>
           </div>
         </Card>
@@ -434,30 +433,30 @@ export default function ProgressBodyAndAnalysis({
               {[
                 {
                   label: "Protein",
-                  actual: analytics?.macroDistribution?.avgProteinG || 0,
-                  target: analytics?.macroDistribution?.targetProteinG || 75,
-                  pct: analytics?.macroDistribution?.proteinTargetAchievedPercent || 0,
+                  actual: analytics?.macroDistribution?.avgProteinG,
+                  target: analytics?.macroDistribution?.targetProteinG,
+                  pct: analytics?.macroDistribution?.proteinTargetAchievedPercent,
                   color: MACRO_COLORS.protein
                 },
                 {
                   label: "Carbohydrates",
-                  actual: analytics?.macroDistribution?.avgCarbsG || 0,
-                  target: analytics?.macroDistribution?.targetCarbsG || 250,
-                  pct: analytics?.macroDistribution?.carbsTargetAchievedPercent || 0,
+                  actual: analytics?.macroDistribution?.avgCarbsG,
+                  target: analytics?.macroDistribution?.targetCarbsG,
+                  pct: analytics?.macroDistribution?.carbsTargetAchievedPercent,
                   color: MACRO_COLORS.carbs
                 },
                 {
                   label: "Fats",
-                  actual: analytics?.macroDistribution?.avgFatG || 0,
-                  target: analytics?.macroDistribution?.targetFatG || 55,
-                  pct: analytics?.macroDistribution?.fatTargetAchievedPercent || 0,
+                  actual: analytics?.macroDistribution?.avgFatG,
+                  target: analytics?.macroDistribution?.targetFatG,
+                  pct: analytics?.macroDistribution?.fatTargetAchievedPercent,
                   color: MACRO_COLORS.fat
                 },
                 {
                   label: "Dietary Fibre",
-                  actual: analytics?.macroDistribution?.avgFiberG || 0,
-                  target: analytics?.macroDistribution?.targetFiberG || 30,
-                  pct: analytics?.macroDistribution?.fiberTargetAchievedPercent || 0,
+                  actual: analytics?.macroDistribution?.avgFiberG,
+                  target: analytics?.macroDistribution?.targetFiberG,
+                  pct: analytics?.macroDistribution?.fiberTargetAchievedPercent,
                   color: MACRO_COLORS.fiber
                 }
               ].map((row) => (
@@ -465,15 +464,15 @@ export default function ProgressBodyAndAnalysis({
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.3rem" }}>
                     <span style={{ fontWeight: 700, fontSize: "0.85rem", color: "var(--text-main)" }}>{row.label}</span>
                     <span style={{ fontWeight: 800, fontSize: "0.85rem", color: "var(--primary, #0284c7)" }}>
-                      {row.pct}% <span style={{ fontSize: "0.72rem", fontWeight: 500, color: "var(--text-muted)" }}>of target</span>
+                      {row.pct != null ? `${row.pct}%` : "—"} <span style={{ fontSize: "0.72rem", fontWeight: 500, color: "var(--text-muted)" }}>of target</span>
                     </span>
                   </div>
                   <div style={{ width: "100%", height: "6px", background: "#e2e8f0", borderRadius: "9999px", overflow: "hidden", marginBottom: "0.35rem" }}>
-                    <div style={{ width: `${Math.min(row.pct, 100)}%`, height: "100%", background: row.color, borderRadius: "9999px" }} />
+                    <div style={{ width: `${Math.min(row.pct || 0, 100)}%`, height: "100%", background: row.color, borderRadius: "9999px" }} />
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.74rem", color: "var(--text-muted)" }}>
-                    <span>Daily Avg: <strong style={{ color: "var(--text-main)" }}>{row.actual}g</strong></span>
-                    <span>Prescribed: <strong style={{ color: "var(--text-main)" }}>{row.target}g</strong></span>
+                    <span>Daily Avg: <strong style={{ color: "var(--text-main)" }}>{row.actual != null ? `${row.actual}g` : "—"}</strong></span>
+                    <span>Prescribed: <strong style={{ color: "var(--text-main)" }}>{row.target != null ? `${row.target}g` : "Not set"}</strong></span>
                   </div>
                 </div>
               ))}

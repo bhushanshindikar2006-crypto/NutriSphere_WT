@@ -22,9 +22,15 @@ public class AIRecommendationService {
     private final AIContextBuilder contextBuilder;
     private final ObjectMapper objectMapper;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.privacy.PrivacyConsentService privacyConsentService;
+
     public AIRecommendationResponse getRecommendations(AIRecommendationRequest req) {
         if (req.getPatientUserId() == null) {
             throw new IllegalArgumentException("patientUserId is required");
+        }
+        if (privacyConsentService != null) {
+            privacyConsentService.assertAiProcessingAllowed(req.getPatientUserId());
         }
 
         String context = contextBuilder.buildContextForPatient(req.getPatientUserId());

@@ -76,15 +76,18 @@ public class RequirementCalculator {
         }
         targetCal = Math.max(1200.0, Math.min(4200.0, targetCal));
 
-        // 4. Clinical Context Flags
+        // 4. Clinical Context Flags (from both diagnosed condition list AND confirmed lab abnormalities)
         List<String> conditions = req.getConditions() != null ? req.getConditions() : new ArrayList<>();
         List<String> deficiencies = req.getDeficiencies() != null ? req.getDeficiencies() : new ArrayList<>();
 
-        boolean hasDiabetes = conditions.stream().anyMatch(c -> c.toLowerCase().contains("diabetes") || c.toLowerCase().contains("glucose"));
+        boolean hasDiabetes = conditions.stream().anyMatch(c -> c.toLowerCase().contains("diabetes") || c.toLowerCase().contains("glucose") || c.toLowerCase().contains("hba1c"))
+            || deficiencies.stream().anyMatch(d -> d.toLowerCase().contains("glucose") || d.toLowerCase().contains("hba1c"));
         boolean hasPcos = conditions.stream().anyMatch(c -> c.toLowerCase().contains("pcos") || c.toLowerCase().contains("pcod"));
         boolean hasHypertension = conditions.stream().anyMatch(c -> c.toLowerCase().contains("hypertension") || c.toLowerCase().contains("blood pressure"));
-        boolean hasCkd = conditions.stream().anyMatch(c -> c.toLowerCase().contains("ckd") || c.toLowerCase().contains("kidney") || c.toLowerCase().contains("renal"));
-        boolean hasHyperlipidemia = conditions.stream().anyMatch(c -> c.toLowerCase().contains("cholesterol") || c.toLowerCase().contains("lipid") || c.toLowerCase().contains("ldl"));
+        boolean hasCkd = conditions.stream().anyMatch(c -> c.toLowerCase().contains("ckd") || c.toLowerCase().contains("kidney") || c.toLowerCase().contains("renal") || c.toLowerCase().contains("creatinine"))
+            || deficiencies.stream().anyMatch(d -> d.toLowerCase().contains("creatinine") || d.toLowerCase().contains("egfr"));
+        boolean hasHyperlipidemia = conditions.stream().anyMatch(c -> c.toLowerCase().contains("cholesterol") || c.toLowerCase().contains("lipid") || c.toLowerCase().contains("ldl"))
+            || deficiencies.stream().anyMatch(d -> d.toLowerCase().contains("ldl") || d.toLowerCase().contains("cholesterol") || d.toLowerCase().contains("triglyceride"));
 
         boolean hasVitDDeficiency = deficiencies.stream().anyMatch(d -> d.toLowerCase().contains("vitamin d") || d.toLowerCase().contains("25-oh"));
         boolean hasB12Deficiency = deficiencies.stream().anyMatch(d -> d.toLowerCase().contains("b12") || d.toLowerCase().contains("cobalamin"));
@@ -115,7 +118,31 @@ public class RequirementCalculator {
         double mufaG = Math.round((fatG * 0.50) * 10.0) / 10.0;
         double pufaG = Math.round((fatG * 0.28) * 10.0) / 10.0;
 
-        double remainingCalories = Math.max(400.0, targetCal - proteinCalories - fatCalories);
+        double remainingCalories = targetCal - proteinCalories - fatCalories;
+        List<String> clinicalAssumptions = new ArrayList<>();
+        clinicalAssumptions.add("Energy model: " + (useHarrisBenedict ? "Harris-Benedict" : "Mifflin-St Jeor") + " (BMR * activity factor " + actMult + ").");
+        clinicalAssumptions.add("Micronutrient baseline row: " + icmrReferenceService.getVersion() + " [" + refRow.getRowId() + ", " + refRow.getLifeStage() + "].");
+        if (req.getGender() == Gender.OTHER) {
+            clinicalAssumptions.add("Sex recorded as OTHER: adult female BMR equation (-161) and ICMR reference row applied; clinician confirmation recommended.");
+        }
+        if (("PREGNANCY".equalsIgnoreCase(refRow.getLifeStage()) || (refRow.getLifeStage() != null && refRow.getLifeStage().startsWith("LACTATION")))
+                && goal.contains("LOSS")) {
+            clinicalAssumptions.add("WARNING: Weight-loss deficit requested alongside pregnancy/lactation; verify caloric adequacy clinically.");
+        }
+        if (hasCkd) {
+            clinicalAssumptions.add("CKD renal protocol: protein capped at 0.8 g/kg; potassium <= 2200 mg, phosphorus <= 700 mg. Individualize fluid target by urine output/eGFR.");
+        }
+        if (remainingCalories < 400.0) {
+            // Rebalance fat down toward minimum 15% kcal so macro calories still respect targetCal cleanly
+            double maxFatCal = Math.max(targetCal * 0.15, targetCal - proteinCalories - 400.0);
+            fatCalories = Math.max(0.0, Math.min(fatCalories, maxFatCal));
+            fatG = Math.round((fatCalories / 9.0) * 10.0) / 10.0;
+            satFatMax = Math.round(((targetCal * (hasHyperlipidemia ? 0.06 : 0.08)) / 9.0) * 10.0) / 10.0;
+            mufaG = Math.round((fatG * 0.50) * 10.0) / 10.0;
+            pufaG = Math.round((fatG * 0.28) * 10.0) / 10.0;
+            remainingCalories = Math.max(400.0, targetCal - proteinCalories - fatCalories);
+            clinicalAssumptions.add("Minimum 100g/day carbohydrate floor retained; dietary fat scaled within 15%-26% to preserve energy ceiling.");
+        }
         double carbsG = Math.round((remainingCalories / 4.0) * 10.0) / 10.0;
 
         double fiberG = (hasDiabetes || hasPcos || hasHyperlipidemia)
@@ -235,6 +262,7 @@ public class RequirementCalculator {
         resp.setIdentifiedDeficiencies(deficiencies);
         resp.setDataGaps(dataGaps);
         resp.setAbnormalFlags(abnormalFlags);
+        resp.setClinicalAssumptions(clinicalAssumptions);
         resp.setRequiresDietitianApproval(true);
         return resp;
     }

@@ -80,21 +80,21 @@ export default function Home() {
             </Link>
           </div>
 
-          {/* Metrics Social Proof */}
+          {/* Platform Architecture Highlights */}
           <div className="hero-metrics-row">
             <div className="metric-item">
               <div className="metric-number">
-                4.9 <span className="metric-star">★</span>
+                ICMR-NIN
               </div>
               <div className="metric-label">
-                Average platform specialist rating.
+                2020 reference standards &amp; IFCT-2017 Indian food composition data.
               </div>
             </div>
 
             <div className="metric-item">
-              <div className="metric-number">HHS</div>
+              <div className="metric-number">DPDP</div>
               <div className="metric-label">
-                All government licenses and certificates.
+                Consent-gated clinical workflows with mandatory dietitian approval.
               </div>
             </div>
 

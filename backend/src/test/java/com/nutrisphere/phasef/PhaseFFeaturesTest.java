@@ -211,7 +211,7 @@ class PhaseFFeaturesTest {
         User u = User.builder().email("p7@nutri.in").firstName("Amit").lastName("K").role(Role.PATIENT).status(Status.ACTIVE).build();
         u.setId(7L);
         PatientProfile prof = PatientProfile.builder().user(u).build();
-        when(patientRepo.findAll()).thenReturn(List.of(prof));
+        when(patientRepo.findByUserStatusAndUserAnonymizedFalse(Status.ACTIVE)).thenReturn(List.of(prof));
         when(cfgRepo.findById(anyString())).thenReturn(Optional.empty());
         when(planRepo.findByPatientUserIdAndStatusOrderByCreatedAtDesc(7L, DietPlanStatus.APPROVED)).thenReturn(List.of());
         when(labRepo.findByPatientUserIdOrderByReportDateDesc(7L)).thenReturn(List.of());

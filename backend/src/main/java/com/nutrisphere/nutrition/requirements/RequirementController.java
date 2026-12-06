@@ -31,7 +31,7 @@ public class RequirementController {
 
     @PostMapping
     @PreAuthorize("hasRole('DIETITIAN')")
-    public ApiResponse<RequirementResponse> save(@RequestBody RequirementRequest req) {
+    public ApiResponse<RequirementResponse> save(@Valid @RequestBody RequirementRequest req) {
         securityUtils.assertPatientAccess(req.getPatientUserId());
         return ApiResponse.success(requirementService.save(securityUtils.getCurrentUserId(), req));
     }

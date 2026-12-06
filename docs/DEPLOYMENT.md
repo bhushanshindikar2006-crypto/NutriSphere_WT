@@ -2,8 +2,8 @@
 
 ## 1. Prerequisites & Stack Versions
 - **Java**: OpenJDK 17 (Spring Boot `3.3.4`, Maven Wrapper `mvnw`)
-- **Database**: MySQL `8.0` with Flyway schema migrations (`V1` through `V22`)
-- **Frontend**: Node.js `22+`, React `19.2.8`, Vite `8.3.x`, TypeScript `5+` (hybrid JSX/TSX with `allowJs: true`)
+- **Database**: MySQL `8.0+` with Flyway schema migrations (`V1` through `V24`)
+- **Frontend**: Node.js `22+`, React `19.2.8`, Vite `8.x`, TypeScript `5+` (hybrid JSX/TSX with `allowJs: true`)
 - **Optional OCR / AI**:
   - Tesseract OCR native library + English `eng.traineddata` (`TESSDATA_PREFIX`) for scanned PDFs and lab images
   - OpenAI-compatible chat endpoint (`OPENAI_API_KEY` / `AI_ENABLED=true|false`) — optional; the platform safely falls back to the deterministic Rule-Based diet planner and manual lab value confirmation whenever disabled or unconfigured.
@@ -42,7 +42,7 @@ app.security.rate-limit.auth-per-minute=60
 Production services are defined in [`deployment/docker-compose.prod.yml`](../deployment/docker-compose.prod.yml):
 - **`mysqldb`**: MySQL `8.0` with healthcheck (`mysqladmin ping`) and persistent volume `prod_mysql_data`.
 - **`backend`**: Spring Boot fat JAR via [`deployment/Dockerfile.backend`](Dockerfile.backend) running with `SPRING_PROFILES_ACTIVE=prod`, structured JSON console logging (`reqId` MDC correlation), and `/actuator/health` enabled.
-- **`frontend`**: Multi-stage Node build served via Nginx ([`deployment/nginx.conf`](nginx.conf)) exposing ports `80` / `443`.
+- **`frontend`**: Multi-stage Node build served via Nginx ([`deployment/nginx.conf`](nginx.conf)) exposing port `80`.
 
 Start and verify the stack:
 ```bash

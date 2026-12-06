@@ -1,21 +1,17 @@
-import { useState, useContext } from "react";
+import { useState, useContext, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../../context/AuthContext";
-import { 
-  User, 
-  Settings as SettingsIcon, 
-  Lock, 
-  Bell, 
-  Edit3, 
-  ShieldCheck, 
-  CheckCircle2, 
-  AlertCircle, 
+import {
+  User,
+  Settings as SettingsIcon,
+  Bell,
+  Edit3,
+  AlertCircle,
   LogOut,
-  Eye,
-  EyeOff
 } from "lucide-react";
-import { changePassword } from "../../services/userService";
+import { getPreferences, updatePreferences } from "../../services/userService";
 import { useTranslation } from "react-i18next";
+import PasswordChangeCard from "../../components/settings/PasswordChangeCard";
 import PrivacyAndSecurityPanel from "../../components/settings/PrivacyAndSecurityPanel";
 
 export default function Settings() {
@@ -23,26 +19,35 @@ export default function Settings() {
   const { user, logout } = useContext(AuthContext);
   const navigate = useNavigate();
 
-  // Password state
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [pwLoading, setPwLoading] = useState(false);
-  const [pwSuccess, setPwSuccess] = useState("");
-  const [pwError, setPwError] = useState("");
-
-  // Notification Preferences state
+  // Notification Preferences state (persisted via /api/users/preferences)
   const [notifications, setNotifications] = useState({
     mealReminders: true,
     waterReminders: true,
-    careTeamUpdates: true,
-    labResults: true,
+    doctorNotes: true,
+    orderUpdates: true,
   });
   const [savedNotifs, setSavedNotifs] = useState(false);
+  const [prefError, setPrefError] = useState("");
 
   // Unit Preferences
   const [unitSystem, setUnitSystem] = useState("metric");
+
+  useEffect(() => {
+    getPreferences()
+      .then((prefs) => {
+        if (!prefs) return;
+        setNotifications((prev) => ({
+          mealReminders: prefs.mealReminders ?? prev.mealReminders,
+          waterReminders: prefs.waterReminders ?? prev.waterReminders,
+          doctorNotes: prefs.doctorNotes ?? prev.doctorNotes,
+          orderUpdates: prefs.orderUpdates ?? prev.orderUpdates,
+        }));
+        if (prefs.unitSystem === "metric" || prefs.unitSystem === "imperial") {
+          setUnitSystem(prefs.unitSystem);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const getProfilePath = () => {
     switch (user?.role) {
@@ -76,42 +81,26 @@ export default function Settings() {
     }
   };
 
-  const handlePasswordSubmit = async (e) => {
-    e.preventDefault();
-    setPwError("");
-    setPwSuccess("");
-
-    if (!currentPassword || !newPassword || !confirmPassword) {
-      setPwError("Please fill in all password fields.");
-      return;
-    }
-    if (newPassword.length < 8) {
-      setPwError("New password must be at least 8 characters long.");
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPwError("New password and confirmation do not match.");
-      return;
-    }
-
+  const persistPreferences = async (patch) => {
+    setPrefError("");
     try {
-      setPwLoading(true);
-      await changePassword({ currentPassword, newPassword });
-      setPwSuccess("Password successfully updated!");
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
+      await updatePreferences(patch);
+      setSavedNotifs(true);
+      setTimeout(() => setSavedNotifs(false), 2500);
     } catch (err) {
-      setPwError(err.response?.data?.message || err.message || "Failed to update password. Verify current password.");
-    } finally {
-      setPwLoading(false);
+      setPrefError(err.response?.data?.message || "Failed to save preference.");
     }
   };
 
   const handleNotificationToggle = (key) => {
-    setNotifications((prev) => ({ ...prev, [key]: !prev[key] }));
-    setSavedNotifs(true);
-    setTimeout(() => setSavedNotifs(false), 3000);
+    const nextVal = !notifications[key];
+    setNotifications((prev) => ({ ...prev, [key]: nextVal }));
+    persistPreferences({ [key]: nextVal });
+  };
+
+  const handleUnitChange = (unit) => {
+    setUnitSystem(unit);
+    persistPreferences({ unitSystem: unit });
   };
 
   return (
@@ -237,163 +226,7 @@ export default function Settings() {
       </div>
 
       {/* Change Password Card */}
-      <div className="glass-panel" style={{
-        background: "var(--ns-surface)",
-        border: "1px solid var(--ns-border)",
-        borderRadius: "16px",
-        padding: "1.75rem",
-        boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.05)"
-      }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "0.5rem" }}>
-          <Lock size={18} color="#0284c7" />
-          <h3 style={{ margin: 0, fontSize: "1.15rem", color: "var(--ns-text)" }}>
-            Security & Change Password
-          </h3>
-        </div>
-        <p className="text-muted" style={{ margin: "0 0 1.5rem 0", fontSize: "0.85rem" }}>
-          Ensure your clinical account stays secure by using a strong password with at least 8 characters.
-        </p>
-
-        {pwSuccess && (
-          <div style={{
-            background: "#ecfdf5",
-            border: "1px solid #a7f3d0",
-            color: "#065f46",
-            padding: "0.75rem 1rem",
-            borderRadius: "10px",
-            marginBottom: "1.25rem",
-            display: "flex",
-            alignItems: "center",
-            gap: "0.6rem",
-            fontSize: "0.875rem"
-          }}>
-            <CheckCircle2 size={18} color="#059669" />
-            <span>{pwSuccess}</span>
-          </div>
-        )}
-
-        {pwError && (
-          <div style={{
-            background: "#fef2f2",
-            border: "1px solid #fecaca",
-            color: "#991b1b",
-            padding: "0.75rem 1rem",
-            borderRadius: "10px",
-            marginBottom: "1.25rem",
-            display: "flex",
-            alignItems: "center",
-            gap: "0.6rem",
-            fontSize: "0.875rem"
-          }}>
-            <AlertCircle size={18} color="#dc2626" />
-            <span>{pwError}</span>
-          </div>
-        )}
-
-        <form onSubmit={handlePasswordSubmit} style={{ display: "grid", gap: "1.2rem", maxWidth: "540px" }}>
-          <div>
-            <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "var(--ns-text-secondary)", marginBottom: "0.4rem" }}>
-              Current Password
-            </label>
-            <div style={{ position: "relative" }}>
-              <input
-                type={showPassword ? "text" : "password"}
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="Enter current password"
-                style={{
-                  width: "100%",
-                  padding: "0.65rem 2.5rem 0.65rem 0.85rem",
-                  border: "1px solid var(--ns-border)",
-                  borderRadius: "10px",
-                  fontSize: "0.9rem",
-                  boxSizing: "border-box"
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                style={{
-                  position: "absolute",
-                  right: "10px",
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  background: "none",
-                  border: "none",
-                  cursor: "pointer",
-                  color: "#94a3b8"
-                }}
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "var(--ns-text-secondary)", marginBottom: "0.4rem" }}>
-              New Password (minimum 8 characters)
-            </label>
-            <input
-              type={showPassword ? "text" : "password"}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Enter new strong password"
-              style={{
-                width: "100%",
-                padding: "0.65rem 0.85rem",
-                border: "1px solid var(--ns-border)",
-                borderRadius: "10px",
-                fontSize: "0.9rem",
-                boxSizing: "border-box"
-              }}
-            />
-          </div>
-
-          <div>
-            <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "var(--ns-text-secondary)", marginBottom: "0.4rem" }}>
-              Confirm New Password
-            </label>
-            <input
-              type={showPassword ? "text" : "password"}
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Confirm new password"
-              style={{
-                width: "100%",
-                padding: "0.65rem 0.85rem",
-                border: "1px solid var(--ns-border)",
-                borderRadius: "10px",
-                fontSize: "0.9rem",
-                boxSizing: "border-box"
-              }}
-            />
-          </div>
-
-          <div>
-            <button
-              type="submit"
-              disabled={pwLoading}
-              style={{
-                background: "#0284c7",
-                color: "#ffffff",
-                border: "none",
-                padding: "0.7rem 1.4rem",
-                borderRadius: "10px",
-                fontWeight: 600,
-                fontSize: "0.9rem",
-                cursor: pwLoading ? "not-allowed" : "pointer",
-                opacity: pwLoading ? 0.7 : 1,
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "0.5rem"
-              }}
-            >
-              <ShieldCheck size={16} />
-              {pwLoading ? "Updating Password..." : "Update Password"}
-            </button>
-          </div>
-        </form>
-      </div>
+      <PasswordChangeCard />
 
       {/* Notifications Preferences */}
       <div className="glass-panel" style={{
@@ -420,12 +253,18 @@ export default function Settings() {
           Configure alerts and clinical reminders sent to your dashboard and email.
         </p>
 
+        {prefError && (
+          <div role="alert" className="ns-alert ns-alert-danger" style={{ marginBottom: "1rem" }}>
+            <AlertCircle size={16} /> <span>{prefError}</span>
+          </div>
+        )}
+
         <div style={{ display: "grid", gap: "1rem" }}>
           {[
             { key: "mealReminders", label: "Daily Meal Logging Reminders", desc: "Timely alerts to record breakfast, lunch, and dinner" },
-            { key: "waterReminders", label: "Hydration Milestone Alerts", desc: "Reminders to achieve your personalized 2.3L target" },
-            { key: "careTeamUpdates", label: "Diet Plan Adjustments", desc: "Notifications when your Dietitian updates your macro targets" },
-            { key: "labResults", label: "Diagnostic Lab Reports & AI Alerts", desc: "Instant updates when new lab analyses or flags are ready" }
+            { key: "waterReminders", label: "Hydration Milestone Alerts", desc: "Reminders to achieve your personalized daily hydration goal" },
+            { key: "doctorNotes", label: "Doctor & Dietitian Notes", desc: "Notifications when your clinical care team adds plan updates or notes" },
+            { key: "orderUpdates", label: "Kitchen Order & Fulfillment Alerts", desc: "Status notifications for therapeutic kitchen orders" }
           ].map((item) => (
             <div
               key={item.key}
@@ -486,17 +325,17 @@ export default function Settings() {
           Choose your preferred unit system for weight, height, and caloric measurements.
         </p>
 
-        <div style={{ display: "flex", gap: "1rem" }}>
+        <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
           <button
             type="button"
-            onClick={() => setUnitSystem("metric")}
+            onClick={() => handleUnitChange("metric")}
             style={{
               flex: 1,
               padding: "0.85rem 1rem",
               borderRadius: "10px",
               border: unitSystem === "metric" ? "2px solid #0284c7" : "1px solid var(--ns-border)",
-              background: unitSystem === "metric" ? "#f0f9ff" : "#ffffff",
-              color: unitSystem === "metric" ? "#0284c7" : "#475569",
+              background: unitSystem === "metric" ? "var(--ns-surface-alt)" : "var(--ns-surface)",
+              color: unitSystem === "metric" ? "#0284c7" : "var(--ns-text-secondary)",
               fontWeight: 700,
               cursor: "pointer",
               textAlign: "left"
@@ -504,20 +343,20 @@ export default function Settings() {
           >
             <div>Metric (kg, cm, Liters)</div>
             <div style={{ fontSize: "0.75rem", fontWeight: 400, color: "var(--ns-text-muted)", marginTop: "0.2rem" }}>
-              Standard WHO & Indian clinical guidelines
+              Standard WHO &amp; Indian clinical guidelines
             </div>
           </button>
 
           <button
             type="button"
-            onClick={() => setUnitSystem("imperial")}
+            onClick={() => handleUnitChange("imperial")}
             style={{
               flex: 1,
               padding: "0.85rem 1rem",
               borderRadius: "10px",
               border: unitSystem === "imperial" ? "2px solid #0284c7" : "1px solid var(--ns-border)",
-              background: unitSystem === "imperial" ? "#f0f9ff" : "#ffffff",
-              color: unitSystem === "imperial" ? "#0284c7" : "#475569",
+              background: unitSystem === "imperial" ? "var(--ns-surface-alt)" : "var(--ns-surface)",
+              color: unitSystem === "imperial" ? "#0284c7" : "var(--ns-text-secondary)",
               fontWeight: 700,
               cursor: "pointer",
               textAlign: "left"
@@ -563,8 +402,8 @@ export default function Settings() {
 
       {/* Logout Action Card */}
       <div style={{
-        background: "#fff",
-        border: "1px solid #fee2e2",
+        background: "var(--ns-surface)",
+        border: "1px solid var(--ns-danger-border, #fecaca)",
         borderRadius: "16px",
         padding: "1.5rem 1.75rem",
         display: "flex",

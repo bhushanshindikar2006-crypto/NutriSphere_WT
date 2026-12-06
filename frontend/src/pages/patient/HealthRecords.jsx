@@ -5,6 +5,7 @@ import { ShieldAlert, FileText, Activity, CheckCircle2, Upload } from "lucide-re
 import api from "../../services/api";
 import { AuthContext } from "../../context/AuthContext";
 import LoadingSkeleton from "../../components/common/LoadingSkeleton";
+import ErrorState from "../../components/common/ErrorState";
 import ConditionsTab from "../../components/patient/healthRecords/ConditionsTab";
 import MedicalHistoryTab from "../../components/patient/healthRecords/MedicalHistoryTab";
 import LabReportsTab from "../../components/patient/healthRecords/LabReportsTab";
@@ -19,8 +20,11 @@ export default function HealthRecords() {
   const activeTab = TABS.includes(initialTab) ? initialTab : "conditions";
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [profile, setProfile] = useState(null);
   const [reports, setReports] = useState([]);
+  const [longitudinal, setLongitudinal] = useState(null);
+  const [medicalHistory, setMedicalHistory] = useState([]);
   const [conditionsList, setConditionsList] = useState([]);
   const [myConditions, setMyConditions] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -30,12 +34,15 @@ export default function HealthRecords() {
 
   const fetchData = useCallback(async () => {
     setLoading(true);
+    setLoadError("");
     try {
-      const [profRes, repRes, condRes, myCondRes] = await Promise.allSettled([
+      const [profRes, repRes, condRes, myCondRes, histRes, longRes] = await Promise.allSettled([
         api.get("/patients/profile"),
         api.get("/medical/laboratory/my"),
         api.get("/medical/conditions"),
-        api.get("/medical/conditions/my")
+        api.get("/medical/conditions/my"),
+        api.get("/medical/history/my"),
+        api.get("/medical/laboratory/my/longitudinal")
       ]);
 
       if (profRes.status === "fulfilled") setProfile(profRes.value.data?.data || profRes.value.data || null);
@@ -51,8 +58,24 @@ export default function HealthRecords() {
         const mc = myCondRes.value.data?.data || myCondRes.value.data || [];
         setMyConditions(Array.isArray(mc) ? mc : []);
       }
+      if (histRes.status === "fulfilled") {
+        const hist = histRes.value.data?.data || histRes.value.data || [];
+        setMedicalHistory(Array.isArray(hist) ? hist : []);
+      }
+      if (longRes.status === "fulfilled") {
+        setLongitudinal(longRes.value.data?.data || longRes.value.data || null);
+      }
+
+      if (
+        profRes.status === "rejected" &&
+        repRes.status === "rejected" &&
+        condRes.status === "rejected"
+      ) {
+        setLoadError("Unable to retrieve your clinical health records. Please check your connection and try again.");
+      }
     } catch (err) {
       console.error("Failed to load health records", err);
+      setLoadError("Unable to retrieve your clinical health records.");
     } finally {
       setLoading(false);
     }
@@ -104,7 +127,7 @@ export default function HealthRecords() {
             display: "flex", alignItems: "center", gap: "0.45rem"
           }}
         >
-          <ShieldAlert size={16} /> Medical Conditions ({conditionsList.length || 6})
+          <ShieldAlert size={16} /> Medical Conditions ({conditionsList.length})
         </button>
 
         <button
@@ -136,6 +159,8 @@ export default function HealthRecords() {
 
       {loading ? (
         <LoadingSkeleton count={4} />
+      ) : loadError ? (
+        <ErrorState title="Unable to Load Health Records" message={loadError} onRetry={fetchData} />
       ) : (
         <>
           {activeTab === "conditions" && (
@@ -149,11 +174,12 @@ export default function HealthRecords() {
               setSelectedCondition={setSelectedCondition}
             />
           )}
-          {activeTab === "history" && <MedicalHistoryTab profile={profile} />}
+          {activeTab === "history" && <MedicalHistoryTab profile={profile} medicalHistory={medicalHistory} />}
           {activeTab === "reports" && (
             <LabReportsTab
               patientUserId={user?.id || profile?.userId || profile?.user?.id || ""}
               reports={reports}
+              longitudinal={longitudinal}
               showUploadModal={showUploadModal}
               setShowUploadModal={setShowUploadModal}
               onRefresh={fetchData}

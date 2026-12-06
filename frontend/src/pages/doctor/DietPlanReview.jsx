@@ -93,6 +93,11 @@ export default function DietPlanReview() {
           <button onClick={() => review.setNotesModalOpen(true)} className="btn btn-outline" style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", fontSize: "0.82rem" }}>
             <FileText size={15} /> Add Notes
           </button>
+          {(status === "PENDING_REVIEW" || status === "SUBMITTED") && (
+            <button onClick={review.handleMarkUnderReview} disabled={review.actionLoading} className="btn btn-outline" style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", fontSize: "0.82rem" }}>
+              Mark Under Review
+            </button>
+          )}
           {!isApproved && (
             <button
               onClick={() => {

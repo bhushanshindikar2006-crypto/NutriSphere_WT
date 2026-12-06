@@ -9,7 +9,7 @@ public class MealUpdateRequest {
     @Positive(message = "Price must be greater than zero")
     private Double price;
     @JsonAlias("isAvailable")
-    private boolean available = true;
+    private Boolean available;
     private Long categoryId;
     private String category;
     private Double calories;

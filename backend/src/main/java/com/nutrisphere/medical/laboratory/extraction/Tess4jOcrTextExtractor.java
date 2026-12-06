@@ -16,7 +16,10 @@ public class Tess4jOcrTextExtractor implements OcrTextExtractor {
     @Override
     public boolean isAvailable() {
         String tessPrefix = resolveTessdataPath();
-        return tessPrefix != null;
+        if (tessPrefix == null) {
+            return false;
+        }
+        return isTesseractBinaryPresent();
     }
 
     @Override
@@ -35,9 +38,23 @@ public class Tess4jOcrTextExtractor implements OcrTextExtractor {
 
         try {
             return tesseract.doOCR(img);
-        } catch (UnsatisfiedLinkError | NoClassDefFoundError err) {
+        } catch (LinkageError err) {
             throw new IllegalStateException("Native Tesseract library is not installed on host: " + err.getMessage(), err);
         }
+    }
+
+    private boolean isTesseractBinaryPresent() {
+        String[] bins = {"/opt/homebrew/bin/tesseract", "/usr/local/bin/tesseract", "/usr/bin/tesseract"};
+        for (String b : bins) {
+            if (new File(b).canExecute()) return true;
+        }
+        String path = System.getenv("PATH");
+        if (path != null) {
+            for (String dir : path.split(File.pathSeparator)) {
+                if (new File(dir, "tesseract").canExecute()) return true;
+            }
+        }
+        return false;
     }
 
     private String resolveTessdataPath() {

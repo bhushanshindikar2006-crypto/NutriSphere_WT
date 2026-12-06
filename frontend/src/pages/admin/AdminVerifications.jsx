@@ -7,6 +7,8 @@ export default function AdminVerifications() {
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState(null);
   const [processingId, setProcessingId] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
+  const [rejectReason, setRejectReason] = useState("Submitted license credentials could not be verified");
 
   const fetchPending = async () => {
     try {
@@ -40,14 +42,16 @@ export default function AdminVerifications() {
     }
   };
 
-  const handleReject = async (userId, name) => {
-    const reason = window.prompt(`Enter rejection reason for ${name}:`, "Submitted license credentials could not be verified");
-    if (!reason) return;
+  const handleReject = async (e) => {
+    e.preventDefault();
+    if (!rejectTarget) return;
+    const reason = rejectReason.trim() || "Submitted license credentials could not be verified";
     try {
-      setProcessingId(userId);
+      setProcessingId(rejectTarget.userId);
       setFeedback(null);
-      await api.post(`/admin/reject/${userId}`, { reason });
-      setFeedback({ type: "info", text: `Application for ${name} was rejected.` });
+      await api.post(`/admin/reject/${rejectTarget.userId}`, { reason });
+      setFeedback({ type: "info", text: `Application for ${rejectTarget.fullName} was rejected.` });
+      setRejectTarget(null);
       await fetchPending();
     } catch (err) {
       console.error("Failed to reject application", err);
@@ -146,7 +150,7 @@ export default function AdminVerifications() {
                     </span>
                   </div>
                   <div style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
-                    Registered Email: <span style={{ color: "#e2e8f0" }}>{app.email}</span> • Phone: {app.phoneNumber || "Not provided"}
+                    Registered Email: <span style={{ color: "var(--ns-text)", fontWeight: 600 }}>{app.email}</span> • Phone: {app.phoneNumber || "Not provided"}
                   </div>
                 </div>
 
@@ -158,10 +162,13 @@ export default function AdminVerifications() {
                     disabled={processingId === app.userId}
                     style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
                   >
-                    <CheckCircle2 size={16} /> Approve & Activate
+                    <CheckCircle2 size={16} /> Approve &amp; Activate
                   </button>
                   <button
-                    onClick={() => handleReject(app.userId, app.fullName)}
+                    onClick={() => {
+                      setRejectTarget(app);
+                      setRejectReason("Submitted license credentials could not be verified");
+                    }}
                     className="btn btn-outline"
                     disabled={processingId === app.userId}
                     style={{ borderColor: "#ef4444", color: "#ef4444", display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
@@ -172,7 +179,7 @@ export default function AdminVerifications() {
               </div>
 
               {/* Submitted Credentials Section */}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem", background: "rgba(255, 255, 255, 0.02)", padding: "1.25rem", borderRadius: "var(--radius-md)", border: "1px solid rgba(255, 255, 255, 0.05)" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem", background: "var(--ns-surface-alt)", padding: "1.25rem", borderRadius: "var(--radius-md)", border: "1px solid var(--ns-border)" }}>
                 <div>
                   <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, marginBottom: "0.25rem" }}>
                     License / Registration Number
@@ -185,9 +192,9 @@ export default function AdminVerifications() {
                 {app.degree && (
                   <div>
                     <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, marginBottom: "0.25rem" }}>
-                      Degree & Medical Qualifications
+                      Degree &amp; Medical Qualifications
                     </div>
-                    <div style={{ fontWeight: 600, color: "#e2e8f0" }}>
+                    <div style={{ fontWeight: 600, color: "var(--ns-text)" }}>
                       {app.degree}
                     </div>
                   </div>
@@ -209,7 +216,7 @@ export default function AdminVerifications() {
                     <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, marginBottom: "0.25rem" }}>
                       Affiliated Hospital / Clinic / Facility
                     </div>
-                    <div style={{ color: "#e2e8f0" }}>
+                    <div style={{ color: "var(--ns-text)" }}>
                       {app.organizationName}
                     </div>
                   </div>
@@ -220,7 +227,7 @@ export default function AdminVerifications() {
                     <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, marginBottom: "0.25rem" }}>
                       Clinical Experience
                     </div>
-                    <div style={{ color: "#e2e8f0" }}>
+                    <div style={{ color: "var(--ns-text)" }}>
                       {app.yearsExperience} Years Practice
                     </div>
                   </div>
@@ -231,7 +238,7 @@ export default function AdminVerifications() {
                     <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, marginBottom: "0.25rem" }}>
                       Consultation Fee
                     </div>
-                    <div style={{ color: "#e2e8f0" }}>
+                    <div style={{ color: "var(--ns-text)" }}>
                       ₹{app.consultationFee}
                     </div>
                   </div>
@@ -240,11 +247,11 @@ export default function AdminVerifications() {
 
               {/* Achievements */}
               {app.achievements && (
-                <div style={{ background: "rgba(245, 158, 11, 0.05)", border: "1px solid rgba(245, 158, 11, 0.15)", padding: "1rem", borderRadius: "var(--radius-md)" }}>
+                <div style={{ background: "rgba(245, 158, 11, 0.08)", border: "1px solid rgba(245, 158, 11, 0.2)", padding: "1rem", borderRadius: "var(--radius-md)" }}>
                   <div style={{ fontSize: "0.8rem", color: "var(--accent)", fontWeight: 600, display: "flex", alignItems: "center", gap: "0.4rem", marginBottom: "0.25rem" }}>
-                    <Award size={15} /> Submitted Clinical Achievements & Credentials:
+                    <Award size={15} /> Submitted Clinical Achievements &amp; Credentials:
                   </div>
-                  <div style={{ fontSize: "0.88rem", color: "#cbd5e1", lineHeight: 1.5 }}>
+                  <div style={{ fontSize: "0.88rem", color: "var(--ns-text-secondary)", lineHeight: 1.5 }}>
                     {app.achievements}
                   </div>
                 </div>
@@ -267,6 +274,31 @@ export default function AdminVerifications() {
               )}
             </div>
           ))}
+        </div>
+      )}
+      {rejectTarget && (
+        <div role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: "1rem" }}>
+          <form onSubmit={handleReject} className="ns-card" style={{ width: "100%", maxWidth: "460px", display: "grid", gap: "1rem" }}>
+            <h3 style={{ margin: 0 }}>Reject Application — {rejectTarget.fullName}</h3>
+            <div>
+              <label className="form-label" htmlFor="reject-reason-input">Reason for Rejection</label>
+              <textarea
+                id="reject-reason-input"
+                className="input-field"
+                rows={3}
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                required
+                style={{ width: "100%" }}
+              />
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem" }}>
+              <button type="button" className="btn btn-outline" onClick={() => setRejectTarget(null)}>Cancel</button>
+              <button type="submit" className="btn btn-primary" disabled={processingId === rejectTarget.userId} style={{ background: "#dc2626", borderColor: "#dc2626" }}>
+                Confirm Rejection
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

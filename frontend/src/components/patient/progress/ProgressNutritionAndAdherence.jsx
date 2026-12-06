@@ -7,17 +7,10 @@ import {
 } from "recharts";
 import Card from "../../common/Card";
 import EmptyState from "../../common/EmptyState";
-const MACRO_COLORS = { protein: "#0284c7", carbs: "#0ea5e9", fat: "#6366f1", fiber: "#10b981" };
-const PIE_COLORS = ["#0284c7", "#0ea5e9", "#6366f1"];
 
 export default function ProgressNutritionAndAdherence({
-  todayStr, periodPreset, startDate, setStartDate, endDate, setEndDate, analytics, loading, error, refreshing,
-  calorieView, setCalorieView, selectedMacro, setSelectedMacro, adherenceTrendView, setAdherenceTrendView,
-  hydrationView, setHydrationView, showWeightHistory, setShowWeightHistory, selectedHeatmapDay, setSelectedHeatmapDay,
-  weightModalOpen, setWeightModalOpen, editingWeightId, setEditingWeightId, weightForm, setWeightForm, submittingWeight,
-  waterModalOpen, setWaterModalOpen, waterForm, setWaterForm, submittingWater, deleteConfirmId, setDeleteConfirmId, deletingWeight,
-  handleSelectPreset, loadAnalytics, handleSaveWeight, handleOpenEditWeight, handleDeleteWeight, handleSaveWater,
-  calorieTrendData, macroTrendData, hydrationTrendData, activityTrendData, macroPieData, weightTrendData
+  analytics, calorieView, setCalorieView, selectedMacro, setSelectedMacro,
+  adherenceTrendView, setAdherenceTrendView, calorieTrendData, macroTrendData
 }) {
   return (
     <>

@@ -29,6 +29,12 @@ public class PatientService {
     private final DoctorPatientRepository doctorPatientRepository;
     private final DietitianPatientRepository dietitianPatientRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DietPlanMealRepository dietPlanMealRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private MealItemRepository mealItemRepository;
+
     public PatientProfileResponse getProfile(Long userId) {
         PatientProfile p = patientRepository.findByUserId(userId)
             .orElseGet(() -> {
@@ -158,15 +164,7 @@ public class PatientService {
         p.setTargetDailyCalories(finalCalories);
         p.setTargetDailyWaterMl(finalWaterMl);
 
-        // Reflect in active approved diet plan if present
-        dietPlanRepository.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(userId, DietPlanStatus.APPROVED)
-            .or(() -> dietPlanRepository.findByPatientUserIdAndStatus(userId, DietPlanStatus.APPROVED))
-            .ifPresent(dp -> {
-            if (finalCalories != null) dp.setTargetCalories(finalCalories);
-            if (finalWaterMl != null) dp.setTargetWaterMl(finalWaterMl);
-            dietPlanRepository.save(dp);
-        });
-
+        // Do not mutate clinician-approved DietPlan targets from patient profile edits; approved plans remain immutable until clinician revision.
         return patientMapper.toResponse(patientRepository.save(p));
     }
 
@@ -178,13 +176,14 @@ public class PatientService {
         r.setPatientId(userId);
         r.setPatientName(profile != null ? profile.getUser().getFullName() : "");
 
-        Double todayCalories = foodLogRepository.sumCaloriesForDate(userId, today);
-        Double todayWaterMl = waterLogRepository.sumAmountForDate(userId, today);
-        r.setTodayCalories(todayCalories != null ? todayCalories : 0.0);
-        r.setHydrationLiters((todayWaterMl != null ? todayWaterMl : 0.0) / 1000.0);
-
         var approvedPlan = dietPlanRepository.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(userId, DietPlanStatus.APPROVED)
             .or(() -> dietPlanRepository.findByPatientUserIdAndStatus(userId, DietPlanStatus.APPROVED));
+
+        double actualCalories = computeUnifiedTodayCalories(userId, today, approvedPlan.orElse(null));
+        Double todayWaterMl = waterLogRepository.sumAmountForDate(userId, today);
+        r.setTodayCalories(actualCalories);
+        r.setHydrationLiters((todayWaterMl != null ? todayWaterMl : 0.0) / 1000.0);
+
         if (approvedPlan.isPresent()) {
             DietPlan plan = approvedPlan.get();
             r.setHasDietPlan(true);
@@ -219,6 +218,42 @@ public class PatientService {
 
         r.setUnreadNotifications((int) notificationRepository.countByUserIdAndReadFalse(userId));
         return r;
+    }
+
+    private double computeUnifiedTodayCalories(Long userId, LocalDate today, DietPlan plan) {
+        java.util.Set<Long> completedMealIds = new java.util.HashSet<>();
+        double mealCals = 0.0;
+        if (plan != null && plan.getId() != null && dietPlanMealRepository != null && mealItemRepository != null) {
+            var meals = dietPlanMealRepository.findByDietPlanIdAndPlanDateOrderBySortOrder(plan.getId(), today);
+            java.util.List<Long> eatenIds = new java.util.ArrayList<>();
+            for (var m : meals) {
+                String st = m.getTrackingStatus() != null ? m.getTrackingStatus().toUpperCase() : "";
+                boolean isEaten = ("COMPLETED".equals(st) || m.isEaten()) && !"REPLACED".equals(st) && !"SKIPPED".equals(st);
+                if (isEaten && m.getId() != null) {
+                    completedMealIds.add(m.getId());
+                    eatenIds.add(m.getId());
+                }
+            }
+            if (!eatenIds.isEmpty()) {
+                for (var item : mealItemRepository.findByDietPlanMealIdIn(eatenIds)) {
+                    if (item.getCalories() != null) mealCals += item.getCalories();
+                }
+            }
+        }
+        var logs = foodLogRepository.findByPatientUserIdAndLogDateOrderByLogTime(userId, today);
+        double logCals = 0.0;
+        if (logs != null && !logs.isEmpty()) {
+            for (var fl : logs) {
+                if (fl.getDietPlanMealId() != null && completedMealIds.contains(fl.getDietPlanMealId())) {
+                    continue; // Avoid double-counting FoodLog mirrored from a COMPLETED plan meal
+                }
+                if (fl.getCalories() != null) logCals += fl.getCalories();
+            }
+        } else if (completedMealIds.isEmpty()) {
+            Double summed = foodLogRepository.sumCaloriesForDate(userId, today);
+            logCals = summed != null ? summed : 0.0;
+        }
+        return Math.round((mealCals + logCals) * 10.0) / 10.0;
     }
 
     private double scoreAgainstTarget(double actual, double target) {

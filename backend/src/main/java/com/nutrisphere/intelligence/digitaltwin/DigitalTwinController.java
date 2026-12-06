@@ -24,7 +24,9 @@ public class DigitalTwinController {
 
     @PostMapping("/recalculate")
     @PreAuthorize("hasAnyRole('PATIENT','DOCTOR','DIETITIAN','ADMIN')")
-    public ApiResponse<DigitalTwinData> recalculate() {
-        return ApiResponse.success(digitalTwinService.buildDigitalTwin(securityUtils.getCurrentUserId()));
+    public ApiResponse<DigitalTwinData> recalculate(@RequestParam(required = false) Long patientUserId) {
+        Long uid = patientUserId != null ? patientUserId : securityUtils.getCurrentUserId();
+        securityUtils.assertPatientAccess(uid);
+        return ApiResponse.success(digitalTwinService.recalculateAndPersist(uid));
     }
 }

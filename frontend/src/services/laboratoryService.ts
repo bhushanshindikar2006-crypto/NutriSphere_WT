@@ -20,6 +20,8 @@ export interface ExtractedLabValueDto {
 export interface LabExtractionPreviewResponse {
   reportId: number | null;
   fileName: string;
+  filePath?: string | null;
+  fileSize?: number | null;
   extractionMethod: string;
   ocrAvailable: boolean;
   status: string;
@@ -79,6 +81,12 @@ export const confirmLabValues = (
 export const getVocabulary = () =>
   api.get< { data: string[] } >("/medical/laboratory/vocabulary").then(r => r.data.data);
 
+export const getLongitudinal = (patientUserId: number | string) =>
+  api.get(`/medical/laboratory/patient/${patientUserId}/longitudinal`).then(r => r.data.data);
+
+export const getMyLongitudinal = () =>
+  api.get("/medical/laboratory/my/longitudinal").then(r => r.data.data);
+
 export default {
   getForPatient,
   getById,
@@ -89,4 +97,6 @@ export default {
   extractLabReport,
   confirmLabValues,
   getVocabulary,
+  getLongitudinal,
+  getMyLongitudinal,
 };

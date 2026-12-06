@@ -53,7 +53,8 @@ public class AdherenceService {
     public BarrierAnalysisResult analyze(Long patientUserId) {
         BarrierAnalysisResult result = new BarrierAnalysisResult();
         result.setPatientUserId(patientUserId);
-        List<AdherenceBarrier> all = barrierRepo.findByPatientUserIdOrderByBarrierDateDesc(patientUserId);
+        List<AdherenceBarrier> all = barrierRepo.findByPatientUserIdOrderByBarrierDateDesc(patientUserId)
+            .stream().filter(b -> !b.isResolved()).toList();
         result.setTotalBarriers(all.size());
 
         List<Object[]> counts = barrierRepo.countByBarrierType(patientUserId);
@@ -90,7 +91,21 @@ public class AdherenceService {
 
     @Transactional
     public void resolveBarrier(Long barrierId) {
-        barrierRepo.delete(getBarrier(barrierId));
+        resolveBarrier(barrierId, null, "Marked resolved");
+    }
+
+    @Transactional
+    public AdherenceBarrier resolveBarrier(Long barrierId, Long resolverUserId, String notes) {
+        AdherenceBarrier barrier = getBarrier(barrierId);
+        barrier.setResolved(true);
+        barrier.setResolvedAt(java.time.LocalDateTime.now());
+        if (resolverUserId != null) {
+            barrier.setResolvedByUserId(resolverUserId);
+        }
+        if (notes != null && !notes.isBlank()) {
+            barrier.setResolutionNotes(notes.trim());
+        }
+        return barrierRepo.save(barrier);
     }
 
     public BarrierAnalysisResult analyzeBarriers(Long patientUserId) {
@@ -122,7 +137,10 @@ public class AdherenceService {
             if (plan == null) continue;
 
             List<DietPlanMeal> meals = mealRepo.findByDietPlanIdAndPlanDateBetweenOrderByPlanDateAscSortOrderAsc(
-                plan.getId(), start, today);
+                plan.getId(), start, today)
+                .stream()
+                .filter(m -> m.getPlanDate() == null || !m.getPlanDate().isAfter(today))
+                .toList();
 
             if (!meals.isEmpty()) {
                 Map<LocalDate, List<DietPlanMeal>> byDay = meals.stream()

@@ -10,26 +10,26 @@ export default function PlanStatusAndTargetsCard({ activePlan, planVersions, nut
   const isPending = status === "PENDING_REVIEW" || status === "SUBMITTED";
   const isUnderReview = status === "UNDER_REVIEW";
 
-  const targetCalories = activePlan?.targetCalories || nutritionReqs?.caloriesTarget || nutritionReqs?.targetCalories || 2000;
-  const targetProtein = activePlan?.targetProteinG || nutritionReqs?.proteinGTarget || nutritionReqs?.proteinG || 65;
-  const targetCarbs = activePlan?.targetCarbsG || nutritionReqs?.carbsGTarget || nutritionReqs?.carbsG || 250;
-  const targetFat = activePlan?.targetFatG || nutritionReqs?.fatGTarget || nutritionReqs?.fatG || 55;
-  const targetFiber = activePlan?.targetFiberG || nutritionReqs?.fiberGTarget || nutritionReqs?.fiberG || 30;
-  const targetWaterMl = activePlan?.targetWaterMl || nutritionReqs?.waterMlTarget || nutritionReqs?.waterMl || 2500;
+  const targetCalories = activePlan?.targetCalories ?? nutritionReqs?.caloriesTarget ?? nutritionReqs?.targetCalories ?? null;
+  const targetProtein = activePlan?.targetProteinG ?? nutritionReqs?.proteinGTarget ?? nutritionReqs?.proteinG ?? null;
+  const targetCarbs = activePlan?.targetCarbsG ?? nutritionReqs?.carbsGTarget ?? nutritionReqs?.carbsG ?? null;
+  const targetFat = activePlan?.targetFatG ?? nutritionReqs?.fatGTarget ?? nutritionReqs?.fatG ?? null;
+  const targetFiber = activePlan?.targetFiberG ?? nutritionReqs?.fiberGTarget ?? nutritionReqs?.fiberG ?? null;
+  const targetWaterMl = activePlan?.targetWaterMl ?? nutritionReqs?.waterMlTarget ?? nutritionReqs?.waterMl ?? null;
 
   const targetCards = [
-    { label: "Target Calories", val: Math.round(targetCalories), unit: "kcal" },
-    { label: "Protein", val: Math.round(targetProtein), unit: "g" },
-    { label: "Carbohydrates", val: Math.round(targetCarbs), unit: "g" },
-    { label: "Fats", val: Math.round(targetFat), unit: "g" },
-    { label: "Fibre", val: Math.round(targetFiber), unit: "g" },
-    { label: "Water", val: Math.round((targetWaterMl / 1000) * 10) / 10, unit: "L" },
-    { label: "Iron", val: nutritionReqs?.iron ?? 19, unit: "mg" },
-    { label: "Calcium", val: nutritionReqs?.calcium ?? 1000, unit: "mg" },
-    { label: "Vitamin B12", val: nutritionReqs?.vitaminB12 ?? 2.5, unit: "mcg" },
-    { label: "Vitamin D", val: nutritionReqs?.vitaminD ?? 15, unit: "mcg" },
-    { label: "Zinc", val: nutritionReqs?.zinc ?? 17, unit: "mg" },
-    { label: "Sodium Limit", val: `≤ ${nutritionReqs?.sodium ?? 2000}`, unit: "mg" },
+    { label: "Target Calories", val: targetCalories != null ? Math.round(targetCalories) : "—", unit: targetCalories != null ? "kcal" : "" },
+    { label: "Protein", val: targetProtein != null ? Math.round(targetProtein) : "—", unit: targetProtein != null ? "g" : "" },
+    { label: "Carbohydrates", val: targetCarbs != null ? Math.round(targetCarbs) : "—", unit: targetCarbs != null ? "g" : "" },
+    { label: "Fats", val: targetFat != null ? Math.round(targetFat) : "—", unit: targetFat != null ? "g" : "" },
+    { label: "Fibre", val: targetFiber != null ? Math.round(targetFiber) : "—", unit: targetFiber != null ? "g" : "" },
+    { label: "Water", val: targetWaterMl != null ? Math.round((targetWaterMl / 1000) * 10) / 10 : "—", unit: targetWaterMl != null ? "L" : "" },
+    { label: "Iron", val: nutritionReqs?.iron ?? "—", unit: nutritionReqs?.iron != null ? "mg" : "" },
+    { label: "Calcium", val: nutritionReqs?.calcium ?? "—", unit: nutritionReqs?.calcium != null ? "mg" : "" },
+    { label: "Vitamin B12", val: nutritionReqs?.vitaminB12 ?? "—", unit: nutritionReqs?.vitaminB12 != null ? "mcg" : "" },
+    { label: "Vitamin D", val: nutritionReqs?.vitaminD ?? "—", unit: nutritionReqs?.vitaminD != null ? "mcg" : "" },
+    { label: "Zinc", val: nutritionReqs?.zinc ?? "—", unit: nutritionReqs?.zinc != null ? "mg" : "" },
+    { label: "Sodium Limit", val: nutritionReqs?.sodium != null ? `≤ ${nutritionReqs.sodium}` : "—", unit: nutritionReqs?.sodium != null ? "mg" : "" },
   ];
 
   return (

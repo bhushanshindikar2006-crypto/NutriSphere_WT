@@ -34,6 +34,9 @@ public class FoodLogService {
     private final DietitianPatientRepository dietitianPatientRepo;
 
     @Autowired(required = false)
+    private MealItemRepository mealItemRepo;
+
+    @Autowired(required = false)
     private FoodCompositionService foodCompositionService;
 
     @Transactional
@@ -109,19 +112,22 @@ public class FoodLogService {
         PlannedVsActualResponse r = new PlannedVsActualResponse();
         r.setDate(date);
         var logs = logRepo.findByPatientUserIdAndLogDateOrderByLogTime(patientUserId, date);
-        r.setActualCalories(logs.stream().mapToDouble(l -> l.getCalories() != null ? l.getCalories() : 0).sum());
-        r.setActualProteinG(logs.stream().mapToDouble(l -> l.getProteinG() != null ? l.getProteinG() : 0).sum());
-        r.setActualCarbsG(logs.stream().mapToDouble(l -> l.getCarbsG() != null ? l.getCarbsG() : 0).sum());
-        r.setActualFatG(logs.stream().mapToDouble(l -> l.getFatG() != null ? l.getFatG() : 0).sum());
-
-        planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.APPROVED)
+        var approvedPlan = planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.APPROVED)
             .or(() -> planRepo.findByPatientUserIdAndStatus(patientUserId, DietPlanStatus.APPROVED))
-            .ifPresent(plan -> {
-            r.setPlannedCalories(plan.getTargetCalories() != null ? plan.getTargetCalories() : 0);
-            r.setPlannedProteinG(plan.getTargetProteinG() != null ? plan.getTargetProteinG() : 0);
-            r.setPlannedCarbsG(plan.getTargetCarbsG() != null ? plan.getTargetCarbsG() : 0);
-            r.setPlannedFatG(plan.getTargetFatG() != null ? plan.getTargetFatG() : 0);
-        });
+            .orElse(null);
+
+        double[] intake = computeUnifiedIntake(patientUserId, date, logs, approvedPlan);
+        r.setActualCalories(intake[0]);
+        r.setActualProteinG(intake[1]);
+        r.setActualCarbsG(intake[2]);
+        r.setActualFatG(intake[3]);
+
+        if (approvedPlan != null) {
+            r.setPlannedCalories(approvedPlan.getTargetCalories() != null ? approvedPlan.getTargetCalories() : 0);
+            r.setPlannedProteinG(approvedPlan.getTargetProteinG() != null ? approvedPlan.getTargetProteinG() : 0);
+            r.setPlannedCarbsG(approvedPlan.getTargetCarbsG() != null ? approvedPlan.getTargetCarbsG() : 0);
+            r.setPlannedFatG(approvedPlan.getTargetFatG() != null ? approvedPlan.getTargetFatG() : 0);
+        }
         if (r.getPlannedCalories() != null && r.getPlannedCalories() > 0) {
             r.setAdherencePercent(Math.min(100, (r.getActualCalories() / r.getPlannedCalories()) * 100));
         }
@@ -245,24 +251,25 @@ public class FoodLogService {
         String patientName = userRepo.findById(patientUserId).map(u -> u.getFullName()).orElse("Patient");
         List<FoodLog> logs = logRepo.findByPatientUserIdAndLogDateOrderByLogTime(patientUserId, date);
 
-        double actualCalories = logs.stream().mapToDouble(l -> l.getCalories() != null ? l.getCalories() : 0.0).sum();
-        double actualProtein = logs.stream().mapToDouble(l -> l.getProteinG() != null ? l.getProteinG() : 0.0).sum();
-        double actualCarbs = logs.stream().mapToDouble(l -> l.getCarbsG() != null ? l.getCarbsG() : 0.0).sum();
-        double actualFat = logs.stream().mapToDouble(l -> l.getFatG() != null ? l.getFatG() : 0.0).sum();
+        var approvedPlan = planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.APPROVED)
+            .or(() -> planRepo.findByPatientUserIdAndStatus(patientUserId, DietPlanStatus.APPROVED));
+
+        double[] unifiedIntake = computeUnifiedIntake(patientUserId, date, logs, approvedPlan.orElse(null));
+        double actualCalories = unifiedIntake[0];
+        double actualProtein = unifiedIntake[1];
+        double actualCarbs = unifiedIntake[2];
+        double actualFat = unifiedIntake[3];
 
         Double waterMl = waterLogRepo.sumAmountForDate(patientUserId, date);
         double actualWaterMl = waterMl != null ? waterMl : 0.0;
 
-        // Fetch targets dynamically
-        // 0 means "no target recorded" — targets come only from the approved plan or the patient profile
+        // Target values derive from approved plan or recorded patient profile attributes without duplication
         double plannedCalories = 0.0;
         double plannedProtein = 0.0;
         double plannedCarbs = 0.0;
         double plannedFat = 0.0;
         double plannedWaterMl = 0.0;
 
-        var approvedPlan = planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.APPROVED)
-            .or(() -> planRepo.findByPatientUserIdAndStatus(patientUserId, DietPlanStatus.APPROVED));
         if (approvedPlan.isPresent()) {
             DietPlan p = approvedPlan.get();
             if (p.getTargetCalories() != null && p.getTargetCalories() > 0) plannedCalories = p.getTargetCalories();
@@ -459,6 +466,53 @@ public class FoodLogService {
         out.put("loggedToday", loggedToday);
         out.put("activeDaysLast30", activeLast30);
         return out;
+    }
+
+    private double[] computeUnifiedIntake(Long patientUserId, LocalDate date, List<FoodLog> logs, DietPlan approvedPlan) {
+        Set<Long> completedMealIds = new HashSet<>();
+        double cal = 0, prot = 0, carbs = 0, fat = 0, fib = 0;
+
+        if (approvedPlan != null && approvedPlan.getId() != null && mealRepo != null && mealItemRepo != null) {
+            List<DietPlanMeal> dayMeals = mealRepo.findByDietPlanIdAndPlanDateOrderBySortOrder(approvedPlan.getId(), date);
+            List<Long> eatenMealIds = new ArrayList<>();
+            for (DietPlanMeal m : dayMeals) {
+                String st = m.getTrackingStatus() != null ? m.getTrackingStatus().toUpperCase(Locale.ROOT) : "";
+                boolean isEaten = ("COMPLETED".equals(st) || m.isEaten()) && !"REPLACED".equals(st) && !"SKIPPED".equals(st);
+                if (isEaten && m.getId() != null) {
+                    completedMealIds.add(m.getId());
+                    eatenMealIds.add(m.getId());
+                }
+            }
+            if (!eatenMealIds.isEmpty()) {
+                for (MealItem it : mealItemRepo.findByDietPlanMealIdIn(eatenMealIds)) {
+                    if (it.getCalories() != null) cal += it.getCalories();
+                    if (it.getProteinG() != null) prot += it.getProteinG();
+                    if (it.getCarbsG() != null) carbs += it.getCarbsG();
+                    if (it.getFatG() != null) fat += it.getFatG();
+                    if (it.getFiberG() != null) fib += it.getFiberG();
+                }
+            }
+        }
+
+        if (logs != null) {
+            for (FoodLog l : logs) {
+                if (l.getDietPlanMealId() != null && completedMealIds.contains(l.getDietPlanMealId())) {
+                    continue; // Already counted from COMPLETED DietPlanMeal items
+                }
+                if (l.getCalories() != null) cal += l.getCalories();
+                if (l.getProteinG() != null) prot += l.getProteinG();
+                if (l.getCarbsG() != null) carbs += l.getCarbsG();
+                if (l.getFatG() != null) fat += l.getFatG();
+                if (l.getFiberG() != null) fib += l.getFiberG();
+            }
+        }
+        return new double[]{
+            Math.round(cal * 10.0) / 10.0,
+            Math.round(prot * 10.0) / 10.0,
+            Math.round(carbs * 10.0) / 10.0,
+            Math.round(fat * 10.0) / 10.0,
+            Math.round(fib * 10.0) / 10.0
+        };
     }
 
     private void assertMealBelongsToPatient(Long mealId, Long patientUserId) {

@@ -47,6 +47,18 @@ public class JwtService {
         return extractClaim(token, Claims::getSubject);
     }
 
+    public Integer extractTokenVersion(String token) {
+        try {
+            Object ver = extractClaim(token, claims -> claims.get("ver"));
+            if (ver instanceof Number n) {
+                return n.intValue();
+            }
+            return null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     public boolean isTokenValid(String token, String email) {
         try {
             return extractUsername(token).equals(email) && !isTokenExpired(token);

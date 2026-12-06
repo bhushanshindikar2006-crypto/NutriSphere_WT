@@ -9,6 +9,7 @@ import PlanDailyMealsSection from "../../components/patient/dietPlan/PlanDailyMe
 import DietPlanActionModals from "../../components/patient/dietPlan/DietPlanActionModals";
 import DietPlanClinicalModals from "../../components/patient/dietPlan/DietPlanClinicalModals";
 import GroceryListModal from "../../components/patient/dietPlan/GroceryListModal";
+import PlanValidationReportCard from "../../components/nutrition/PlanValidationReportCard";
 
 export default function DietPlan() {
   const { t } = useTranslation();
@@ -109,7 +110,9 @@ export default function DietPlan() {
             {generatingAi ? t("patient.generatingPlan") : t("patient.generatePlan")}
           </button>
 
-          {(isDietitian || isAdmin) && activePlan && activePlan.status === "SUBMITTED" && (
+          {(isDietitian || isAdmin) &&
+            activePlan &&
+            ["PENDING_REVIEW", "UNDER_REVIEW", "SUBMITTED"].includes(activePlan.status) && (
             <button
               onClick={() => setApprovalModalOpen(true)}
               className="btn"
@@ -168,6 +171,14 @@ export default function DietPlan() {
       )}
 
       <PlanStatusAndReviewSection {...dp} />
+      {(activePlan?.validationReport || activePlan?.generationSource) && (
+        <div style={{ marginBottom: "1.25rem" }}>
+          <PlanValidationReportCard
+            reportJson={activePlan.validationReport}
+            generationSource={activePlan.generationSource}
+          />
+        </div>
+      )}
       <PlanCalendarAndSummarySection {...dp} />
       <PlanDailyMealsSection {...dp} />
       <DietPlanActionModals {...dp} />

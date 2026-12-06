@@ -66,11 +66,21 @@ public class AdaptiveController {
     }
 
     @GetMapping("/recommendations/pending")
-    @PreAuthorize("hasRole('DIETITIAN')")
+    @PreAuthorize("hasAnyRole('DIETITIAN', 'DOCTOR', 'ADMIN', 'PATIENT')")
     public ApiResponse<List<AdaptiveRecommendation>> getPendingRecommendations(
             @RequestParam(required = false) Long patientUserId) {
-        Long uid = patientUserId != null ? patientUserId : securityUtils.getCurrentUserId();
-        securityUtils.assertPatientAccess(uid);
+        if (patientUserId != null) {
+            securityUtils.assertPatientAccess(patientUserId);
+            return ApiResponse.success(adaptiveEngineService.getForPatient(patientUserId).stream()
+                .filter(r -> r.getStatus() == AdaptiveRecommendationStatus.PENDING_REVIEW).toList());
+        }
+        if (securityUtils.hasRole("ADMIN")) {
+            return ApiResponse.success(adaptiveEngineService.getAllPending());
+        }
+        if (securityUtils.hasRole("DIETITIAN")) {
+            return ApiResponse.success(adaptiveEngineService.getPendingForDietitianCohort(securityUtils.getCurrentUserId()));
+        }
+        Long uid = securityUtils.getCurrentUserId();
         return ApiResponse.success(adaptiveEngineService.getForPatient(uid).stream()
             .filter(r -> r.getStatus() == AdaptiveRecommendationStatus.PENDING_REVIEW).toList());
     }

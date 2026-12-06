@@ -40,7 +40,9 @@ public class DietPlanGroceryAndPdfService {
             for (MealItemResponse item : m.getItems()) {
                 if (item.getIngredients() != null && !item.getIngredients().isEmpty()) {
                     for (MealItemResponse.IngredientDto ing : item.getIngredients()) {
-                        addIngredient(byItemKey, ing.getName(), parseLeadingGrams(ing.getQuantity()), ing.getQuantity());
+                        addIngredient(byItemKey, ing.getName(),
+                            com.nutrisphere.nutrition.food.PortionConversionUtils.parseGroceryGrams(ing.getName(), ing.getQuantity()),
+                            ing.getQuantity());
                     }
                 } else if (item.getFoodName() != null && !item.getFoodName().isBlank()) {
                     double grams = item.getQuantityG() != null ? item.getQuantityG() : 100.0;

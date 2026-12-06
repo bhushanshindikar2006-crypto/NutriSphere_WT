@@ -22,6 +22,7 @@ const FoodDatabase = lazy(() => import("../pages/dietitian/FoodDatabase"));
 const FoodLogs = lazy(() => import("../pages/dietitian/FoodLogs"));
 const Adherence = lazy(() => import("../pages/dietitian/Adherence"));
 const Profile = lazy(() => import("../pages/dietitian/Profile"));
+const ClinicalCareTeam = lazy(() => import("../pages/clinical/ClinicalCareTeam"));
 const Notifications = lazy(() => import("../pages/common/Notifications"));
 
 export default function DietitianRoutes() {
@@ -61,6 +62,7 @@ export default function DietitianRoutes() {
         <Route path="/adherence" element={<Adherence />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/profile/edit" element={<Navigate to="../profile?edit=true" replace />} />
+        <Route path="/care-team" element={<ClinicalCareTeam />} />
         <Route path="/notifications" element={<Notifications />} />
         <Route path="*" element={<Navigate to="/dietitian" replace />} />
       </Routes>

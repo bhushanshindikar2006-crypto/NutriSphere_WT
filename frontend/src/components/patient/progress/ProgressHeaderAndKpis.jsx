@@ -2,17 +2,10 @@ import { Calendar, ArrowUpRight, ArrowDownRight, Minus, AlertTriangle, RefreshCw
 } from "lucide-react";
 
 import Card from "../../common/Card";
-const MACRO_COLORS = { protein: "#0284c7", carbs: "#0ea5e9", fat: "#6366f1", fiber: "#10b981" };
-const PIE_COLORS = ["#0284c7", "#0ea5e9", "#6366f1"];
 
 export default function ProgressHeaderAndKpis({
-  todayStr, periodPreset, startDate, setStartDate, endDate, setEndDate, analytics, loading, error, refreshing,
-  calorieView, setCalorieView, selectedMacro, setSelectedMacro, adherenceTrendView, setAdherenceTrendView,
-  hydrationView, setHydrationView, showWeightHistory, setShowWeightHistory, selectedHeatmapDay, setSelectedHeatmapDay,
-  weightModalOpen, setWeightModalOpen, editingWeightId, setEditingWeightId, weightForm, setWeightForm, submittingWeight,
-  waterModalOpen, setWaterModalOpen, waterForm, setWaterForm, submittingWater, deleteConfirmId, setDeleteConfirmId, deletingWeight,
-  handleSelectPreset, loadAnalytics, handleSaveWeight, handleOpenEditWeight, handleDeleteWeight, handleSaveWater,
-  calorieTrendData, macroTrendData, hydrationTrendData, activityTrendData, macroPieData, weightTrendData
+  todayStr, periodPreset, startDate, setStartDate, endDate, setEndDate, analytics, error, refreshing,
+  handleSelectPreset, loadAnalytics
 }) {
   return (
     <>
@@ -148,7 +141,11 @@ export default function ProgressHeaderAndKpis({
                 {Math.abs(Math.round(analytics.avgDailyCalories - analytics.avgDailyCaloriesPrev))} kcal vs prev
               </span>
             ) : (
-              <span style={{ color: "var(--text-muted)", fontStyle: "italic" }}>Prescribed: {analytics?.macroDistribution?.targetProteinG ? Math.round((analytics.macroDistribution.targetProteinG * 4) + (analytics.macroDistribution.targetCarbsG * 4) + (analytics.macroDistribution.targetFatG * 9)) : 2000} kcal</span>
+              <span style={{ color: "var(--text-muted)", fontStyle: "italic" }}>
+                Prescribed: {analytics?.macroDistribution?.targetProteinG != null && analytics?.macroDistribution?.targetCarbsG != null && analytics?.macroDistribution?.targetFatG != null
+                  ? `${Math.round((analytics.macroDistribution.targetProteinG * 4) + (analytics.macroDistribution.targetCarbsG * 4) + (analytics.macroDistribution.targetFatG * 9))} kcal`
+                  : "Not set"}
+              </span>
             )}
           </div>
         </Card>

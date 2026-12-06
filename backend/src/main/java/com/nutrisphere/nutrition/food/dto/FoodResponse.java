@@ -15,6 +15,11 @@ public class FoodResponse {
     private Double fiberG;
     private Double sugarG;
     private Double sodiumMg;
+    private Double ironMg;
+    private Double calciumMg;
+    private Double vitaminB12Mcg;
+    private Double vitaminDMcg;
+    private Double zincMg;
     private String source;
     private String sourceVersion;
     private String externalId;

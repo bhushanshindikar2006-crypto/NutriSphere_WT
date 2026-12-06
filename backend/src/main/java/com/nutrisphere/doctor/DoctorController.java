@@ -58,6 +58,7 @@ public class DoctorController {
     }
 
     @PostMapping("/patients")
+    @PreAuthorize("hasAnyRole('DOCTOR','ADMIN')")
     public ApiResponse<com.nutrisphere.assignment.dto.AssignmentResponse> assignPatient(
             @RequestBody java.util.Map<String, Object> body) {
         Long patientId = null;
@@ -69,10 +70,8 @@ public class DoctorController {
         String notes = body.get("notes") != null ? body.get("notes").toString() : "Assigned via Doctor portal";
         var resp = assignmentService.assignPatientToDoctor(securityUtils.getCurrentUserId(), patientId, notes);
         if (body.get("assignedDietitianId") != null && !body.get("assignedDietitianId").toString().isBlank()) {
-            try {
-                Long dietId = Long.valueOf(body.get("assignedDietitianId").toString());
-                assignmentService.assignPatientToDietitian(dietId, patientId, "Assigned during intake by Doctor");
-            } catch (Exception ignored) {}
+            Long dietId = Long.valueOf(body.get("assignedDietitianId").toString());
+            assignmentService.assignPatientToDietitian(dietId, patientId, "Assigned during intake by Doctor");
         }
         return ApiResponse.success(resp);
     }

@@ -13,7 +13,13 @@ public class NutritionRequirement extends BaseEntity {
     @Column(name = "fat_g_target") private Double fatGTarget;
     @Column(name = "fiber_g_target") private Double fiberGTarget;
     @Column(name = "water_ml_target") private Double waterMlTarget;
+    @Column(name = "bmr") private Double bmr;
+    @Column(name = "tdee") private Double tdee;
+    @Column(name = "reference_version", length = 60) private String referenceVersion;
+    @Column(name = "reference_row_id", length = 80) private String referenceRowId;
+    @Column(name = "assumptions_json", columnDefinition = "TEXT") private String assumptionsJson;
+    @Column(name = "micronutrients_json", columnDefinition = "TEXT") private String micronutrientsJson;
     @Column(name = "calculation_method") private String calculationMethod;
-    @Column(name = "notes", length = 500) private String notes;
+    @Column(name = "notes", columnDefinition = "TEXT") private String notes;
     @Column(name = "is_active") @Builder.Default private boolean active = true;
 }

@@ -30,7 +30,8 @@ public class OpenFoodFactsController {
     public ApiResponse<List<FoodItem>> search(
             @RequestParam String query,
             @RequestParam(defaultValue = "15") int pageSize) {
-        return ApiResponse.success(service.searchProducts(query, pageSize));
+        int safeSize = Math.min(Math.max(pageSize, 1), 50);
+        return ApiResponse.success(service.searchProducts(query, safeSize));
     }
 
     @PostMapping("/import/{barcode}")

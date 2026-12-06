@@ -73,5 +73,6 @@ public class RequirementResponse {
     private List<String> identifiedDeficiencies;
     private List<String> dataGaps;
     private List<String> abnormalFlags;
+    private List<String> clinicalAssumptions;
     private boolean requiresDietitianApproval;
 }

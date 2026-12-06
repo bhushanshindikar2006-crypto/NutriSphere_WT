@@ -14,12 +14,16 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
   ],
-  webServer: {
-    command: "npm run preview -- --host 127.0.0.1 --port 4179 --strictPort",
-    url: "http://127.0.0.1:4179",
-    reuseExistingServer: !process.env.CI,
-    timeout: 30_000,
-    stdout: "pipe",
-    stderr: "pipe",
-  },
+  ...(process.env.E2E_BASE_URL
+    ? {}
+    : {
+        webServer: {
+          command: "npm run preview -- --host 127.0.0.1 --port 4179 --strictPort",
+          url: "http://127.0.0.1:4179",
+          reuseExistingServer: !process.env.CI,
+          timeout: 30_000,
+          stdout: "pipe",
+          stderr: "pipe",
+        },
+      }),
 });

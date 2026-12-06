@@ -4,6 +4,8 @@ import com.nutrisphere.exception.ResourceNotFoundException;
 import com.nutrisphere.medical.laboratory.dto.BloodReportAnalysisResponse;
 import com.nutrisphere.medical.laboratory.dto.LabFindingDto;
 import com.nutrisphere.medical.laboratory.dto.LongitudinalComparisonResponse;
+import com.nutrisphere.medical.laboratory.extraction.LabUnitNormalizer;
+import com.nutrisphere.medical.laboratory.extraction.LabVocabularyMapper;
 import com.nutrisphere.user.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -18,9 +20,19 @@ public class LaboratoryService {
     private final LaboratoryValueRepository valueRepo;
     private final UserRepository userRepository;
     private final StructuredLabAnalyzer structuredLabAnalyzer;
+    private final LabVocabularyMapper vocabularyMapper;
+    private final LabUnitNormalizer unitNormalizer;
 
     public LaboratoryService(LaboratoryReportRepository reportRepo, LaboratoryValueRepository valueRepo, UserRepository userRepository) {
-        this(reportRepo, valueRepo, userRepository, new StructuredLabAnalyzer());
+        this(reportRepo, valueRepo, userRepository, new StructuredLabAnalyzer(), new LabVocabularyMapper(), new LabUnitNormalizer());
+    }
+
+    public LaboratoryService(
+            LaboratoryReportRepository reportRepo,
+            LaboratoryValueRepository valueRepo,
+            UserRepository userRepository,
+            StructuredLabAnalyzer structuredLabAnalyzer) {
+        this(reportRepo, valueRepo, userRepository, structuredLabAnalyzer, new LabVocabularyMapper(), new LabUnitNormalizer());
     }
 
     @Autowired
@@ -28,11 +40,15 @@ public class LaboratoryService {
             LaboratoryReportRepository reportRepo,
             LaboratoryValueRepository valueRepo,
             UserRepository userRepository,
-            @Autowired(required = false) StructuredLabAnalyzer structuredLabAnalyzer) {
+            @Autowired(required = false) StructuredLabAnalyzer structuredLabAnalyzer,
+            @Autowired(required = false) LabVocabularyMapper vocabularyMapper,
+            @Autowired(required = false) LabUnitNormalizer unitNormalizer) {
         this.reportRepo = reportRepo;
         this.valueRepo = valueRepo;
         this.userRepository = userRepository;
         this.structuredLabAnalyzer = structuredLabAnalyzer != null ? structuredLabAnalyzer : new StructuredLabAnalyzer();
+        this.vocabularyMapper = vocabularyMapper != null ? vocabularyMapper : new LabVocabularyMapper();
+        this.unitNormalizer = unitNormalizer != null ? unitNormalizer : new LabUnitNormalizer();
     }
 
     public List<LaboratoryReport> getForPatient(Long patientUserId) {
@@ -87,6 +103,12 @@ public class LaboratoryService {
         if (updates.getAiSummary() != null) existing.setAiSummary(updates.getAiSummary());
         if (updates.getIdentifiedDeficiencies() != null) existing.setIdentifiedDeficiencies(updates.getIdentifiedDeficiencies());
         if (updates.getRecommendedFoodSources() != null) existing.setRecommendedFoodSources(updates.getRecommendedFoodSources());
+        if (updates.getFilePath() != null) existing.setFilePath(updates.getFilePath());
+        if (updates.getFileName() != null) existing.setFileName(updates.getFileName());
+        if (updates.getFileSize() != null) existing.setFileSize(updates.getFileSize());
+        if (updates.getExtractedRawText() != null) existing.setExtractedRawText(updates.getExtractedRawText());
+        if (updates.getExtractionMethod() != null) existing.setExtractionMethod(updates.getExtractionMethod());
+        if (updates.getExtractionStatus() != null) existing.setExtractionStatus(updates.getExtractionStatus());
         existing.setReviewedByDoctor(updates.isReviewedByDoctor());
         if (updates.getDoctorReviewNotes() != null) existing.setDoctorReviewNotes(updates.getDoctorReviewNotes());
         return reportRepo.save(existing);
@@ -150,6 +172,10 @@ public class LaboratoryService {
 
     @Transactional
     public void delete(Long id) {
+        List<LaboratoryValue> vals = valueRepo.findByReportId(id);
+        if (vals != null && !vals.isEmpty()) {
+            valueRepo.deleteAll(vals);
+        }
         reportRepo.deleteById(id);
     }
 
@@ -159,22 +185,28 @@ public class LaboratoryService {
     @Transactional
     public BloodReportAnalysisResponse analyzeReport(Long reportId) {
         LaboratoryReport report = getById(reportId);
-        List<LaboratoryValue> values = valueRepo.findByReportId(reportId);
+        List<LaboratoryValue> allValues = valueRepo.findByReportId(reportId);
+        List<LaboratoryValue> values = allValues != null
+            ? allValues.stream().filter(LaboratoryValue::isConfirmed).toList()
+            : Collections.emptyList();
 
         List<BloodReportAnalysisResponse.DeficiencyItem> deficiencies = new ArrayList<>();
         Set<String> foodSources = new LinkedHashSet<>();
         StringBuilder aiSummaryBuilder = new StringBuilder();
 
-        // If no values recorded yet, return structured guidance prompt
+        // Filter unconfirmed OCR entries BEFORE checking empty so unconfirmed drafts never trigger "optimal health"
         if (values.isEmpty()) {
+            String msg = (allValues != null && !allValues.isEmpty())
+                ? "Extracted biomarker values are still pending patient or clinician confirmation. Confirm measured values before running nutritional analysis."
+                : "No confirmed biomarker values were recorded for this blood report. Add or confirm measured laboratory parameters to generate clinical nutritional analysis.";
             return BloodReportAnalysisResponse.builder()
                 .reportId(reportId)
                 .title(report.getTitle() != null ? report.getTitle() : "Laboratory Report")
                 .reportDate(report.getReportDate())
-                .aiSummary("No biomarker values were recorded for this blood report. Add measured laboratory parameters to generate clinical nutritional analysis.")
+                .aiSummary(msg)
                 .identifiedDeficiencies(Collections.emptyList())
                 .recommendedFoodSources(Collections.emptyList())
-                .clinicalDisclaimer("Clinical Disclaimer: AI recommendations are generated from verified clinical biomarker inputs. Consult your physician.")
+                .clinicalDisclaimer("Clinical Disclaimer: Analysis runs only on confirmed laboratory values. Consult your physician.")
                 .build();
         }
 
@@ -293,21 +325,34 @@ public class LaboratoryService {
         List<LaboratoryReport> reports = reportRepo.findByPatientUserIdOrderByReportDateDesc(patientUserId);
         String patientName = userRepository.findById(patientUserId).map(u -> u.getFullName()).orElse("Patient");
 
-        if (reports.size() < 2) {
-            // Generate comparison against standard baseline if only 1 report exists
-            return generateSingleReportComparison(reports.isEmpty() ? null : reports.get(0), patientUserId, patientName);
+        List<LaboratoryReport> reportsWithConfirmed = new ArrayList<>();
+        Map<Long, List<LaboratoryValue>> confirmedByReport = new HashMap<>();
+        for (LaboratoryReport rep : reports) {
+            List<LaboratoryValue> confirmed = valueRepo.findByReportId(rep.getId()).stream()
+                .filter(LaboratoryValue::isConfirmed)
+                .toList();
+            if (!confirmed.isEmpty()) {
+                reportsWithConfirmed.add(rep);
+                confirmedByReport.put(rep.getId(), confirmed);
+            }
         }
 
-        LaboratoryReport latest = reports.get(0);
-        LaboratoryReport previous = reports.get(1);
+        if (reportsWithConfirmed.isEmpty()) {
+            return generateSingleReportComparison(null, patientUserId, patientName);
+        }
+        if (reportsWithConfirmed.size() < 2) {
+            return generateSingleReportComparison(reportsWithConfirmed.get(0), patientUserId, patientName);
+        }
 
-        List<LaboratoryValue> latestValues = valueRepo.findByReportId(latest.getId());
-        List<LaboratoryValue> previousValues = valueRepo.findByReportId(previous.getId());
+        LaboratoryReport latest = reportsWithConfirmed.get(0);
+        LaboratoryReport previous = reportsWithConfirmed.get(1);
+
+        List<LaboratoryValue> latestValues = confirmedByReport.get(latest.getId());
+        List<LaboratoryValue> previousValues = confirmedByReport.get(previous.getId());
 
         Map<String, LaboratoryValue> prevMap = new HashMap<>();
         for (LaboratoryValue pv : previousValues) {
-            if (!pv.isConfirmed()) continue;
-            prevMap.put(pv.getParameterName().toLowerCase().trim(), pv);
+            prevMap.put(canonicalKey(pv.getParameterName()), pv);
         }
 
         List<LongitudinalComparisonResponse.BiomarkerComparison> comps = new ArrayList<>();
@@ -315,45 +360,102 @@ public class LaboratoryService {
         List<String> concerns = new ArrayList<>();
 
         for (LaboratoryValue lv : latestValues) {
-            if (!lv.isConfirmed()) continue;
-            String key = lv.getParameterName().toLowerCase().trim();
-            LaboratoryValue pv = prevMap.get(key);
+            String canon = canonicalKey(lv.getParameterName());
+            String key = canon.toLowerCase(Locale.ROOT);
+            LaboratoryValue pv = prevMap.get(canon);
 
-            Double latestNum = parseDoubleSafe(lv.getValue());
-            Double prevNum = pv != null ? parseDoubleSafe(pv.getValue()) : null;
+            Double rawLatest = parseDoubleSafe(lv.getValue());
+            Double rawPrev = pv != null ? parseDoubleSafe(pv.getValue()) : null;
+
+            LabUnitNormalizer.NormalizationResult normLatest = rawLatest != null
+                ? unitNormalizer.normalize(canon, rawLatest, lv.getUnit()) : null;
+            LabUnitNormalizer.NormalizationResult normPrev = (pv != null && rawPrev != null)
+                ? unitNormalizer.normalize(canon, rawPrev, pv.getUnit()) : null;
+
+            Double latestNum = normLatest != null ? normLatest.value() : rawLatest;
+            Double prevNum = normPrev != null ? normPrev.value() : rawPrev;
+            String displayUnit = normLatest != null && !normLatest.unit().isBlank()
+                ? normLatest.unit() : (lv.getUnit() != null ? lv.getUnit() : "");
 
             String status = "STABLE";
             String color = "blue";
-            String explanation = "Parameter remains steady within personal physiological baseline.";
+            String explanation = "Parameter remains steady within personal baseline.";
 
             if (latestNum != null && prevNum != null) {
                 double diff = latestNum - prevNum;
 
-                if (key.contains("vitamin d") || key.contains("b12") || key.contains("iron") || key.contains("ferritin") || key.contains("hemoglobin")) {
-                    // For vitamins and minerals: higher is better towards normal
+                if (key.contains("hba1c")) {
+                    if (diff <= -0.5) {
+                        status = "IMPROVED";
+                        color = "green";
+                        explanation = "Clinically meaningful HbA1c reduction (>= 0.5%).";
+                        improvements.add(lv.getParameterName() + " improved from " + prevNum + "% to " + latestNum + "%");
+                    } else if (diff >= 0.5) {
+                        status = "WORSENED";
+                        color = "red";
+                        explanation = "HbA1c rose by >= 0.5%, indicating worsening 3-month glycemic control.";
+                        concerns.add(lv.getParameterName() + " increased from " + prevNum + "% to " + latestNum + "%");
+                    }
+                } else if (key.contains("hemoglobin") || key.equals("hb")) {
+                    if (diff >= 0.5) {
+                        status = "IMPROVED";
+                        color = "green";
+                        explanation = "Hemoglobin increased by >= 0.5 g/dL.";
+                        improvements.add(lv.getParameterName() + " improved from " + prevNum + " to " + latestNum + " " + displayUnit);
+                    } else if (diff <= -0.5) {
+                        status = prevNum >= 12.0 && latestNum < 12.0 ? "NEW_DEFICIENCY" : "WORSENED";
+                        color = "NEW_DEFICIENCY".equals(status) ? "amber" : "red";
+                        explanation = "Hemoglobin declined by >= 0.5 g/dL.";
+                        concerns.add(lv.getParameterName() + " declined from " + prevNum + " to " + latestNum + " " + displayUnit);
+                    }
+                } else if (key.contains("egfr")) {
+                    if (diff >= 5.0) {
+                        status = "IMPROVED";
+                        color = "green";
+                        explanation = "eGFR filtration estimate increased.";
+                        improvements.add(lv.getParameterName() + " increased from " + prevNum + " to " + latestNum);
+                    } else if (diff <= -5.0) {
+                        status = "WORSENED";
+                        color = "red";
+                        explanation = "Notable eGFR decline observed; review renal diet constraints clinically.";
+                        concerns.add(lv.getParameterName() + " declined from " + prevNum + " to " + latestNum);
+                    }
+                } else if (key.contains("creatinine")) {
+                    if (diff <= -0.2) {
+                        status = "IMPROVED";
+                        color = "green";
+                        explanation = "Serum creatinine decreased from prior panel.";
+                        improvements.add(lv.getParameterName() + " decreased from " + prevNum + " to " + latestNum + " " + displayUnit);
+                    } else if (diff >= 0.2) {
+                        status = "WORSENED";
+                        color = "red";
+                        explanation = "Serum creatinine elevated; monitor hydration and renal protein limits.";
+                        concerns.add(lv.getParameterName() + " increased from " + prevNum + " to " + latestNum + " " + displayUnit);
+                    }
+                } else if (key.contains("vitamin d") || key.contains("b12") || key.contains("iron") || key.contains("ferritin")) {
                     if (diff > 2.0) {
                         status = "IMPROVED";
                         color = "green";
-                        explanation = "Positive upward trend. Dietary adherence and micronutrient-dense meals have elevated serum reserves.";
-                        improvements.add(lv.getParameterName() + " improved from " + pv.getValue() + " to " + lv.getValue() + " " + (lv.getUnit() != null ? lv.getUnit() : ""));
+                        explanation = "Upward repletion trend in serum micronutrient stores.";
+                        improvements.add(lv.getParameterName() + " improved from " + prevNum + " to " + latestNum + " " + displayUnit);
                     } else if (diff < -2.0) {
                         status = prevNum >= 30.0 && latestNum < 30.0 ? "NEW_DEFICIENCY" : "WORSENED";
                         color = status.equals("NEW_DEFICIENCY") ? "amber" : "red";
-                        explanation = "Downward drift detected. May reflect decreased dietary absorption or elevated physiological demand.";
-                        concerns.add(lv.getParameterName() + " declined from " + pv.getValue() + " to " + lv.getValue());
+                        explanation = "Downward shift detected in serum stores.";
+                        concerns.add(lv.getParameterName() + " declined from " + prevNum + " to " + latestNum + " " + displayUnit);
                     }
-                } else if (key.contains("glucose") || key.contains("hba1c") || key.contains("ldl") || key.contains("cholesterol") || key.contains("triglyceride")) {
-                    // For glucose and bad lipids: lower is better towards normal
-                    if (diff < -3.0) {
+                } else if (key.contains("glucose") || key.contains("ldl") || key.contains("cholesterol") || key.contains("triglyceride") || key.contains("tsh")) {
+                    double threshold = key.contains("tsh") ? 1.0 : 5.0;
+                    if (diff < -threshold) {
                         status = "IMPROVED";
                         color = "green";
-                        explanation = "Favorable reduction observed. Correlates with lower refined carb/saturated fat intake and regular hydration.";
-                        improvements.add(lv.getParameterName() + " decreased favorably from " + pv.getValue() + " to " + lv.getValue());
-                    } else if (diff > 5.0) {
+                        explanation = "Favorable reduction observed between laboratory panels.";
+                        improvements.add(lv.getParameterName() + " decreased favorably from " + prevNum + " to " + latestNum + " " + displayUnit);
+                    } else if (diff > threshold) {
                         status = "WORSENED";
                         color = "red";
-                        explanation = "Elevated shift observed. Dietary logs indicate higher caloric density or glycemic load during recent weeks.";
-                        concerns.add(lv.getParameterName() + " increased from " + pv.getValue() + " to " + lv.getValue());
+                        explanation = "Elevated shift observed compared with prior panel.";
+                        concerns.add(lv.getParameterName() + " increased from " + prevNum + " to " + latestNum + " " + displayUnit);
                     }
                 }
             }
@@ -362,7 +464,7 @@ public class LaboratoryService {
                 .parameterName(lv.getParameterName())
                 .previousValue(pv != null ? pv.getValue() : "--")
                 .latestValue(lv.getValue())
-                .unit(lv.getUnit() != null ? lv.getUnit() : "")
+                .unit(displayUnit)
                 .normalRange(lv.getNormalRange() != null ? lv.getNormalRange() : "Normal Range")
                 .changeStatus(status)
                 .statusBadgeColor(color)
@@ -372,12 +474,20 @@ public class LaboratoryService {
                 .build());
         }
 
-        String dietCorrelation = improvements.size() >= concerns.size()
-            ? "Your sustained adherence to the personalized diet plan, daily hydration, and nutrient-rich whole foods strongly correlates with systemic biomarker enhancements."
-            : "Recent dietary variations and barrier logs correlate with shifts in glycemic and lipid values. Adjusting meal timing and fiber intake will help stabilize these markers.";
+        String dietCorrelation;
+        if (!improvements.isEmpty() && concerns.isEmpty()) {
+            dietCorrelation = improvements.size() + " biomarker(s) improved between " + previous.getReportDate()
+                + " and " + latest.getReportDate() + " with no worsening trends recorded.";
+        } else if (!concerns.isEmpty()) {
+            dietCorrelation = concerns.size() + " biomarker(s) worsened and " + improvements.size()
+                + " improved between " + previous.getReportDate() + " and " + latest.getReportDate()
+                + "; clinical dietary adjustment review is recommended.";
+        } else {
+            dietCorrelation = "Compared biomarkers remain stable across " + previous.getReportDate() + " and " + latest.getReportDate() + ".";
+        }
 
-        String patientSummary = "Comparing your latest blood panel (" + latest.getReportDate() + ") with your previous test (" + previous.getReportDate() + "): You have achieved "
-            + improvements.size() + " biomarker improvements! Review the detailed trends and AI insights below with your physician.";
+        String patientSummary = "Comparing confirmed values from " + latest.getReportDate() + " vs " + previous.getReportDate()
+            + ": " + improvements.size() + " improved, " + concerns.size() + " flagged for attention.";
 
         return LongitudinalComparisonResponse.builder()
             .patientUserId(patientUserId)
@@ -464,6 +574,13 @@ public class LaboratoryService {
             .clinicalDoctorNotes("Physician Note: Baseline laboratory markers established. Recheck recommended per clinical follow-up schedule.")
             .clinicalDisclaimer("Clinical Disclaimer: AI insights are presented as possible nutritional correlations rather than confirmed diagnoses. Clinical decisions must be confirmed by your supervising doctor.")
             .build();
+    }
+
+    private String canonicalKey(String rawParameterName) {
+        if (rawParameterName == null) return "";
+        return vocabularyMapper.mapLabel(rawParameterName)
+            .map(m -> m.test().canonicalName())
+            .orElse(rawParameterName.trim().toLowerCase(Locale.ROOT));
     }
 
     private Double parseDoubleSafe(String val) {

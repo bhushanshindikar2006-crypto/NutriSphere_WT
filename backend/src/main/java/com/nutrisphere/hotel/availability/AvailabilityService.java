@@ -25,15 +25,48 @@ public class AvailabilityService {
                 throw new ForbiddenException("Cannot configure availability for another kitchen's meal");
             }
         }
-        HotelAvailability a = HotelAvailability.builder()
-            .mealId(req.getMealId()).hotelUserId(hotelUserId)
-            .dayOfWeek(req.getDayOfWeek()).startTime(req.getStartTime())
-            .endTime(req.getEndTime()).available(req.isAvailable())
-            .maxOrders(req.getMaxOrders()).build();
+        // Upsert existing rule for (hotelUserId, mealId, dayOfWeek) so duplicates don't accumulate
+        HotelAvailability a = repo.findByHotelUserId(hotelUserId).stream()
+            .filter(ex -> java.util.Objects.equals(ex.getMealId(), req.getMealId())
+                && ((ex.getDayOfWeek() == null && req.getDayOfWeek() == null)
+                    || (ex.getDayOfWeek() != null && ex.getDayOfWeek().equalsIgnoreCase(req.getDayOfWeek()))))
+            .findFirst()
+            .orElseGet(() -> HotelAvailability.builder().mealId(req.getMealId()).hotelUserId(hotelUserId).build());
+        a.setDayOfWeek(req.getDayOfWeek());
+        a.setStartTime(req.getStartTime());
+        a.setEndTime(req.getEndTime());
+        a.setAvailable(req.isAvailable());
+        a.setMaxOrders(req.getMaxOrders());
         return toResponse(repo.save(a));
     }
+
+    @Transactional
+    public AvailabilityResponse updateAvailability(Long id, Long hotelUserId, AvailabilityRequest req) {
+        HotelAvailability a = repo.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Availability", id));
+        if (!a.getHotelUserId().equals(hotelUserId)) {
+            throw new ForbiddenException("Cannot modify another kitchen's availability");
+        }
+        if (req.getDayOfWeek() != null) a.setDayOfWeek(req.getDayOfWeek());
+        if (req.getStartTime() != null) a.setStartTime(req.getStartTime());
+        if (req.getEndTime() != null) a.setEndTime(req.getEndTime());
+        a.setAvailable(req.isAvailable());
+        if (req.getMaxOrders() != null) a.setMaxOrders(req.getMaxOrders());
+        return toResponse(repo.save(a));
+    }
+
+    @Transactional
+    public void deleteAvailability(Long id, Long hotelUserId) {
+        HotelAvailability a = repo.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Availability", id));
+        if (!a.getHotelUserId().equals(hotelUserId)) {
+            throw new ForbiddenException("Cannot delete another kitchen's availability");
+        }
+        repo.delete(a);
+    }
+
     public List<AvailabilityResponse> getForHotel(Long hotelUserId) {
-        return repo.findByHotelUserIdAndAvailableTrue(hotelUserId).stream().map(this::toResponse).collect(Collectors.toList());
+        return repo.findByHotelUserId(hotelUserId).stream().map(this::toResponse).collect(Collectors.toList());
     }
     private AvailabilityResponse toResponse(HotelAvailability a) {
         AvailabilityResponse r = new AvailabilityResponse();

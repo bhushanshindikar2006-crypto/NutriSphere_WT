@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from "react-router-dom";
-import { ShieldCheck, Sparkles, Calendar, CheckCircle2, Calculator, Layers, BarChart3, Target } from "lucide-react";
+import { ShieldCheck, Sparkles, Calendar, CheckCircle2, Calculator, Layers, BarChart3, Target, AlertCircle } from "lucide-react";
+import ErrorState from "../../components/common/ErrorState";
 import useNutritionTargets from "../../hooks/useNutritionTargets";
 import RequirementsOverviewTab from "../../components/patient/nutritionTargets/RequirementsOverviewTab";
 import BmrCalculatorTab from "../../components/patient/nutritionTargets/BmrCalculatorTab";
@@ -21,11 +22,27 @@ export default function NutritionTargets() {
   const state = useNutritionTargets();
 
   if (state.loading) {
+    if (state.error && !state.reqs) {
     return (
+      <div style={{ maxWidth: "820px", margin: "2rem auto" }}>
+        <ErrorState title="Unable to Load Nutrition Targets" message={state.error} onRetry={state.loadAllData} />
+      </div>
+    );
+  }
+
+  return (
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "60vh", gap: "1rem" }}>
         <p style={{ color: "#0284c7", fontWeight: 700, fontSize: "1.05rem" }}>
           Loading Personalized Nutritional Targets & ICMR-NIN Blueprint...
         </p>
+      </div>
+    );
+  }
+
+  if (state.error && !state.reqs) {
+    return (
+      <div style={{ maxWidth: "820px", margin: "2rem auto" }}>
+        <ErrorState title="Unable to Load Nutrition Targets" message={state.error} onRetry={state.loadAllData} />
       </div>
     );
   }
@@ -69,12 +86,30 @@ export default function NutritionTargets() {
         </div>
       )}
 
+      {state.actionError && (
+        <div role="alert" style={{ background: "#fef2f2", border: "1.5px solid #fecaca", color: "#991b1b", padding: "0.9rem 1.2rem", borderRadius: "12px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.65rem" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+            <AlertCircle size={18} color="#dc2626" />
+            <span style={{ fontSize: "0.88rem", fontWeight: 600 }}>{state.actionError}</span>
+          </div>
+          <button type="button" onClick={() => state.setActionError("")} style={{ background: "none", border: "none", color: "#991b1b", cursor: "pointer", fontWeight: 700 }}>Dismiss</button>
+        </div>
+      )}
+
       {/* Top Navigation Tabs */}
       <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", borderBottom: "1px solid var(--ns-border)", paddingBottom: "0.75rem" }}>
         {TOP_TABS.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
-          return (
+          if (state.error && !state.reqs) {
+    return (
+      <div style={{ maxWidth: "820px", margin: "2rem auto" }}>
+        <ErrorState title="Unable to Load Nutrition Targets" message={state.error} onRetry={state.loadAllData} />
+      </div>
+    );
+  }
+
+  return (
             <button
               key={t.id}
               type="button"

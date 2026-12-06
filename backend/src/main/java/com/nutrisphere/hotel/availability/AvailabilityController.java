@@ -20,4 +20,15 @@ public class AvailabilityController {
     public ApiResponse<List<AvailabilityResponse>> getAll() {
         return ApiResponse.success(availabilityService.getForHotel(securityUtils.getCurrentUserId()));
     }
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('HOTEL')")
+    public ApiResponse<AvailabilityResponse> update(@PathVariable Long id, @RequestBody AvailabilityRequest req) {
+        return ApiResponse.success(availabilityService.updateAvailability(id, securityUtils.getCurrentUserId(), req));
+    }
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('HOTEL')")
+    public ApiResponse<Void> delete(@PathVariable Long id) {
+        availabilityService.deleteAvailability(id, securityUtils.getCurrentUserId());
+        return ApiResponse.success("Availability schedule removed", null);
+    }
 }

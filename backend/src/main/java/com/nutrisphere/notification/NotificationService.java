@@ -4,31 +4,53 @@ import com.nutrisphere.exception.ForbiddenException;
 import com.nutrisphere.exception.ResourceNotFoundException;
 import com.nutrisphere.notification.dto.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import java.util.concurrent.Executor;
 
 @Service @RequiredArgsConstructor
 public class NotificationService {
     private final NotificationRepository repo;
 
-    @Async
+    @Autowired(required = false)
+    @Qualifier("taskExecutor")
+    private Executor taskExecutor;
+
     public void send(Long userId, NotificationType type, String title, String message) {
         send(userId, type, title, message, null, null);
     }
 
-    @Async
     public void send(Long userId, NotificationType type, String title, String message,
                      String refType, Long refId) {
+        if (userId == null) return;
         Notification n = Notification.builder()
-            .userId(userId).type(type).title(title).message(message)
+            .userId(userId).type(type != null ? type : NotificationType.GENERAL).title(title).message(message)
             .referenceType(refType).referenceId(refId).build();
-        repo.save(n);
+
+        if (taskExecutor != null) {
+            Runnable dispatch = () -> repo.save(n);
+            if (TransactionSynchronizationManager.isSynchronizationActive() && TransactionSynchronizationManager.isActualTransactionActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        taskExecutor.execute(dispatch);
+                    }
+                });
+            } else {
+                taskExecutor.execute(dispatch);
+            }
+        } else {
+            repo.save(n);
+        }
     }
 
-    @Async
     public void createNotification(Long userId, String typeStr, String title, String message, Long refId) {
         NotificationType type;
         try {
@@ -40,7 +62,9 @@ public class NotificationService {
     }
 
     public Page<NotificationResponse> getNotifications(Long userId, int page, int size) {
-        return repo.findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(page, size))
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), 100);
+        return repo.findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(safePage, safeSize))
             .map(this::toResponse);
     }
 

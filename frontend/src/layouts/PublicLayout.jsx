@@ -41,6 +41,7 @@ export default function PublicLayout() {
                 else if (user.role === "DIETITIAN") navigate("/dietitian");
                 else if (user.role === "DOCTOR") navigate("/doctor");
                 else if (user.role === "HOTEL") navigate("/hotel");
+                else if (user.role === "ADMIN") navigate("/admin");
               }}
               style={{
                 background: "var(--primary)",

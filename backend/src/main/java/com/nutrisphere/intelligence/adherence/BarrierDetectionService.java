@@ -26,13 +26,15 @@ public class BarrierDetectionService {
         LocalDate today = LocalDate.now();
         LocalDate thirtyDaysAgo = today.minusDays(30);
 
-        // All barriers
-        List<AdherenceBarrier> allBarriers = barrierRepo.findByPatientUserIdOrderByBarrierDateDesc(patientUserId);
+        // All barriers (active/unresolved only)
+        List<AdherenceBarrier> allBarriers = barrierRepo.findByPatientUserIdOrderByBarrierDateDesc(patientUserId)
+            .stream().filter(b -> !b.isResolved()).toList();
         result.setTotalBarriers(allBarriers.size());
 
-        // Recent barriers (last 30 days)
+        // Recent barriers (last 30 days, active/unresolved only)
         List<AdherenceBarrier> recentBarriers = barrierRepo.findByPatientUserIdAndBarrierDateBetween(
-            patientUserId, thirtyDaysAgo, today);
+            patientUserId, thirtyDaysAgo, today).stream()
+            .filter(b -> !b.isResolved()).toList();
 
         // Count by type
         List<Object[]> counts = barrierRepo.countByBarrierType(patientUserId);
@@ -70,7 +72,7 @@ public class BarrierDetectionService {
     public List<AdherenceBarrier> getForMealType(Long patientUserId, String mealType) {
         return barrierRepo.findByPatientUserIdOrderByBarrierDateDesc(patientUserId)
             .stream()
-            .filter(b -> mealType.equalsIgnoreCase(b.getMealType()))
+            .filter(b -> !b.isResolved() && mealType.equalsIgnoreCase(b.getMealType()))
             .collect(Collectors.toList());
     }
 

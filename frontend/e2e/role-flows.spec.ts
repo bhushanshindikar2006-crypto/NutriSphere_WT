@@ -7,6 +7,8 @@ function buildMockJwt(payload: Record<string, unknown>) {
 }
 
 test.describe("NutriSphere Multi-Role Clinical E2E Journeys", () => {
+  test.skip(Boolean(process.env.E2E_BASE_URL), "Mocked UI suite skips when E2E_BASE_URL targets a live backend");
+
   test("Patient register -> profile -> upload/confirm lab report -> diet plan -> progress -> hotel order", async ({ page }) => {
     const patientJwt = buildMockJwt({ role: "PATIENT", userId: 101, sub: "patient@nutrisphere.local" });
     const confirmedReports: any[] = [];

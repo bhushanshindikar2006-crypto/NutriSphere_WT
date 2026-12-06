@@ -5,7 +5,7 @@ import {
 import Card from "../../common/Card";
 import LoadingSkeleton from "../../common/LoadingSkeleton";
 import EmptyState from "../../common/EmptyState";
-export default function TeamConsultationsInstructionsTab({ filteredInstructions, formatTime, formatDate, activeTab, consultations, consultationsLoading, setSelectedConsultation, instructions, instructionsLoading, instructionAuthorFilter, setInstructionAuthorFilter }) {
+export default function TeamConsultationsInstructionsTab({ filteredInstructions, formatTime, formatDate, activeTab, consultations, consultationsLoading, setSelectedConsultation, instructionsLoading, instructionAuthorFilter, setInstructionAuthorFilter }) {
   return (
     <>
       {/* ========================================================================= */}

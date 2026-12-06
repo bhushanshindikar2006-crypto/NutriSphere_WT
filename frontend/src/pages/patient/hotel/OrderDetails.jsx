@@ -10,6 +10,7 @@ export default function OrderDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [order, setOrder] = useState(null);
+  const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [cancelling, setCancelling] = useState(false);
@@ -18,8 +19,20 @@ export default function OrderDetails() {
   useEffect(() => {
     const fetchOrder = async () => {
       try {
-        const res = await api.get(`/orders/${id}`);
-        setOrder(res.data?.data || res.data);
+        const [orderRes, histRes] = await Promise.allSettled([
+          api.get(`/orders/${id}`),
+          api.get(`/orders/${id}/history`),
+        ]);
+        if (orderRes.status === "fulfilled") {
+          setOrder(orderRes.value.data?.data || orderRes.value.data);
+        } else {
+          setOrder(null);
+          setError("Unable to fetch order details. No order history found for this identifier.");
+        }
+        if (histRes.status === "fulfilled") {
+          const list = histRes.value.data?.data || histRes.value.data || [];
+          setHistory(Array.isArray(list) ? list : []);
+        }
       } catch (err) {
         console.error("Failed to fetch order details:", err);
         setOrder(null);
@@ -167,6 +180,20 @@ export default function OrderDetails() {
             </button>
           )}
         </div>
+
+        {history.length > 0 && (
+          <div style={{ marginTop: "1.25rem", paddingTop: "1rem", borderTop: "1px solid var(--border-color)" }}>
+            <h4 style={{ margin: "0 0 0.6rem 0", fontSize: "0.95rem" }}>Order Audit Trail</h4>
+            <div style={{ display: "grid", gap: "0.4rem", fontSize: "0.82rem" }}>
+              {history.map((h, i) => (
+                <div key={h.id || i} style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem", color: "var(--text-muted)" }}>
+                  <span><strong>{h.newStatus || h.status}</strong>{h.notes ? ` — ${h.notes}` : ""}</span>
+                  <span>{h.changedAt ? formatDate(h.changedAt) : ""}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

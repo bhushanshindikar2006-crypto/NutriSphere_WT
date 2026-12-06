@@ -20,8 +20,8 @@ services:
 
   backend:
     build:
-      context: ../backend
-      dockerfile: ../deployment/Dockerfile.backend
+      context: ..
+      dockerfile: deployment/Dockerfile.backend
     container_name: nutrisphere-prod-backend
     restart: always
     depends_on:
@@ -33,23 +33,39 @@ services:
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
-      FILE_UPLOAD_DIR: ${FILE_UPLOAD_DIR}
+      FILE_UPLOAD_DIR: ${FILE_UPLOAD_DIR:-/var/nutrisphere/uploads}
+      FRONTEND_URL: ${FRONTEND_URL}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_PROVIDER: ${AI_PROVIDER:-openai}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-noreply@nutrisphere.local}
     volumes:
       - prod_uploads:/var/nutrisphere/uploads
     networks:
       - prod-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
 
   frontend:
     build:
-      context: ../frontend
-      dockerfile: ../deployment/Dockerfile.frontend
+      context: ..
+      dockerfile: deployment/Dockerfile.frontend
     container_name: nutrisphere-prod-frontend
     restart: always
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     ports:
       - "80:80"
-      - "443:443"
     networks:
       - prod-net
 

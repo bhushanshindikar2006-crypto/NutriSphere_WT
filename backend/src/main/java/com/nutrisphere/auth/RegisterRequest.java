@@ -8,7 +8,7 @@ import lombok.Data;
 public class RegisterRequest {
     @NotBlank @Email
     private String email;
-    @NotBlank @Size(min = 6)
+    @NotBlank @Size(min = 8, message = "Password must be at least 8 characters")
     private String password;
     @NotBlank
     private String firstName;

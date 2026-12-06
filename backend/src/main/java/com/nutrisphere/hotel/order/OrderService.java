@@ -30,6 +30,9 @@ public class OrderService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.nutrisphere.user.UserRepository userRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.hotel.availability.AvailabilityRepository availabilityRepo;
+
     @Transactional
     public OrderResponse placeOrder(Long patientUserId, OrderRequest req) {
         if (req.getItems() == null || req.getItems().isEmpty()) {
@@ -87,6 +90,29 @@ public class OrderService {
             }
         }
 
+        // Duplicate order protection within a 60-second window (same patient + hotel + items)
+        var recentOrders = orderRepo.findByPatientUserIdAndHotelUserIdAndCreatedAtAfter(
+            patientUserId, hotelUid, java.time.LocalDateTime.now().minusSeconds(60));
+        if (recentOrders != null && !recentOrders.isEmpty()) {
+            String incomingSig = buildItemSignature(req.getItems());
+            for (HotelOrder prev : recentOrders) {
+                if (prev.getStatus() == OrderStatus.CANCELLED) continue;
+                var prevItems = itemRepo.findByOrderId(prev.getId());
+                String prevSig = prevItems.stream()
+                    .sorted(java.util.Comparator.comparing(HotelOrderItem::getMealId, java.util.Comparator.nullsFirst(Long::compareTo)))
+                    .map(pi -> pi.getMealId() + ":" + pi.getQuantity())
+                    .collect(Collectors.joining(","));
+                if (incomingSig.equals(prevSig)) {
+                    throw new DuplicateResourceException("Identical order was just submitted. Please check your active orders before retrying.");
+                }
+            }
+        }
+
+        // Enforce HotelAvailability schedules & max-order caps when configured for a meal
+        if (availabilityRepo != null) {
+            enforceAvailabilityRules(hotelUid, req.getItems());
+        }
+
         HotelOrder order = HotelOrder.builder()
             .patientUserId(patientUserId)
             .hotelUserId(hotelUid)
@@ -124,11 +150,16 @@ public class OrderService {
     private void assertMealCompatibleWithPatient(HotelMeal meal, PatientProfile profile) {
         if (profile == null) return;
 
-        String restrictions = profile.getDietaryRestrictions() == null ? "" : profile.getDietaryRestrictions().toLowerCase();
-        if (restrictions.contains("vegan") && !Boolean.TRUE.equals(meal.getVegan())) {
+        String restrictions = ((profile.getDietaryRestrictions() != null ? profile.getDietaryRestrictions() : "") + " "
+            + (profile.getDietaryPreference() != null ? profile.getDietaryPreference() : "")).toLowerCase(java.util.Locale.ROOT);
+        String normalized = restrictions.replace('_', ' ').replace('-', ' ');
+        if (normalized.contains("vegan") && !Boolean.TRUE.equals(meal.getVegan())) {
             throw new BadRequestException("Meal conflicts with the patient's vegan dietary restriction");
         }
-        if (restrictions.contains("vegetarian") && !Boolean.TRUE.equals(meal.getVegetarian())) {
+        boolean mentionsNonVeg = normalized.contains("non veg") || normalized.contains("nonveg");
+        boolean isStrictVeg = !mentionsNonVeg
+            && (normalized.contains("vegetarian") || normalized.contains("jain"));
+        if (isStrictVeg && !Boolean.TRUE.equals(meal.getVegetarian())) {
             throw new BadRequestException("Meal conflicts with the patient's vegetarian dietary restriction");
         }
 
@@ -191,7 +222,9 @@ public class OrderService {
     }
 
     private void assertValidTransition(OrderStatus from, OrderStatus to) {
-        if (from == to) return;
+        if (from == to) {
+            throw new BadRequestException("Order is already in status " + from);
+        }
         if (from == null) return;
         boolean allowed = switch (from) {
             case PENDING -> to == OrderStatus.CONFIRMED || to == OrderStatus.PREPARING || to == OrderStatus.CANCELLED;
@@ -207,13 +240,15 @@ public class OrderService {
     }
 
     public List<OrderResponse> getPatientOrders(Long patientUserId) {
-        return orderRepo.findByPatientUserIdOrderByCreatedAtDesc(patientUserId)
-            .stream().map(this::toResponse).collect(Collectors.toList());
+        return toResponseList(orderRepo.findByPatientUserIdOrderByCreatedAtDesc(patientUserId));
     }
 
     public List<OrderResponse> getHotelOrders(Long hotelUserId) {
-        return orderRepo.findByHotelUserIdOrderByCreatedAtDesc(hotelUserId)
-            .stream().map(this::toResponse).collect(Collectors.toList());
+        return toResponseList(orderRepo.findByHotelUserIdOrderByCreatedAtDesc(hotelUserId));
+    }
+
+    public List<OrderResponse> getAllOrders() {
+        return toResponseList(orderRepo.findAll(org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt")));
     }
 
     public OrderResponse getById(Long id, Long userId) {
@@ -224,6 +259,61 @@ public class OrderService {
             throw new ForbiddenException("Not your order");
         }
         return toResponse(order);
+    }
+
+    private String buildItemSignature(List<OrderItemRequest> items) {
+        return items.stream()
+            .sorted(java.util.Comparator.comparing(OrderItemRequest::getMealId, java.util.Comparator.nullsFirst(Long::compareTo)))
+            .map(i -> i.getMealId() + ":" + i.getQuantity())
+            .collect(Collectors.joining(","));
+    }
+
+    private void enforceAvailabilityRules(Long hotelUid, List<OrderItemRequest> items) {
+        java.time.LocalDate today = java.time.LocalDate.now();
+        String todayDow = today.getDayOfWeek().name();
+        java.time.LocalTime nowTime = java.time.LocalTime.now();
+
+        for (OrderItemRequest ir : items) {
+            var rules = availabilityRepo.findByMealIdAndAvailableTrue(ir.getMealId());
+            if (rules == null || rules.isEmpty()) continue;
+
+            boolean matchedSchedule = rules.stream().anyMatch(r -> {
+                boolean dayMatch = r.getDayOfWeek() == null || r.getDayOfWeek().isBlank()
+                    || "ALL".equalsIgnoreCase(r.getDayOfWeek().trim())
+                    || r.getDayOfWeek().trim().equalsIgnoreCase(todayDow)
+                    || todayDow.startsWith(r.getDayOfWeek().trim().toUpperCase(java.util.Locale.ROOT));
+                if (!dayMatch) return false;
+                if (r.getStartTime() != null && !r.getStartTime().isBlank() && r.getEndTime() != null && !r.getEndTime().isBlank()) {
+                    try {
+                        java.time.LocalTime st = java.time.LocalTime.parse(r.getStartTime().trim());
+                        java.time.LocalTime en = java.time.LocalTime.parse(r.getEndTime().trim());
+                        return !nowTime.isBefore(st) && !nowTime.isAfter(en);
+                    } catch (Exception ignored) {
+                        return true;
+                    }
+                }
+                return true;
+            });
+            if (!matchedSchedule) {
+                throw new BadRequestException("Selected meal is outside its scheduled kitchen service window");
+            }
+            OptionalMaxCapCheck:
+            for (var r : rules) {
+                if (r.getMaxOrders() != null && r.getMaxOrders() > 0) {
+                    long todayCount = orderRepo.countByHotelUserIdAndCreatedAtBetweenAndStatusNot(
+                        hotelUid, today.atStartOfDay(), today.plusDays(1).atStartOfDay(), OrderStatus.CANCELLED);
+                    if (todayCount >= r.getMaxOrders()) {
+                        throw new BadRequestException("Kitchen daily order capacity reached for this meal window");
+                    }
+                    break OptionalMaxCapCheck;
+                }
+            }
+        }
+    }
+
+    private List<OrderResponse> toResponseList(List<HotelOrder> orders) {
+        if (orders == null || orders.isEmpty()) return java.util.Collections.emptyList();
+        return orders.stream().map(this::toResponse).collect(Collectors.toList());
     }
 
     private OrderResponse toResponse(HotelOrder o) {

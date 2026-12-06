@@ -2,9 +2,12 @@ package com.nutrisphere.config;
 
 import com.nutrisphere.security.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.*;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.*;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -26,9 +29,27 @@ public class SecurityConfig {
     private final AuthenticationEntryPoint authEntryPoint;
     private final AccessDeniedHandler accessDeniedHandler;
 
+    @Value("${app.docs.public:true}")
+    private boolean publicDocs;
+
+    @Bean
+    public FilterRegistrationBean<JwtAuthenticationFilter> jwtFilterRegistration(JwtAuthenticationFilter filter) {
+        FilterRegistrationBean<JwtAuthenticationFilter> reg = new FilterRegistrationBean<>(filter);
+        reg.setEnabled(false);
+        return reg;
+    }
+
+    @Bean
+    public FilterRegistrationBean<AuthRateLimitFilter> rateLimitFilterRegistration(AuthRateLimitFilter filter) {
+        FilterRegistrationBean<AuthRateLimitFilter> reg = new FilterRegistrationBean<>(filter);
+        reg.setEnabled(false);
+        return reg;
+    }
+
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
+            .cors(Customizer.withDefaults())
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(e -> e
@@ -44,7 +65,10 @@ public class SecurityConfig {
                 .requestMatchers("/api/files/upload-license", "/api/files/public/**").permitAll()
                 .requestMatchers("/api/health", "/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                 .requestMatchers("/actuator/**").hasRole("ADMIN")
-                .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").access((authentication, ctx) ->
+                    new org.springframework.security.authorization.AuthorizationDecision(
+                        publicDocs || (authentication.get() != null && authentication.get().getAuthorities().stream()
+                            .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority())))))
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/doctors/profile", "/api/doctors/dashboard", "/api/doctors/patients/**").hasAnyRole("DOCTOR", "ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/doctors/directory", "/api/doctors/{id:[0-9]+}").authenticated()
@@ -52,6 +76,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/dietitians/directory", "/api/dietitians/{id:[0-9]+}").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/hotel/meals/public", "/api/hotel/meals/available").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/hotel/meals/*").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/hotel/categories/**").hasAnyRole("HOTEL", "PATIENT", "DOCTOR", "DIETITIAN", "ADMIN")
                 .requestMatchers("/api/hotel/categories/**").hasAnyRole("HOTEL", "PATIENT", "ADMIN")
                 .requestMatchers("/api/hotel/meals/**").hasRole("HOTEL")
                 .requestMatchers("/api/hotel/availability/**").hasRole("HOTEL")
@@ -67,10 +92,10 @@ public class SecurityConfig {
                 .requestMatchers("/api/nutrition/**", "/api/diet-plans/**").hasAnyRole("DOCTOR", "DIETITIAN", "PATIENT", "ADMIN")
                 .requestMatchers("/api/food-logs/**").hasAnyRole("PATIENT", "DIETITIAN", "ADMIN")
                 .requestMatchers("/api/water-logs/**").hasAnyRole("PATIENT", "DIETITIAN", "ADMIN")
-                .requestMatchers("/api/adherence/**").hasAnyRole("DIETITIAN", "PATIENT", "ADMIN")
-                .requestMatchers("/api/barriers/**").hasAnyRole("DIETITIAN", "PATIENT", "ADMIN")
-                .requestMatchers("/api/reality-score/**").hasAnyRole("DIETITIAN", "PATIENT", "ADMIN")
-                .requestMatchers("/api/adaptive/**").hasAnyRole("DIETITIAN", "PATIENT", "ADMIN")
+                .requestMatchers("/api/adherence/**").hasAnyRole("DIETITIAN", "DOCTOR", "PATIENT", "ADMIN")
+                .requestMatchers("/api/barriers/**").hasAnyRole("DIETITIAN", "DOCTOR", "PATIENT", "ADMIN")
+                .requestMatchers("/api/reality-score/**").hasAnyRole("DIETITIAN", "DOCTOR", "PATIENT", "ADMIN")
+                .requestMatchers("/api/adaptive/**").hasAnyRole("DIETITIAN", "DOCTOR", "PATIENT", "ADMIN")
                 .requestMatchers("/api/home-food/**").hasAnyRole("PATIENT", "DIETITIAN", "ADMIN")
                 .requestMatchers("/api/digital-twin/**").hasAnyRole("DIETITIAN", "PATIENT", "DOCTOR", "ADMIN")
                 .requestMatchers("/api/ai/**").hasAnyRole("PATIENT", "DIETITIAN", "DOCTOR", "ADMIN")

@@ -1,5 +1,6 @@
 package com.nutrisphere.nutrition.food;
 
+import com.nutrisphere.exception.BadRequestException;
 import com.nutrisphere.exception.ResourceNotFoundException;
 import com.nutrisphere.nutrition.food.dto.*;
 import lombok.RequiredArgsConstructor;
@@ -8,7 +9,10 @@ import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-@Service @RequiredArgsConstructor
+import java.util.*;
+
+@Service
+@RequiredArgsConstructor
 public class FoodService {
     private final FoodRepository foodRepository;
 
@@ -16,7 +20,9 @@ public class FoodService {
     private UserFavoriteFoodRepository favoriteFoodRepo;
 
     public Page<FoodResponse> search(String query, String category, int page, int size) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by("name"));
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by("name"));
         Page<FoodItem> items;
         if (query != null && !query.isBlank()) {
             items = foodRepository.searchActive(query, pageable);
@@ -37,18 +43,18 @@ public class FoodService {
      * Substitutes from the food database: same category, ranked by how close their
      * per-100g calories are to the original, preferring more protein/fiber.
      */
-    public java.util.List<java.util.Map<String, Object>> findAlternatives(Long id, int limit) {
+    public List<Map<String, Object>> findAlternatives(Long id, int limit) {
         FoodItem base = foodRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Food item", id));
-        if (base.getCategory() == null) return java.util.List.of();
+        if (base.getCategory() == null) return List.of();
         double baseCal = nz(base.getCaloriesPer100g());
         return foodRepository.findByActiveTrueAndCategory(base.getCategory(), PageRequest.of(0, 200)).getContent().stream()
             .filter(f -> !f.getId().equals(base.getId()) && f.getCaloriesPer100g() != null)
-            .sorted(java.util.Comparator.comparingDouble((FoodItem f) -> Math.abs(nz(f.getCaloriesPer100g()) - baseCal))
+            .sorted(Comparator.comparingDouble((FoodItem f) -> Math.abs(nz(f.getCaloriesPer100g()) - baseCal))
                 .thenComparing(f -> -(nz(f.getProteinG()) + nz(f.getFiberG()))))
             .limit(limit)
             .map(f -> {
-                java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+                Map<String, Object> m = new LinkedHashMap<>();
                 m.put("id", f.getId());
                 m.put("name", f.getName());
                 m.put("category", f.getCategory());
@@ -57,16 +63,18 @@ public class FoodService {
                 m.put("carbsG", f.getCarbsG());
                 m.put("fatG", f.getFatG());
                 m.put("fiberG", f.getFiberG());
+                m.put("ironMg", f.getIronMg());
+                m.put("calciumMg", f.getCalciumMg());
                 m.put("reason", describeDifference(base, f));
                 return m;
             })
-            .collect(java.util.stream.Collectors.toList());
+            .toList();
     }
 
     private static double nz(Double v) { return v != null ? v : 0.0; }
 
     private static String describeDifference(FoodItem base, FoodItem alt) {
-        java.util.List<String> parts = new java.util.ArrayList<>();
+        List<String> parts = new ArrayList<>();
         parts.add("Same category (" + base.getCategory() + ")");
         double dCal = nz(alt.getCaloriesPer100g()) - nz(base.getCaloriesPer100g());
         parts.add(Math.abs(dCal) < 1 ? "similar calories" : String.format("%+.0f kcal", dCal));
@@ -85,6 +93,9 @@ public class FoodService {
             .caloriesPer100g(req.getCaloriesPer100g()).proteinG(req.getProteinG())
             .carbsG(req.getCarbsG()).fatG(req.getFatG()).fiberG(req.getFiberG())
             .sugarG(req.getSugarG()).sodiumMg(req.getSodiumMg())
+            .ironMg(req.getIronMg()).calciumMg(req.getCalciumMg())
+            .vitaminB12Mcg(req.getVitaminB12Mcg()).vitaminDMcg(req.getVitaminDMcg())
+            .zincMg(req.getZincMg())
             .source(req.getSource() != null && !req.getSource().isBlank() ? req.getSource() : "IFCT_2017")
             .sourceVersion(req.getSourceVersion() != null && !req.getSourceVersion().isBlank() ? req.getSourceVersion() : "IFCT-2017-v1")
             .build();
@@ -107,6 +118,11 @@ public class FoodService {
         if (req.getFiberG() != null) item.setFiberG(req.getFiberG());
         if (req.getSugarG() != null) item.setSugarG(req.getSugarG());
         if (req.getSodiumMg() != null) item.setSodiumMg(req.getSodiumMg());
+        if (req.getIronMg() != null) item.setIronMg(req.getIronMg());
+        if (req.getCalciumMg() != null) item.setCalciumMg(req.getCalciumMg());
+        if (req.getVitaminB12Mcg() != null) item.setVitaminB12Mcg(req.getVitaminB12Mcg());
+        if (req.getVitaminDMcg() != null) item.setVitaminDMcg(req.getVitaminDMcg());
+        if (req.getZincMg() != null) item.setZincMg(req.getZincMg());
         if (req.getSource() != null && !req.getSource().isBlank()) item.setSource(req.getSource());
         if (req.getSourceVersion() != null && !req.getSourceVersion().isBlank()) item.setSourceVersion(req.getSourceVersion());
         return toResponse(foodRepository.save(item));
@@ -120,15 +136,19 @@ public class FoodService {
         foodRepository.save(item);
     }
 
-    public java.util.List<FoodResponse> getFavorites(Long userId) {
-        if (favoriteFoodRepo == null) return java.util.List.of();
-        java.util.List<UserFavoriteFood> favs = favoriteFoodRepo.findByUserIdOrderByCreatedAtDesc(userId);
-        java.util.List<FoodResponse> result = new java.util.ArrayList<>();
+    public List<FoodResponse> getFavorites(Long userId) {
+        if (favoriteFoodRepo == null) return List.of();
+        List<UserFavoriteFood> favs = favoriteFoodRepo.findByUserIdOrderByCreatedAtDesc(userId);
+        if (favs.isEmpty()) return List.of();
+        List<Long> ids = favs.stream().map(UserFavoriteFood::getFoodItemId).toList();
+        Map<Long, FoodItem> byId = new HashMap<>();
+        for (FoodItem fi : foodRepository.findAllById(ids)) {
+            if (fi.isActive()) byId.put(fi.getId(), fi);
+        }
+        List<FoodResponse> result = new ArrayList<>();
         for (UserFavoriteFood fav : favs) {
-            foodRepository.findById(fav.getFoodItemId())
-                .filter(FoodItem::isActive)
-                .map(this::toResponse)
-                .ifPresent(result::add);
+            FoodItem fi = byId.get(fav.getFoodItemId());
+            if (fi != null) result.add(toResponse(fi));
         }
         return result;
     }
@@ -163,71 +183,59 @@ public class FoodService {
         }
 
         if (item == null) {
-            throw new com.nutrisphere.exception.ResourceNotFoundException(
+            throw new ResourceNotFoundException(
                 "Food '" + (req.getFoodName() != null ? req.getFoodName() : req.getFoodItemId()) + "' was not found in the food database");
         }
 
-        double qty = req.getQuantity() != null && req.getQuantity() > 0 ? req.getQuantity() : 1.0;
-        String unit = req.getUnit() != null ? req.getUnit().toLowerCase().trim() : "g";
+        if (req.getQuantity() == null || Double.isNaN(req.getQuantity()) || Double.isInfinite(req.getQuantity()) || req.getQuantity() < 0) {
+            throw new BadRequestException("Quantity must be zero or a positive number");
+        }
+        double qty = req.getQuantity();
+        String unit = req.getUnit() != null && !req.getUnit().isBlank() ? req.getUnit().trim() : "g";
         String foodName = item.getName();
 
-        // Calculate grams
-        double calculatedGrams = qty;
-        if (unit.contains("piece") || unit.contains("nut") || unit.contains("slice") || unit.contains("handful") || unit.contains("tbsp") || unit.contains("tsp") || unit.contains("cup")) {
-            String lower = foodName.toLowerCase();
-            if (lower.contains("almond")) {
-                calculatedGrams = qty * 1.25; // 1 almond ~ 1.25g (7-8 almonds ~ 10g)
-            } else if (lower.contains("walnut")) {
-                calculatedGrams = qty * 3.5; // 1 walnut half ~ 3.5g
-            } else if (lower.contains("bread")) {
-                calculatedGrams = qty * 35.0; // 1 slice ~ 35g
-            } else if (lower.contains("egg")) {
-                calculatedGrams = qty * 50.0; // 1 egg ~ 50g
-            } else if (lower.contains("apple")) {
-                calculatedGrams = qty * 150.0;
-            } else if (lower.contains("banana")) {
-                calculatedGrams = qty * 120.0;
-            } else if (unit.contains("tbsp")) {
-                calculatedGrams = qty * 15.0;
-            } else if (unit.contains("tsp")) {
-                calculatedGrams = qty * 5.0;
-            } else if (unit.contains("cup")) {
-                calculatedGrams = qty * 240.0;
-            } else if (unit.contains("handful")) {
-                calculatedGrams = qty * 28.0;
-            } else if (item.getServingSizeG() != null && item.getServingSizeG() > 0) {
-                calculatedGrams = qty * item.getServingSizeG();
-            } else {
-                throw new com.nutrisphere.exception.BadRequestException(
-                    "No serving size is recorded for '" + foodName + "'. Please enter the quantity in grams.");
-            }
+        double calculatedGrams;
+        try {
+            calculatedGrams = PortionConversionUtils.toGrams(
+                foodName, qty, unit, item.getServingSizeG(), item.getServingDescription(), true);
+        } catch (IllegalArgumentException ex) {
+            throw new BadRequestException(ex.getMessage());
         }
 
         double factor = calculatedGrams / 100.0;
-        double cal100 = item.getCaloriesPer100g() != null ? item.getCaloriesPer100g() : 0.0;
-        double p100 = item.getProteinG() != null ? item.getProteinG() : 0.0;
-        double c100 = item.getCarbsG() != null ? item.getCarbsG() : 0.0;
-        double f100 = item.getFatG() != null ? item.getFatG() : 0.0;
-        double fb100 = item.getFiberG() != null ? item.getFiberG() : 0.0;
-        double s100 = item.getSugarG() != null ? item.getSugarG() : 0.0;
-        double na100 = item.getSodiumMg() != null ? item.getSodiumMg() : 0.0;
-
         return FoodCalculateResponse.builder()
             .foodItemId(item.getId())
             .foodName(foodName)
             .quantity(qty)
-            .unit(req.getUnit() != null ? req.getUnit() : "g")
-            .calculatedGrams(Math.round(calculatedGrams * 10.0) / 10.0)
-            .calories(Math.round((cal100 * factor) * 10.0) / 10.0)
-            .proteinG(Math.round((p100 * factor) * 10.0) / 10.0)
-            .carbsG(Math.round((c100 * factor) * 10.0) / 10.0)
-            .fatG(Math.round((f100 * factor) * 10.0) / 10.0)
-            .fiberG(Math.round((fb100 * factor) * 10.0) / 10.0)
-            .sugarG(Math.round((s100 * factor) * 10.0) / 10.0)
-            .sodiumMg(Math.round((na100 * factor) * 10.0) / 10.0)
+            .unit(unit)
+            .calculatedGrams(round1(calculatedGrams))
+            .calories(scaleNullable(item.getCaloriesPer100g(), factor))
+            .proteinG(scaleNullable(item.getProteinG(), factor))
+            .carbsG(scaleNullable(item.getCarbsG(), factor))
+            .fatG(scaleNullable(item.getFatG(), factor))
+            .fiberG(scaleNullable(item.getFiberG(), factor))
+            .sugarG(scaleNullable(item.getSugarG(), factor))
+            .sodiumMg(scaleNullable(item.getSodiumMg(), factor))
+            .ironMg(scaleNullable(item.getIronMg(), factor))
+            .calciumMg(scaleNullable(item.getCalciumMg(), factor))
+            .vitaminB12Mcg(scaleNullable2(item.getVitaminB12Mcg(), factor))
+            .vitaminDMcg(scaleNullable2(item.getVitaminDMcg(), factor))
+            .zincMg(scaleNullable(item.getZincMg(), factor))
             .servingDescription(item.getServingDescription())
             .category(item.getCategory())
             .build();
+    }
+
+    private static Double scaleNullable(Double per100g, double factor) {
+        return per100g != null ? round1(per100g * factor) : null;
+    }
+
+    private static Double scaleNullable2(Double per100g, double factor) {
+        return per100g != null ? Math.round((per100g * factor) * 100.0) / 100.0 : null;
+    }
+
+    private static double round1(double v) {
+        return Math.round(v * 10.0) / 10.0;
     }
 
     public FoodResponse toResponse(FoodItem f) {
@@ -237,6 +245,9 @@ public class FoodService {
         r.setServingDescription(f.getServingDescription()); r.setCaloriesPer100g(f.getCaloriesPer100g());
         r.setProteinG(f.getProteinG()); r.setCarbsG(f.getCarbsG()); r.setFatG(f.getFatG());
         r.setFiberG(f.getFiberG()); r.setSugarG(f.getSugarG()); r.setSodiumMg(f.getSodiumMg());
+        r.setIronMg(f.getIronMg()); r.setCalciumMg(f.getCalciumMg());
+        r.setVitaminB12Mcg(f.getVitaminB12Mcg()); r.setVitaminDMcg(f.getVitaminDMcg());
+        r.setZincMg(f.getZincMg());
         r.setSource(f.getSource());
         r.setSourceVersion(f.getSourceVersion() != null ? f.getSourceVersion() : "IFCT-2017-v1");
         r.setExternalId(f.getExternalId());

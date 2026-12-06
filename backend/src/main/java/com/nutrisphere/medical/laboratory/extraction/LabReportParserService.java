@@ -91,18 +91,25 @@ public class LabReportParserService {
                         extractedText = ocrBuf.toString();
                     }
                 }
-            } catch (Exception e) {
-                log.warn("PDF extraction error for {}: {}", filename, e.getMessage());
-                warnings.add("PDF parsing encountered an error: " + e.getMessage());
+            } catch (Exception | LinkageError e) {
+                log.warn("PDF extraction/OCR error for {}: {}", filename, e.getMessage());
+                warnings.add("PDF parsing/OCR encountered an error: " + e.getMessage());
+                if ("PDFBOX_RENDER_OCR".equals(extractionMethod)) {
+                    ocrAvailable = false;
+                }
             }
         } else if (lowerType.startsWith("image/") || lowerName.matches(".*\\.(png|jpg|jpeg|webp|gif|tif|tiff)$")) {
             extractionMethod = "TESS4J_OCR";
-            try {
-                extractedText = ocrTextExtractor.extractText(bytes, filename);
-            } catch (Exception e) {
-                log.warn("OCR extraction failed for {}: {}", filename, e.getMessage());
-                warnings.add("Image OCR could not extract text (" + e.getMessage() + "). Enter values manually for this report.");
-                ocrAvailable = false;
+            if (!ocrAvailable) {
+                warnings.add("Tesseract OCR binary or traineddata is not available in this runtime environment. Enter lab values manually.");
+            } else {
+                try {
+                    extractedText = ocrTextExtractor.extractText(bytes, filename);
+                } catch (Exception | LinkageError e) {
+                    log.warn("OCR extraction failed for {}: {}", filename, e.getMessage());
+                    warnings.add("Image OCR could not extract text (" + e.getMessage() + "). Enter values manually for this report.");
+                    ocrAvailable = false;
+                }
             }
         } else {
             warnings.add("Unsupported file format for automated extraction: " + contentType);

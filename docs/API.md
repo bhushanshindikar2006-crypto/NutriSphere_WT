@@ -63,9 +63,19 @@ Base URL: `/api` (plus `/actuator` observability endpoints). All protected endpo
 ## 6. Administration & Observability (`/api/admin`, `/actuator`)
 | Method | Endpoint | Auth / Roles | Purpose |
 |---|---|---|---|
-| `GET` | `/api/admin/stats`, `/pending-verifications`, `/users` | `ADMIN` | Platform overview & provider verification queue |
-| `GET` | `/api/admin/audit-logs?page=0&size=30` | `ADMIN` | Paginated audit trail viewer |
+| `GET` | `/api/admin/stats`, `/pending-verifications`, `/users` | `ADMIN` | Platform overview, provider verification queue, and user directory |
+| `PUT` | `/api/admin/users/{userId}/status`, `/role` | `ADMIN` | Activate/suspend accounts or reassign user role |
+| `GET` | `/api/admin/audit-logs?page=0&size=30` | `ADMIN` | Paginated filterable audit trail (`userId`, `action`, `entityType`, `from`, `to`) |
 | `GET` | `/api/admin/system-health` | `ADMIN` | DB status, JVM memory, datasets, scheduled job telemetry |
 | `GET` / `PUT` | `/api/admin/config` | `ADMIN` | Manage `platform_configs` policies & thresholds |
 | `GET` | `/actuator/health`, `/api/health` | Public | Container & load-balancer health probes |
 | `GET` | `/actuator/metrics` | `ADMIN` | Spring Boot Actuator runtime metrics |
+
+## 7. Care Team Coordination & User Preferences (`/api/care-team`, `/api/users`)
+| Method | Endpoint | Auth / Roles | Purpose |
+|---|---|---|---|
+| `GET` | `/api/care-team/overview`, `/overview/{patientUserId}` | `PATIENT`, `DOCTOR`, `DIETITIAN`, `ADMIN` | Assigned doctor/dietitian, unread counts, next appointments |
+| `GET` / `POST` | `/api/care-team/messages` | `PATIENT`, `DOCTOR`, `DIETITIAN` | Read or send patient-clinician care messages |
+| `GET` / `POST` / `PUT` | `/api/care-team/appointments` | `PATIENT`, `DOCTOR`, `DIETITIAN` | Schedule, cancel, or reschedule clinical appointments |
+| `GET` / `POST` | `/api/care-team/instructions` | `PATIENT`, `DOCTOR`, `DIETITIAN`, `ADMIN` | View or issue clinical patient instructions |
+| `GET` / `PUT` | `/api/users/preferences` | Authenticated | Persist notification toggles and unit system (`metric`/`imperial`) |

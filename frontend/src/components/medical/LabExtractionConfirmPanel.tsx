@@ -168,8 +168,9 @@ export default function LabExtractionConfirmPanel({
         title: title.trim() || "Laboratory Blood Panel",
         reportDate,
         reportType: "BLOOD_PANEL",
-        fileName: file?.name || "Manual Entry",
-        fileSize: file?.size || null,
+        fileName: preview?.fileName || file?.name || "Manual Entry",
+        filePath: preview?.filePath || null,
+        fileSize: preview?.fileSize ?? file?.size ?? null,
         notes: notes.trim() || null,
         status: "CONFIRMED",
       });

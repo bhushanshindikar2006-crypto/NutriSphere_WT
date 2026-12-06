@@ -17,7 +17,7 @@ public class OpenFoodFactsClient {
 
     private final WebClient.Builder webClientBuilder;
 
-    @Value("${nutrisphere.integrations.openfoodfacts.base-url:https://world.openfoodfacts.org}")
+    @Value("${nutrisphere.integrations.openfoodfacts.base-url:${app.openfoodfacts.base-url:https://world.openfoodfacts.org}}")
     private String baseUrl;
 
     public Map<String, Object> getProductByBarcode(String barcode) {

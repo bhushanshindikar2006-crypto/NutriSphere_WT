@@ -73,7 +73,7 @@ class AdminServiceTest {
         User activeUser = User.builder().role(Role.PATIENT).status(Status.ACTIVE).build();
         activeUser.setId(4L);
 
-        when(userRepository.findAll()).thenReturn(List.of(docUser, dietUser, hotelUser, activeUser));
+        when(userRepository.findByStatus(Status.PENDING)).thenReturn(List.of(docUser, dietUser, hotelUser));
 
         DoctorProfile docProfile = DoctorProfile.builder().licenseNumber("MD-123").specialization("Endocrinology").build();
         when(doctorRepository.findByUserId(1L)).thenReturn(Optional.of(docProfile));
@@ -174,17 +174,16 @@ class AdminServiceTest {
 
     @Test
     void getSystemStats_AggregatesCountsCorrectly() {
-        User u1 = User.builder().role(Role.DOCTOR).status(Status.ACTIVE).build();
-        User u2 = User.builder().role(Role.DIETITIAN).status(Status.ACTIVE).build();
-        User u3 = User.builder().role(Role.PATIENT).status(Status.ACTIVE).build();
-        User u4 = User.builder().role(Role.HOTEL).status(Status.ACTIVE).build();
-        User u5 = User.builder().role(Role.DOCTOR).status(Status.PENDING).build();
-
-        when(userRepository.findAll()).thenReturn(List.of(u1, u2, u3, u4, u5));
+        when(userRepository.count()).thenReturn(5L);
+        when(userRepository.countByStatus(Status.PENDING)).thenReturn(1L);
+        when(userRepository.countByRoleAndStatus(Role.DOCTOR, Status.ACTIVE)).thenReturn(1L);
+        when(userRepository.countByRoleAndStatus(Role.DIETITIAN, Status.ACTIVE)).thenReturn(1L);
+        when(userRepository.countByRoleAndStatus(Role.PATIENT, Status.ACTIVE)).thenReturn(1L);
+        when(userRepository.countByRoleAndStatus(Role.HOTEL, Status.ACTIVE)).thenReturn(1L);
 
         Map<String, Object> stats = adminService.getSystemStats();
 
-        assertEquals(5, stats.get("totalUsers"));
+        assertEquals(5L, stats.get("totalUsers"));
         assertEquals(1L, stats.get("pendingVerifications"));
         assertEquals(1L, stats.get("activeDoctors"));
         assertEquals(1L, stats.get("activeDietitians"));

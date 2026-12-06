@@ -54,6 +54,34 @@ public class PrivacyConsentService {
     private com.nutrisphere.medical.history.MedicalHistoryRepository medicalHistoryRepo;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.nutrisphere.medical.consultation.ConsultationRepository consultationRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.nutrition.assessment.AssessmentRepository assessmentRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.nutrition.requirements.RequirementRepository requirementRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.intelligence.digitaltwin.DigitalTwinRepository digitalTwinRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.medical.condition.PatientConditionRepository patientConditionRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.intelligence.reality.RealityScoreRepository realityScoreRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.intelligence.adaptive.AdaptiveRecommendationRepository adaptiveRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.intelligence.adherence.AdherenceBarrierRepository barrierRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.intelligence.homefood.HomeFoodInventoryRepository homeFoodRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.nutrition.logging.MealDeviationRepository deviationRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.hotel.order.HotelOrderRepository hotelOrderRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.notification.NotificationRepository notificationRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.file.FileStoredRepository fileStoredRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.assignment.DoctorPatientRepository doctorPatientRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.assignment.DietitianPatientRepository dietitianPatientRepo;
 
     public UserConsent getOrCreateConsent(Long userId) {
         return consentRepo.findByUserId(userId).orElseGet(() ->
@@ -99,6 +127,20 @@ public class PrivacyConsentService {
         if (viewerRole == Role.DIETITIAN && !consent.isShareLabsWithDietitian()) {
             throw new ForbiddenException("Patient has restricted laboratory report visibility for dietitians.");
         }
+    }
+
+    public void assertAiProcessingAllowed(Long patientUserId) {
+        if (patientUserId == null) return;
+        UserConsent consent = consentRepo.findByUserId(patientUserId).orElse(null);
+        if (consent != null && !consent.isAllowAiProcessing()) {
+            throw new ForbiddenException("Patient has disabled AI processing consent under DPDP privacy controls.");
+        }
+    }
+
+    public boolean isHotelLogSharingAllowed(Long patientUserId) {
+        if (patientUserId == null) return false;
+        UserConsent consent = consentRepo.findByUserId(patientUserId).orElse(null);
+        return consent != null && consent.isShareLogsWithHotel();
     }
 
     public Map<String, Object> exportPersonalData(Long userId) {
@@ -199,6 +241,62 @@ public class PrivacyConsentService {
         if (consultationRepo != null) {
             consultationRepo.deleteAll(consultationRepo.findByPatientUserIdOrderByConsultationDateDesc(userId));
         }
+        dietPlanRepo.deleteAll(dietPlanRepo.findByPatientUserIdOrderByCreatedAtDesc(userId));
+        if (assessmentRepo != null) {
+            assessmentRepo.deleteAll(assessmentRepo.findByPatientUserIdOrderByAssessmentDateDesc(userId));
+        }
+        if (requirementRepo != null) {
+            requirementRepo.deleteAll(requirementRepo.findByPatientUserIdOrderByCreatedAtDesc(userId));
+        }
+        if (digitalTwinRepo != null) {
+            digitalTwinRepo.findByPatientUserId(userId).ifPresent(digitalTwinRepo::delete);
+        }
+        if (patientConditionRepo != null) {
+            patientConditionRepo.deleteAll(patientConditionRepo.findByPatientUserId(userId));
+        }
+        if (realityScoreRepo != null) {
+            realityScoreRepo.deleteAll(realityScoreRepo.findByPatientUserIdOrderByCreatedAtDesc(userId));
+        }
+        if (adaptiveRepo != null) {
+            adaptiveRepo.deleteAll(adaptiveRepo.findByPatientUserIdOrderByCreatedAtDesc(userId));
+        }
+        if (barrierRepo != null) {
+            barrierRepo.deleteAll(barrierRepo.findByPatientUserIdOrderByBarrierDateDesc(userId));
+        }
+        if (homeFoodRepo != null) {
+            homeFoodRepo.deleteAll(homeFoodRepo.findByPatientUserIdAndAvailableTrue(userId));
+        }
+        if (deviationRepo != null) {
+            deviationRepo.deleteAll(deviationRepo.findByPatientUserIdOrderByDeviationDateDesc(userId));
+        }
+        if (hotelOrderRepo != null) {
+            for (var order : hotelOrderRepo.findByPatientUserIdOrderByCreatedAtDesc(userId)) {
+                order.setDeliveryAddress("REDACTED");
+                order.setSpecialInstructions(null);
+                order.setNotes("Anonymized under DPDP erasure");
+                hotelOrderRepo.save(order);
+            }
+        }
+        if (notificationRepo != null) {
+            notificationRepo.deleteAll(notificationRepo.findByUserIdOrderByCreatedAtDesc(
+                userId, org.springframework.data.domain.PageRequest.of(0, 500)).getContent());
+        }
+        if (doctorPatientRepo != null) {
+            doctorPatientRepo.deleteAll(doctorPatientRepo.findByPatientUserIdAndActiveTrue(userId));
+        }
+        if (dietitianPatientRepo != null) {
+            dietitianPatientRepo.deleteAll(dietitianPatientRepo.findByPatientUserIdAndActiveTrue(userId));
+        }
+        if (fileStoredRepo != null) {
+            for (var sf : fileStoredRepo.findByUploaderUserId(userId)) {
+                try {
+                    if (sf.getFilePath() != null) {
+                        java.nio.file.Files.deleteIfExists(java.nio.file.Path.of(sf.getFilePath()));
+                    }
+                } catch (Exception ignored) {}
+                fileStoredRepo.delete(sf);
+            }
+        }
 
         patientRepo.findByUserId(userId).ifPresent((PatientProfile p) -> {
             p.setAllergies(null);
@@ -224,10 +322,15 @@ public class PrivacyConsentService {
         user.setDeletedAt(LocalDateTime.now());
         user.setAnonymized(true);
         user.setStatus(com.nutrisphere.common.enums.Status.SUSPENDED);
+        user.setTokenVersion(user.getTokenVersion() + 1);
         userRepo.save(user);
 
+        String safeReason = reason != null ? reason.trim() : "User request";
+        if (safeReason.length() > 350) {
+            safeReason = safeReason.substring(0, 350);
+        }
         auditService.log(userId, "DPDP_ERASURE", "USER", userId,
-            "Account anonymized & clinical logs erased under DPDP Act 2023. Reason: " + (reason != null ? reason : "User request"));
+            "Account anonymized & clinical logs erased under DPDP Act 2023. Reason: " + safeReason);
 
         return Map.of(
             "erased", true,

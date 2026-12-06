@@ -1,16 +1,21 @@
 package com.nutrisphere.integrations.ai;
 
+import io.netty.channel.ChannelOption;
+import io.netty.handler.timeout.ReadTimeoutHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
+import reactor.netty.http.client.HttpClient;
 
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 @Component
 @RequiredArgsConstructor
@@ -67,7 +72,14 @@ public class AIProviderClient {
             }
         }
 
+        HttpClient nettyHttp = HttpClient.create()
+            .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 10_000)
+            .responseTimeout(Duration.ofSeconds(45))
+            .doOnConnected(conn -> conn.addHandlerLast(new ReadTimeoutHandler(45, TimeUnit.SECONDS)));
+
         WebClient webClient = webClientBuilder
+            .clone()
+            .clientConnector(new ReactorClientHttpConnector(nettyHttp))
             .baseUrl(config.getBaseUrl() != null && !config.getBaseUrl().isBlank() ? config.getBaseUrl() : "https://api.openai.com/v1")
             .build();
 
@@ -125,8 +137,15 @@ public class AIProviderClient {
                 }
 
                 if (attempts <= MAX_RETRIES) {
+                    long delayMs = INITIAL_BACKOFF_MS * attempts;
+                    String retryAfter = e.getHeaders() != null ? e.getHeaders().getFirst("Retry-After") : null;
+                    if (statusCode == 429 && retryAfter != null) {
+                        try {
+                            delayMs = Math.min(10_000L, Math.max(1000L, Long.parseLong(retryAfter.trim()) * 1000L));
+                        } catch (NumberFormatException ignored) {}
+                    }
                     try {
-                        Thread.sleep(INITIAL_BACKOFF_MS * attempts);
+                        Thread.sleep(delayMs);
                     } catch (InterruptedException ie) {
                         Thread.currentThread().interrupt();
                         break;
@@ -136,8 +155,9 @@ public class AIProviderClient {
                 lastException = e;
                 log.warn("AI provider call failed on attempt {}: {}", attempts, e.getMessage());
                 if (attempts <= MAX_RETRIES) {
+                    long delayMs = INITIAL_BACKOFF_MS * attempts;
                     try {
-                        Thread.sleep(INITIAL_BACKOFF_MS * attempts);
+                        Thread.sleep(delayMs);
                     } catch (InterruptedException ie) {
                         Thread.currentThread().interrupt();
                         break;

@@ -41,6 +41,7 @@ export default function useNutritionTargets() {
   const [activePlan, setActivePlan] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [actionError, setActionError] = useState("");
   const [generatingPlan, setGeneratingPlan] = useState(false);
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [planSuccessMsg, setPlanSuccessMsg] = useState(null);
@@ -81,6 +82,7 @@ export default function useNutritionTargets() {
   const loadAllData = async () => {
     setLoading(true);
     setError(null);
+    setActionError("");
     const to = new Date();
     const from = new Date(Date.now() - 6 * 864e5);
     const iso = (d) => formatISODate(d);
@@ -208,7 +210,7 @@ export default function useNutritionTargets() {
       }, 2000);
     } catch (err) {
       console.error("Plan generation failed:", err);
-      alert("Failed to generate plan. Please try again or consult your care team.");
+      setActionError(err.response?.data?.message || "Failed to generate plan. Please try again or consult your care team.");
     } finally {
       setGeneratingPlan(false);
     }
@@ -218,7 +220,7 @@ export default function useNutritionTargets() {
     if (!activePlan || !activePlan.meals || activePlan.meals.length === 0) return null;
     const days = {};
     activePlan.meals.forEach((m) => {
-      const d = m.dayNumber || 1;
+      const d = m.planDate || (m.dayNumber ? String(m.dayNumber) : "1");
       if (!days[d]) days[d] = { cals: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, satFat: 0 };
       if (Array.isArray(m.items)) {
         m.items.forEach((it) => {
@@ -226,9 +228,15 @@ export default function useNutritionTargets() {
           days[d].protein += Number(it.proteinG) || 0;
           days[d].carbs += Number(it.carbsG) || 0;
           days[d].fat += Number(it.fatG) || 0;
-          if (it.notes) {
+          if (it.fiberG != null) {
+            days[d].fiber += Number(it.fiberG) || 0;
+          } else if (it.notes) {
             const fibMatch = it.notes.match(/Fiber:\s*([\d.]+)\s*g/i);
             if (fibMatch) days[d].fiber += parseFloat(fibMatch[1]);
+          }
+          if (it.saturatedFatG != null) {
+            days[d].satFat += Number(it.saturatedFatG) || 0;
+          } else if (it.notes) {
             const satMatch = it.notes.match(/SatFat:\s*([\d.]+)\s*g/i);
             if (satMatch) days[d].satFat += parseFloat(satMatch[1]);
           }
@@ -294,19 +302,21 @@ export default function useNutritionTargets() {
     macroSummary,
     validationSummary
   } = useMemo(() => {
-    const calories = reqs?.caloriesTarget ? Math.round(reqs.caloriesTarget) : 2000;
-    const proteinG = reqs?.proteinGTarget ? Math.round(reqs.proteinGTarget) : 60;
-    const carbsG = reqs?.carbsGTarget ? Math.round(reqs.carbsGTarget) : 260;
-    const fatG = reqs?.fatGTarget ? Math.round(reqs.fatGTarget) : 55;
-    const fiberG = reqs?.fiberGTarget ? Math.round(reqs.fiberGTarget) : 32;
-    const satFatG = reqs?.saturatedFatGTarget ? Math.round(reqs.saturatedFatGTarget) : 16;
-    const mufaG = reqs?.monounsaturatedFatGTarget ? Math.round(reqs.monounsaturatedFatGTarget) : 24;
-    const pufaG = reqs?.polyunsaturatedFatGTarget ? Math.round(reqs.polyunsaturatedFatGTarget) : 15;
-    const addedSugarG = reqs?.addedSugarGTarget !== undefined ? reqs.addedSugarGTarget : 0;
-    const omega3G = reqs?.omega3GTarget !== undefined ? reqs.omega3GTarget : 1.3;
-    const waterMl = reqs?.waterMlTarget ? Math.round(reqs.waterMlTarget) : 2800;
+    const calories = reqs?.caloriesTarget != null ? Math.round(reqs.caloriesTarget) : null;
+    const proteinG = reqs?.proteinGTarget != null ? Math.round(reqs.proteinGTarget) : null;
+    const carbsG = reqs?.carbsGTarget != null ? Math.round(reqs.carbsGTarget) : null;
+    const fatG = reqs?.fatGTarget != null ? Math.round(reqs.fatGTarget) : null;
+    const fiberG = reqs?.fiberGTarget != null ? Math.round(reqs.fiberGTarget) : null;
+    const satFatG = reqs?.saturatedFatGTarget != null ? Math.round(reqs.saturatedFatGTarget) : null;
+    const mufaG = reqs?.monounsaturatedFatGTarget != null ? Math.round(reqs.monounsaturatedFatGTarget) : null;
+    const pufaG = reqs?.polyunsaturatedFatGTarget != null ? Math.round(reqs.polyunsaturatedFatGTarget) : null;
+    const addedSugarG = reqs?.addedSugarGTarget !== undefined ? reqs.addedSugarGTarget : null;
+    const omega3G = reqs?.omega3GTarget !== undefined ? reqs.omega3GTarget : null;
+    const waterMl = reqs?.waterMlTarget != null ? Math.round(reqs.waterMlTarget) : null;
 
-    const totalCals = (proteinG * 4) + (carbsG * 4) + (fatG * 9) || 1;
+    const macroTotalCals = (proteinG != null && carbsG != null && fatG != null)
+      ? ((proteinG * 4) + (carbsG * 4) + (fatG * 9)) || 1
+      : null;
     const summary = {
       calories,
       proteinG,
@@ -314,52 +324,52 @@ export default function useNutritionTargets() {
       fatG,
       fiberG,
       waterMl,
-      proteinPct: Math.round(((proteinG * 4) / totalCals) * 100),
-      carbsPct: Math.round(((carbsG * 4) / totalCals) * 100),
-      fatPct: Math.round(((fatG * 9) / totalCals) * 100)
+      proteinPct: macroTotalCals != null ? Math.round(((proteinG * 4) / macroTotalCals) * 100) : null,
+      carbsPct: macroTotalCals != null ? Math.round(((carbsG * 4) / macroTotalCals) * 100) : null,
+      fatPct: macroTotalCals != null ? Math.round(((fatG * 9) / macroTotalCals) * 100) : null
     };
 
     const macros = [
-      { id: "energy", name: "Total Energy", unit: "kcal", baselineRda: 2010, target: calories, actual: actuals ? actuals.calories : null, role: "Metabolic expenditure & organ cellular viability", isCeiling: false, remedy: "Calibrate portion sizes of cooked grains and pulse thalis to match daily expenditure." },
-      { id: "protein", name: "Protein", unit: "g", baselineRda: 54.0, target: proteinG, actual: actuals ? actuals.proteinG : null, role: "Muscle protein synthesis, cellular repair & enzyme structure", isCeiling: false, remedy: "Add 1 cup sprouted moong chaat, roasted chana/sattu, or 100g fresh paneer." },
-      { id: "carbs", name: "Total Carbohydrates", unit: "g", baselineRda: 275.0, target: carbsG, actual: actuals ? actuals.carbsG : null, role: "Primary glucose energy substrate from unpolished grains & millets", isCeiling: false, remedy: "Incorporate complex millets (ragi, jowar, foxtail) and whole wheat roti." },
-      { id: "fat", name: "Total Fats", unit: "g", baselineRda: 25.0, target: fatG, actual: actuals ? actuals.fatG : null, role: "Steroid hormone synthesis & fat-soluble vitamin (A, D, E, K) transport", isCeiling: false, remedy: "Use cold-pressed mustard, sesame, or groundnut oil in measured amounts (3-4 tsp/day)." },
-      { id: "satFat", name: "Saturated Fatty Acids", unit: "g", baselineRda: 17.0, target: satFatG, actual: actuals ? actuals.satFatG : null, role: "Cell membrane rigidity (strictly capped at <7-8% of total calories)", isCeiling: true, remedy: "Moderate cow ghee, butter, and full-fat dairy to remain within safe cardiovascular thresholds." },
-      { id: "mufa", name: "MUFA (Monounsaturated)", unit: "g", baselineRda: 18.0, target: mufaG, actual: actuals ? actuals.mufaG : null, role: "Endothelial vasodilation, HDL maintenance & LDL reduction", isCeiling: false, remedy: "Consume raw almonds, groundnuts, and mustard/olive oil seasoning." },
-      { id: "pufa", name: "PUFA (Polyunsaturated)", unit: "g", baselineRda: 12.0, target: pufaG, actual: actuals ? actuals.pufaG : null, role: "Essential fatty acid synthesis and anti-inflammatory cellular signaling", isCeiling: false, remedy: "Add roasted flaxseeds (alsi), sunflower seeds, or walnuts to morning snacks." },
-      { id: "fiber", name: "Dietary Fibre", unit: "g", baselineRda: 30.0, target: fiberG, actual: actuals ? actuals.fiberG : null, role: "Gut microbiome SCFA fermentation & postprandial glycemic moderation", isCeiling: false, remedy: "Incorporate unpeeled cucumbers, methi leaves, guava, and isabgol husks." },
-      { id: "freeSugar", name: "Free / Added Sugars", unit: "g", baselineRda: 25.0, target: addedSugarG, actual: actuals ? actuals.freeSugarG : null, role: "Strictly limited to 0g to prevent glycemic spikes and insulin resistance", isCeiling: true, remedy: "Eliminate refined white sugar; use fresh seasonal fruit sweetness only." },
-      { id: "water", name: "Hydration (Water Intake)", unit: "ml", baselineRda: 2800, target: waterMl, actual: actuals ? actuals.waterMl : null, role: "Renal solute clearance, hemodynamic perfusion & mucosal moisture", isCeiling: false, remedy: "Drink warm jeera water, coconut water, or fresh lemon-herb infusion across the day." },
-      { id: "omega3", name: "Omega-3 Fatty Acids (ALA/EPA)", unit: "g", baselineRda: 1.2, target: omega3G, actual: actuals ? actuals.omega3G : null, role: "Cardioprotection, neurosynaptic health & eicosanoid balance", isCeiling: false, remedy: "Consume 1 tbsp powdered flaxseed (alsi) or 3-4 walnut halves daily." }
+      { id: "energy", key: "calories", name: "Total Energy", unit: "kcal", baselineRda: null, target: calories, actual: actuals ? actuals.calories : null, role: "Metabolic expenditure & organ cellular viability", isCeiling: false, remedy: "Calibrate portion sizes of cooked grains and pulse thalis to match daily expenditure." },
+      { id: "protein", key: "protein", name: "Protein", unit: "g", baselineRda: null, target: proteinG, actual: actuals ? actuals.proteinG : null, role: "Muscle protein synthesis, cellular repair & enzyme structure", isCeiling: false, remedy: "Add 1 cup sprouted moong chaat, roasted chana/sattu, or 100g fresh paneer." },
+      { id: "carbs", key: "carbs", name: "Total Carbohydrates", unit: "g", baselineRda: null, target: carbsG, actual: actuals ? actuals.carbsG : null, role: "Primary glucose energy substrate from unpolished grains & millets", isCeiling: false, remedy: "Incorporate complex millets (ragi, jowar, foxtail) and whole wheat roti." },
+      { id: "fat", key: "fat", name: "Total Fats", unit: "g", baselineRda: null, target: fatG, actual: actuals ? actuals.fatG : null, role: "Steroid hormone synthesis & fat-soluble vitamin (A, D, E, K) transport", isCeiling: false, remedy: "Use cold-pressed mustard, sesame, or groundnut oil in measured amounts (3-4 tsp/day)." },
+      { id: "satFat", key: "satFat", name: "Saturated Fatty Acids", unit: "g", baselineRda: null, target: satFatG, actual: actuals ? actuals.satFatG : null, role: "Cell membrane rigidity (strictly capped at <7-8% of total calories)", isCeiling: true, remedy: "Moderate cow ghee, butter, and full-fat dairy to remain within safe cardiovascular thresholds." },
+      { id: "mufa", key: "mufa", name: "MUFA (Monounsaturated)", unit: "g", baselineRda: null, target: mufaG, actual: actuals ? actuals.mufaG : null, role: "Endothelial vasodilation, HDL maintenance & LDL reduction", isCeiling: false, remedy: "Consume raw almonds, groundnuts, and mustard/olive oil seasoning." },
+      { id: "pufa", key: "pufa", name: "PUFA (Polyunsaturated)", unit: "g", baselineRda: null, target: pufaG, actual: actuals ? actuals.pufaG : null, role: "Essential fatty acid synthesis and anti-inflammatory cellular signaling", isCeiling: false, remedy: "Add roasted flaxseeds (alsi), sunflower seeds, or walnuts to morning snacks." },
+      { id: "fiber", key: "fiber", name: "Dietary Fibre", unit: "g", baselineRda: null, target: fiberG, actual: actuals ? actuals.fiberG : null, role: "Gut microbiome SCFA fermentation & postprandial glycemic moderation", isCeiling: false, remedy: "Incorporate unpeeled cucumbers, methi leaves, guava, and isabgol husks." },
+      { id: "freeSugar", key: "freeSugar", name: "Free / Added Sugars", unit: "g", baselineRda: null, target: addedSugarG, actual: actuals ? actuals.freeSugarG : null, role: "Strictly limited to prevent glycemic spikes and insulin resistance", isCeiling: true, remedy: "Eliminate refined white sugar; use fresh seasonal fruit sweetness only." },
+      { id: "water", key: "water", name: "Hydration (Water Intake)", unit: "ml", baselineRda: null, target: waterMl, actual: actuals ? actuals.waterMl : null, role: "Renal solute clearance, hemodynamic perfusion & mucosal moisture", isCeiling: false, remedy: "Drink warm jeera water, coconut water, or fresh lemon-herb infusion across the day." },
+      { id: "omega3", key: "omega3", name: "Omega-3 Fatty Acids (ALA/EPA)", unit: "g", baselineRda: null, target: omega3G, actual: actuals ? actuals.omega3G : null, role: "Cardioprotection, neurosynaptic health & eicosanoid balance", isCeiling: false, remedy: "Consume 1 tbsp powdered flaxseed (alsi) or 3-4 walnut halves daily." }
     ];
 
     const vitamins = [
-      { code: "A", name: "Vitamin A", unit: "mcg RAE", baselineRda: 840, target: reqs?.vitaminA ?? 840, actual: actuals?.vitaminA ?? null, fn: "Vision, epithelial barrier immunity & mucosal protection", sources: "Gajar (carrots), papaya, methi, palak, ripe mango", remedy: "Add steamed carrots, palak paneer, or fresh papaya slices." },
-      { code: "B1", name: "Vitamin B1 (Thiamine)", unit: "mg", baselineRda: 1.4, target: reqs?.vitaminB1 ?? 1.4, actual: actuals?.vitaminB1 ?? null, fn: "Pyruvate dehydrogenase & carbohydrate energy yield", sources: "Whole wheat atta, brown rice, unpolished dal, roasted peanuts", remedy: "Opt for hand-pounded red/brown rice and roasted peanuts." },
-      { code: "B2", name: "Vitamin B2 (Riboflavin)", unit: "mg", baselineRda: 2.0, target: reqs?.vitaminB2 ?? 2.0, actual: actuals?.vitaminB2 ?? null, fn: "FAD/FMN electron transport & mitochondrial respiration", sources: "Desi curd/dahi, fresh paneer, eggs, almonds (badam)", remedy: "Drink 1 cup fresh homemade dahi or buttermilk with mint." },
-      { code: "B3", name: "Vitamin B3 (Niacin)", unit: "mg", baselineRda: 14.0, target: reqs?.vitaminB3 ?? 14.0, actual: actuals?.vitaminB3 ?? null, fn: "NAD/NADP cofactors & lipid metabolism", sources: "Peanuts, moong dal, whole grains, mushrooms", remedy: "Add roasted peanuts and boiled yellow moong dal." },
-      { code: "B5", name: "Vitamin B5 (Pantothenic Acid)", unit: "mg", baselineRda: 5.0, target: reqs?.vitaminB5 ?? 5.0, actual: actuals?.vitaminB5 ?? null, fn: "Coenzyme A synthesis & fatty acid oxidation", sources: "Sprouted pulses, whole eggs, sunflower seeds, avocados", remedy: "Consume sprouted pulses chaat or boiled eggs." },
-      { code: "B6", name: "Vitamin B6 (Pyridoxine)", unit: "mg", baselineRda: 1.9, target: reqs?.vitaminB6 ?? 1.9, actual: actuals?.vitaminB6 ?? null, fn: "Amino acid transamination & serotonin synthesis", sources: "Kala chana, bananas, potatoes with peel, rolled oats", remedy: "Enjoy boiled kala chana chaat or robusta banana." },
-      { code: "B7", name: "Vitamin B7 (Biotin)", unit: "mcg", baselineRda: 30.0, target: reqs?.vitaminB7 ?? 30.0, actual: null, fn: "Carboxylation enzymes, hair & keratin structural synthesis", sources: "Roasted walnuts (akhrot), soybeans, oats, egg yolk", remedy: "Eat 4-5 soaked walnuts and roasted soy beans.", unmeasured: true },
-      { code: "B9", name: "Vitamin B9 (Folate)", unit: "mcg", baselineRda: 220.0, target: reqs?.vitaminB9 ?? 220.0, actual: actuals?.vitaminB9 ?? null, fn: "DNA methylation & erythroid red blood cell formation", sources: "Methi leaves, palak, rajma, chana dal, fresh oranges", remedy: "Add methi paratha, rajma masala, or fresh orange juice." },
-      { code: "B12", name: "Vitamin B12 (Cobalamin)", unit: "mcg", baselineRda: 2.2, target: reqs?.vitaminB12 ?? 2.2, actual: actuals?.vitaminB12 ?? null, fn: "Myelin nerve sheath preservation & RBC nuclear maturation", sources: "Dahi/curd, paneer, eggs, fortified milk (or B12 supplement)", isDeficient: reqs?.identifiedDeficiencies?.some((d) => d.toLowerCase().includes("b12")), remedy: "Take 1 glass fresh curd daily or doctor-prescribed methylcobalamin." },
-      { code: "C", name: "Vitamin C (Ascorbic Acid)", unit: "mg", baselineRda: 65.0, target: reqs?.vitaminC ?? 65.0, actual: actuals?.vitaminC ?? null, fn: "Proline hydroxylation, collagen integrity & iron absorption", sources: "Amla (Indian gooseberry), lemon, guava (amrood), bell peppers", remedy: "Drink fresh amla juice or squeeze lemon over hot dals." },
-      { code: "D", name: "Vitamin D (Cholecalciferol)", unit: "mcg", baselineRda: 15.0, target: reqs?.vitaminD ?? 15.0, actual: actuals?.vitaminD ?? null, fn: "Intestinal calcium absorption & immune regulation", sources: "Direct morning sunlight exposure (20 min), fortified milk, egg yolk", isDeficient: reqs?.identifiedDeficiencies?.some((d) => d.toLowerCase().includes("d3") || d.toLowerCase().includes("vitamin d")), remedy: "Get 20 minutes morning sun exposure and take prescribed D3 supplements." },
-      { code: "E", name: "Vitamin E (Tocopherol)", unit: "mg", baselineRda: 7.5, target: reqs?.vitaminE ?? 7.5, actual: actuals?.vitaminE ?? null, fn: "Neutralization of lipid peroxide radicals & membrane defense", sources: "Almonds, sunflower seeds, cold-pressed mustard oil", remedy: "Eat 5-6 soaked almonds and 1 tsp sunflower seeds daily." },
-      { code: "K", name: "Vitamin K (Phylloquinone)", unit: "mcg", baselineRda: 55.0, target: reqs?.vitaminK ?? 55.0, actual: actuals?.vitaminK ?? null, fn: "Prothrombin synthesis & osteocalcin bone mineralization", sources: "Sarson ka saag, palak, fresh coriander, green beans", remedy: "Incorporate generous fresh coriander and steamed spinach sabzi." }
+      { code: "A", key: "vitaminA", name: "Vitamin A", unit: "mcg RAE", baselineRda: null, target: reqs?.vitaminA ?? null, actual: actuals?.vitaminA ?? null, fn: "Vision, epithelial barrier immunity & mucosal protection", sources: "Gajar (carrots), papaya, methi, palak, ripe mango", remedy: "Add steamed carrots, palak paneer, or fresh papaya slices." },
+      { code: "B1", key: "vitaminB1", name: "Vitamin B1 (Thiamine)", unit: "mg", baselineRda: null, target: reqs?.vitaminB1 ?? null, actual: actuals?.vitaminB1 ?? null, fn: "Pyruvate dehydrogenase & carbohydrate energy yield", sources: "Whole wheat atta, brown rice, unpolished dal, roasted peanuts", remedy: "Opt for hand-pounded red/brown rice and roasted peanuts." },
+      { code: "B2", key: "vitaminB2", name: "Vitamin B2 (Riboflavin)", unit: "mg", baselineRda: null, target: reqs?.vitaminB2 ?? null, actual: actuals?.vitaminB2 ?? null, fn: "FAD/FMN electron transport & mitochondrial respiration", sources: "Desi curd/dahi, fresh paneer, eggs, almonds (badam)", remedy: "Drink 1 cup fresh homemade dahi or buttermilk with mint." },
+      { code: "B3", key: "vitaminB3", name: "Vitamin B3 (Niacin)", unit: "mg", baselineRda: null, target: reqs?.vitaminB3 ?? null, actual: actuals?.vitaminB3 ?? null, fn: "NAD/NADP cofactors & lipid metabolism", sources: "Peanuts, moong dal, whole grains, mushrooms", remedy: "Add roasted peanuts and boiled yellow moong dal." },
+      { code: "B5", key: "vitaminB5", name: "Vitamin B5 (Pantothenic Acid)", unit: "mg", baselineRda: null, target: reqs?.vitaminB5 ?? null, actual: actuals?.vitaminB5 ?? null, fn: "Coenzyme A synthesis & fatty acid oxidation", sources: "Sprouted pulses, whole eggs, sunflower seeds, avocados", remedy: "Consume sprouted pulses chaat or boiled eggs." },
+      { code: "B6", key: "vitaminB6", name: "Vitamin B6 (Pyridoxine)", unit: "mg", baselineRda: null, target: reqs?.vitaminB6 ?? null, actual: actuals?.vitaminB6 ?? null, fn: "Amino acid transamination & serotonin synthesis", sources: "Kala chana, bananas, potatoes with peel, rolled oats", remedy: "Enjoy boiled kala chana chaat or robusta banana." },
+      { code: "B7", key: "vitaminB7", name: "Vitamin B7 (Biotin)", unit: "mcg", baselineRda: null, target: reqs?.vitaminB7 ?? null, actual: actuals?.vitaminB7 ?? null, fn: "Carboxylation enzymes, hair & keratin structural synthesis", sources: "Roasted walnuts (akhrot), soybeans, oats, egg yolk", remedy: "Eat 4-5 soaked walnuts and roasted soy beans." },
+      { code: "B9", key: "vitaminB9", name: "Vitamin B9 (Folate)", unit: "mcg", baselineRda: null, target: reqs?.vitaminB9 ?? null, actual: actuals?.vitaminB9 ?? null, fn: "DNA methylation & erythroid red blood cell formation", sources: "Methi leaves, palak, rajma, chana dal, fresh oranges", remedy: "Add methi paratha, rajma masala, or fresh orange juice." },
+      { code: "B12", key: "vitaminB12", name: "Vitamin B12 (Cobalamin)", unit: "mcg", baselineRda: null, target: reqs?.vitaminB12 ?? null, actual: actuals?.vitaminB12 ?? null, fn: "Myelin nerve sheath preservation & RBC nuclear maturation", sources: "Dahi/curd, paneer, eggs, fortified milk (or B12 supplement)", isDeficient: reqs?.identifiedDeficiencies?.some((d) => d.toLowerCase().includes("b12")), remedy: "Take 1 glass fresh curd daily or doctor-prescribed methylcobalamin." },
+      { code: "C", key: "vitaminC", name: "Vitamin C (Ascorbic Acid)", unit: "mg", baselineRda: null, target: reqs?.vitaminC ?? null, actual: actuals?.vitaminC ?? null, fn: "Proline hydroxylation, collagen integrity & iron absorption", sources: "Amla (Indian gooseberry), lemon, guava (amrood), bell peppers", remedy: "Drink fresh amla juice or squeeze lemon over hot dals." },
+      { code: "D", key: "vitaminD", name: "Vitamin D (Cholecalciferol)", unit: "mcg", baselineRda: null, target: reqs?.vitaminD ?? null, actual: actuals?.vitaminD ?? null, fn: "Intestinal calcium absorption & immune regulation", sources: "Direct morning sunlight exposure (20 min), fortified milk, egg yolk", isDeficient: reqs?.identifiedDeficiencies?.some((d) => d.toLowerCase().includes("d3") || d.toLowerCase().includes("vitamin d")), remedy: "Get 20 minutes morning sun exposure and take prescribed D3 supplements." },
+      { code: "E", key: "vitaminE", name: "Vitamin E (Tocopherol)", unit: "mg", baselineRda: null, target: reqs?.vitaminE ?? null, actual: actuals?.vitaminE ?? null, fn: "Neutralization of lipid peroxide radicals & membrane defense", sources: "Almonds, sunflower seeds, cold-pressed mustard oil", remedy: "Eat 5-6 soaked almonds and 1 tsp sunflower seeds daily." },
+      { code: "K", key: "vitaminK", name: "Vitamin K (Phylloquinone)", unit: "mcg", baselineRda: null, target: reqs?.vitaminK ?? null, actual: actuals?.vitaminK ?? null, fn: "Prothrombin synthesis & osteocalcin bone mineralization", sources: "Sarson ka saag, palak, fresh coriander, green beans", remedy: "Incorporate generous fresh coriander and steamed spinach sabzi." }
     ];
 
     const minerals = [
-      { code: "Ca", name: "Calcium", unit: "mg", baselineRda: 1000, target: reqs?.calcium ?? 1000, actual: actuals?.calcium ?? null, fn: "Bone mineral matrix & neuromuscular synaptic firing", sources: "White sesame (safed til), ragi (finger millet), curd, paneer", remedy: "Add 1 ragi roti or 1 tbsp roasted sesame seeds to daily diet." },
-      { code: "Fe", name: "Iron", unit: "mg", baselineRda: 20.0, target: reqs?.iron ?? 20.0, actual: actuals?.iron ?? null, fn: "Hemoglobin synthesis & mitochondrial oxygen delivery", sources: "Moringa leaves, jaggery (gur), bajra, rajma, soaked raisins", isDeficient: reqs?.identifiedDeficiencies?.some((d) => d.toLowerCase().includes("iron") || d.toLowerCase().includes("ferritin")), remedy: "Eat drumstick leaf soup, bajra roti, and 10 soaked black raisins." },
-      { code: "Mg", name: "Magnesium", unit: "mg", baselineRda: 385, target: reqs?.magnesium ?? 385, actual: actuals?.magnesium ?? null, fn: "ATPase stabilization, neuromuscular relaxation & insulin signaling", sources: "Pumpkin seeds (kaddu ke beej), cashews, spinach, ragi", remedy: "Snack on 1 tbsp raw pumpkin seeds and steamed greens." },
-      { code: "Zn", name: "Zinc", unit: "mg", baselineRda: 13.2, target: reqs?.zinc ?? 13.2, actual: actuals?.zinc ?? null, fn: "DNA polymerase, thymulin synthesis & wound healing", sources: "Safed chana, pumpkin seeds, masoor dal, dahi", remedy: "Consume kabuli chana salad and whole masoor dal." },
-      { code: "K", name: "Potassium", unit: "mg", baselineRda: 3500, target: reqs?.potassium ?? 3500, actual: actuals?.potassium ?? null, fn: "Intracellular fluid balance & vascular endothelium relaxation", sources: "Coconut water (nariyal pani), bananas, sweet potatoes, greens", remedy: "Drink 1 tender coconut water or eat sweet potato chaat." },
-      { code: "Na", name: "Sodium (Target Ceiling)", unit: "mg", baselineRda: 2000, target: reqs?.sodium ?? 2000, actual: actuals?.sodium ?? null, isCeiling: true, fn: "Extracellular osmotic pressure (<2000mg for vascular safety)", sources: "Sendha namak (rock salt) — keep under 1 level tsp/day total", remedy: "Cut out packaged snacks, papads, and pickles; use rock salt sparingly." },
-      { code: "P", name: "Phosphorus", unit: "mg", baselineRda: 1000, target: reqs?.phosphorus ?? 1000, actual: actuals?.phosphorus ?? null, fn: "Hydroxyapatite bone crystalline lattice & ATP molecules", sources: "Toor dal, moong dal, paneer, unpolished rice", remedy: "Include 1 bowl cooked toor dal and unpolished rice." },
-      { code: "Se", name: "Selenium", unit: "mcg", baselineRda: 40.0, target: reqs?.selenium ?? 40.0, actual: null, fn: "Glutathione peroxidase & deiodinase thyroid activation", sources: "Eggs, button mushrooms, sunflower seeds, whole wheat", remedy: "Eat button mushrooms, sunflower seeds, or whole eggs.", unmeasured: true },
-      { code: "I", name: "Iodine", unit: "mcg", baselineRda: 150.0, target: reqs?.iodine ?? 150.0, actual: null, fn: "Thyroxine (T4) & triiodothyronine (T3) biosynthesis", sources: "Adequately iodized table salt, curd, natural kelp", remedy: "Use quality iodized salt stored in airtight container.", unmeasured: true },
-      { code: "Cu", name: "Copper", unit: "mg", baselineRda: 1.7, target: reqs?.copper ?? 1.7, actual: null, fn: "Ceruloplasmin oxidase & lysyl oxidase crosslinking", sources: "Kaju (cashews), sesame seeds, whole chana, rajma", remedy: "Include 4-5 cashews and roasted sesame seeds.", unmeasured: true }
+      { code: "Ca", key: "calcium", name: "Calcium", unit: "mg", baselineRda: null, target: reqs?.calcium ?? null, actual: actuals?.calcium ?? null, fn: "Bone mineral matrix & neuromuscular synaptic firing", sources: "White sesame (safed til), ragi (finger millet), curd, paneer", remedy: "Add 1 ragi roti or 1 tbsp roasted sesame seeds to daily diet." },
+      { code: "Fe", key: "iron", name: "Iron", unit: "mg", baselineRda: null, target: reqs?.iron ?? null, actual: actuals?.iron ?? null, fn: "Hemoglobin synthesis & mitochondrial oxygen delivery", sources: "Moringa leaves, jaggery (gur), bajra, rajma, soaked raisins", isDeficient: reqs?.identifiedDeficiencies?.some((d) => d.toLowerCase().includes("iron") || d.toLowerCase().includes("ferritin")), remedy: "Eat drumstick leaf soup, bajra roti, and 10 soaked black raisins." },
+      { code: "Mg", key: "magnesium", name: "Magnesium", unit: "mg", baselineRda: null, target: reqs?.magnesium ?? null, actual: actuals?.magnesium ?? null, fn: "ATPase stabilization, neuromuscular relaxation & insulin signaling", sources: "Pumpkin seeds (kaddu ke beej), cashews, spinach, ragi", remedy: "Snack on 1 tbsp raw pumpkin seeds and steamed greens." },
+      { code: "Zn", key: "zinc", name: "Zinc", unit: "mg", baselineRda: null, target: reqs?.zinc ?? null, actual: actuals?.zinc ?? null, fn: "DNA polymerase, thymulin synthesis & wound healing", sources: "Safed chana, pumpkin seeds, masoor dal, dahi", remedy: "Consume kabuli chana salad and whole masoor dal." },
+      { code: "K", key: "potassium", name: "Potassium", unit: "mg", baselineRda: null, target: reqs?.potassium ?? null, actual: actuals?.potassium ?? null, fn: "Intracellular fluid balance & vascular endothelium relaxation", sources: "Coconut water (nariyal pani), bananas, sweet potatoes, greens", remedy: "Drink 1 tender coconut water or eat sweet potato chaat." },
+      { code: "Na", key: "sodium", name: "Sodium (Target Ceiling)", unit: "mg", baselineRda: null, target: reqs?.sodium ?? null, actual: actuals?.sodium ?? null, isCeiling: true, fn: "Extracellular osmotic pressure (<2000mg for vascular safety)", sources: "Sendha namak (rock salt) — keep under 1 level tsp/day total", remedy: "Cut out packaged snacks, papads, and pickles; use rock salt sparingly." },
+      { code: "P", key: "phosphorus", name: "Phosphorus", unit: "mg", baselineRda: null, target: reqs?.phosphorus ?? null, actual: actuals?.phosphorus ?? null, fn: "Hydroxyapatite bone crystalline lattice & ATP molecules", sources: "Toor dal, moong dal, paneer, unpolished rice", remedy: "Include 1 bowl cooked toor dal and unpolished rice." },
+      { code: "Se", key: "selenium", name: "Selenium", unit: "mcg", baselineRda: null, target: reqs?.selenium ?? null, actual: actuals?.selenium ?? null, fn: "Glutathione peroxidase & deiodinase thyroid activation", sources: "Eggs, button mushrooms, sunflower seeds, whole wheat", remedy: "Eat button mushrooms, sunflower seeds, or whole eggs." },
+      { code: "I", key: "iodine", name: "Iodine", unit: "mcg", baselineRda: null, target: reqs?.iodine ?? null, actual: actuals?.iodine ?? null, fn: "Thyroxine (T4) & triiodothyronine (T3) biosynthesis", sources: "Adequately iodized table salt, curd, natural kelp", remedy: "Use quality iodized salt stored in airtight container." },
+      { code: "Cu", key: "copper", name: "Copper", unit: "mg", baselineRda: null, target: reqs?.copper ?? null, actual: actuals?.copper ?? null, fn: "Ceruloplasmin oxidase & lysyl oxidase crosslinking", sources: "Kaju (cashews), sesame seeds, whole chana, rajma", remedy: "Include 4-5 cashews and roasted sesame seeds." }
     ];
 
     const breakdownByKey = {};
@@ -508,7 +518,7 @@ export default function useNutritionTargets() {
       loadAllData();
     } catch (err) {
       console.error("Failed to apply targets", err);
-      alert(err.response?.data?.message || "Failed to update daily targets in your profile.");
+      setActionError(err.response?.data?.message || "Failed to update daily targets in your profile.");
     } finally {
       setApplyingTargets(false);
     }
@@ -556,8 +566,9 @@ export default function useNutritionTargets() {
   };
 
   const handleSaveMealToDiary = async () => {
+    setActionError("");
     if (ingredients.length === 0) {
-      alert("Please add at least one ingredient to your meal.");
+      setActionError("Please add at least one ingredient to your meal.");
       return;
     }
     try {
@@ -582,7 +593,7 @@ export default function useNutritionTargets() {
       setSaveSuccessMsg(`Success! "${payload.mealName}" has been logged to your food diary for ${mealDate}.`);
     } catch (err) {
       console.error("Failed to save custom meal", err);
-      alert(err.response?.data?.message || "Failed to log meal to food diary.");
+      setActionError(err.response?.data?.message || "Failed to log meal to food diary.");
     } finally {
       setSavingMeal(false);
     }
@@ -597,7 +608,7 @@ export default function useNutritionTargets() {
   };
 
   return {
-    reqs, activePlan, loading, error,
+    reqs, activePlan, loading, error, actionError, setActionError, loadAllData,
     generatingPlan, showPlanModal, setShowPlanModal, planSuccessMsg, handleGeneratePlan,
     actuals, macronutrientsList, vitaminsList, mineralsList, macroSummary, validationSummary,
     age, setAge, gender, setGender, heightCm, setHeightCm, weightKg, setWeightKg,

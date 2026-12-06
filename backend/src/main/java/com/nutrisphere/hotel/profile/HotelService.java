@@ -42,17 +42,18 @@ public class HotelService {
         return r;
     }
 
-    /** Admin-approved, active partner kitchens visible to patients. */
+    /** Admin-approved, active partner kitchens with ACTIVE accounts visible to patients. */
     public java.util.List<HotelProfileResponse> listApprovedKitchens() {
         return hotelRepo.findByVerificationStatus("APPROVED").stream()
-            .filter(HotelProfile::isActive)
+            .filter(h -> h.isActive() && h.getUser() != null && h.getUser().getStatus() == com.nutrisphere.common.enums.Status.ACTIVE)
             .map(this::toResponse)
             .collect(java.util.stream.Collectors.toList());
     }
 
     public HotelProfileResponse getApprovedKitchen(Long hotelUserId) {
         HotelProfile p = hotelRepo.findByUserId(hotelUserId)
-            .filter(h -> h.isActive() && "APPROVED".equals(h.getVerificationStatus()))
+            .filter(h -> h.isActive() && "APPROVED".equals(h.getVerificationStatus())
+                && h.getUser() != null && h.getUser().getStatus() == com.nutrisphere.common.enums.Status.ACTIVE)
             .orElseThrow(() -> new com.nutrisphere.exception.ResourceNotFoundException("Kitchen", hotelUserId));
         return toResponse(p);
     }

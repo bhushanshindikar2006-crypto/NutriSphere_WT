@@ -35,22 +35,34 @@ public class TotpService {
     }
 
     public boolean verifyCode(String base32Secret, String code) {
+        return findMatchingBucket(base32Secret, code) != null;
+    }
+
+    /**
+     * Verifies a 6-digit TOTP code across [-1, 0, +1] 30s steps and returns the matched bucket
+     * so callers can enforce single-use replay protection.
+     */
+    public Long findMatchingBucket(String base32Secret, String code) {
         if (base32Secret == null || base32Secret.isBlank() || code == null) {
-            return false;
+            return null;
         }
         String trimmed = code.trim().replaceAll("\\s+", "");
         if (!trimmed.matches("\\d{6}")) {
-            return false;
+            return null;
         }
         long currentBucket = System.currentTimeMillis() / 1000L / PERIOD_SECONDS;
         byte[] key = decodeBase32(base32Secret);
+        if (key.length == 0) {
+            return null;
+        }
         for (int offset = -1; offset <= 1; offset++) {
-            String candidate = generateCodeForBucket(key, currentBucket + offset);
+            long candidateBucket = currentBucket + offset;
+            String candidate = generateCodeForBucket(key, candidateBucket);
             if (trimmed.equals(candidate)) {
-                return true;
+                return candidateBucket;
             }
         }
-        return false;
+        return null;
     }
 
     public String generateCurrentCode(String base32Secret) {
@@ -111,7 +123,9 @@ public class TotpService {
         int count = 0;
         for (char c : clean.toCharArray()) {
             int val = BASE32_ALPHABET.indexOf(c);
-            if (val < 0) continue;
+            if (val < 0) {
+                throw new IllegalArgumentException("Invalid Base32 character in TOTP secret");
+            }
             buffer <<= 5;
             buffer |= val & 0x1F;
             bitsLeft += 5;

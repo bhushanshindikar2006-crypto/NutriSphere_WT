@@ -38,10 +38,8 @@ public class AdminService {
     public List<PendingVerificationDto> getPendingVerifications() {
         List<PendingVerificationDto> result = new ArrayList<>();
 
-        // Fetch users who are in PENDING status
-        List<User> pendingUsers = userRepository.findAll().stream()
-            .filter(u -> u.getStatus() == Status.PENDING)
-            .toList();
+        // Fetch users who are in PENDING status via indexed query
+        List<User> pendingUsers = userRepository.findByStatus(Status.PENDING);
 
         for (User u : pendingUsers) {
             PendingVerificationDto.PendingVerificationDtoBuilder builder = PendingVerificationDto.builder()
@@ -145,6 +143,7 @@ public class AdminService {
             .orElseThrow(() -> new ResourceNotFoundException("User", userId));
 
         user.setStatus(Status.SUSPENDED);
+        user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);
 
         if (user.getRole() == Role.DOCTOR) {
@@ -167,19 +166,28 @@ public class AdminService {
 
         auditService.log(adminUserId, "REJECT_LICENSE", user.getRole().name(), userId,
             "Admin rejected application for user: " + user.getEmail() + ". Reason: " + reason);
+
+        try {
+            notificationService.send(user.getId(), NotificationType.GENERAL,
+                "Credential Application Declined",
+                "Your verification application was declined: " + (reason != null && !reason.isBlank() ? reason : "Credentials could not be verified."),
+                "VERIFICATION", user.getId());
+        } catch (Exception e) {
+            log.warn("Failed to send rejection notification: {}", e.getMessage());
+        }
     }
 
     @Transactional(readOnly = true)
     public Map<String, Object> getSystemStats() {
-        List<User> all = userRepository.findAll();
-        long pending = all.stream().filter(u -> u.getStatus() == Status.PENDING).count();
-        long doctors = all.stream().filter(u -> u.getRole() == Role.DOCTOR && u.getStatus() == Status.ACTIVE).count();
-        long dietitians = all.stream().filter(u -> u.getRole() == Role.DIETITIAN && u.getStatus() == Status.ACTIVE).count();
-        long patients = all.stream().filter(u -> u.getRole() == Role.PATIENT && u.getStatus() == Status.ACTIVE).count();
-        long hotels = all.stream().filter(u -> u.getRole() == Role.HOTEL && u.getStatus() == Status.ACTIVE).count();
+        long totalUsers = userRepository.count();
+        long pending = userRepository.countByStatus(Status.PENDING);
+        long doctors = userRepository.countByRoleAndStatus(Role.DOCTOR, Status.ACTIVE);
+        long dietitians = userRepository.countByRoleAndStatus(Role.DIETITIAN, Status.ACTIVE);
+        long patients = userRepository.countByRoleAndStatus(Role.PATIENT, Status.ACTIVE);
+        long hotels = userRepository.countByRoleAndStatus(Role.HOTEL, Status.ACTIVE);
 
         Map<String, Object> stats = new LinkedHashMap<>();
-        stats.put("totalUsers", all.size());
+        stats.put("totalUsers", totalUsers);
         stats.put("pendingVerifications", pending);
         stats.put("activeDoctors", doctors);
         stats.put("activeDietitians", dietitians);
@@ -220,6 +228,17 @@ public class AdminService {
         user.setStatus(newStatus);
         if (newStatus == Status.SUSPENDED) {
             user.setRefreshToken(null);
+            user.setTokenVersion(user.getTokenVersion() + 1);
+            if (user.getRole() == Role.HOTEL) {
+                hotelRepository.findByUserId(userId).ifPresent(h -> { h.setActive(false); hotelRepository.save(h); });
+            }
+        } else if (newStatus == Status.ACTIVE && user.getRole() == Role.HOTEL) {
+            hotelRepository.findByUserId(userId).ifPresent(h -> {
+                if ("APPROVED".equalsIgnoreCase(h.getVerificationStatus())) {
+                    h.setActive(true);
+                    hotelRepository.save(h);
+                }
+            });
         }
         userRepository.save(user);
         auditService.log(adminUserId, "UPDATE_USER_STATUS", "USER", userId,
@@ -245,6 +264,7 @@ public class AdminService {
             .orElseThrow(() -> new ResourceNotFoundException("User", userId));
         Role oldRole = user.getRole();
         user.setRole(newRole);
+        user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);
         auditService.log(adminUserId, "UPDATE_USER_ROLE", "USER", userId,
             "Changed role from " + oldRole + " to " + newRole + " for " + user.getEmail());

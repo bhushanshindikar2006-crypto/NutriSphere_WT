@@ -29,7 +29,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 String email = jwtService.extractUsername(token);
                 if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                     UserDetails ud = userDetailsService.loadUserByUsername(email);
-                    if (ud.isEnabled() && ud.isAccountNonLocked() && jwtService.isTokenValid(token, ud.getUsername())) {
+                    boolean versionMatches = true;
+                    if (ud instanceof CustomUserDetails cud && cud.getUser() != null) {
+                        Integer tokenVer = jwtService.extractTokenVersion(token);
+                        if (tokenVer != null && tokenVer != cud.getUser().getTokenVersion()) {
+                            versionMatches = false;
+                        }
+                    }
+                    if (versionMatches && ud.isEnabled() && ud.isAccountNonLocked() && jwtService.isTokenValid(token, ud.getUsername())) {
                         var auth = new UsernamePasswordAuthenticationToken(ud, null, ud.getAuthorities());
                         auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(req));
                         SecurityContextHolder.getContext().setAuthentication(auth);

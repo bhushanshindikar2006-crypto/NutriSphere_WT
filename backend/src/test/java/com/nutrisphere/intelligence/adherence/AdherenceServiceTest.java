@@ -80,12 +80,17 @@ class AdherenceServiceTest {
     }
 
     @Test
-    void resolveBarrier_DeletesBarrier() {
-        AdherenceBarrier b = AdherenceBarrier.builder().build();
+    void resolveBarrier_SoftResolvesWithoutDeletingHistory() {
+        AdherenceBarrier b = AdherenceBarrier.builder().patientUserId(10L).barrierType("COST").build();
         b.setId(5L);
         when(barrierRepo.findById(5L)).thenReturn(Optional.of(b));
+        when(barrierRepo.save(any(AdherenceBarrier.class))).thenAnswer(i -> i.getArgument(0));
 
-        service.resolveBarrier(5L);
-        verify(barrierRepo).delete(b);
+        AdherenceBarrier resolved = service.resolveBarrier(5L, 20L, "Switched to affordable local staples");
+        assertTrue(resolved.isResolved());
+        assertEquals(20L, resolved.getResolvedByUserId());
+        assertNotNull(resolved.getResolvedAt());
+        verify(barrierRepo).save(b);
+        verify(barrierRepo, never()).delete(any());
     }
 }

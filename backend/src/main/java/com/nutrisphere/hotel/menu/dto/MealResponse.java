@@ -20,6 +20,9 @@ public class MealResponse {
     private Integer preparationTimeMin;
     private String imageUrl;
     private boolean available;
+    private boolean verifiedNutrition;
+    private String nutritionSource;
+    private String ingredientsJson;
 
     @JsonProperty("isAvailable")
     public boolean getIsAvailable() {

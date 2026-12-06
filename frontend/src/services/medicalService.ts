@@ -20,6 +20,9 @@ export const createCondition = (data: Record<string, any>) =>
 export const getMedicalHistory = (patientUserId?: number | string) => 
   api.get(`/medical/history/patient/${patientUserId}`).then(r => r.data.data);
 
+export const getMyMedicalHistory = () =>
+  api.get("/medical/history/my").then(r => r.data.data);
+
 export const createMedicalHistory = (data: Record<string, any>) => 
   api.post("/medical/history", data).then(r => r.data.data);
 
@@ -34,6 +37,7 @@ export default {
   removePatientCondition,
   createCondition,
   getMedicalHistory,
+  getMyMedicalHistory,
   createMedicalHistory,
   getMedicalReports,
 };

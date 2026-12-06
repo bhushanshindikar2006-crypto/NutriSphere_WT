@@ -68,10 +68,19 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             || uri.equals("/api/auth/resend-verification")
             || uri.equals("/api/auth/refresh")
             || uri.equals("/api/files/upload-license")
+            || uri.equals("/api/users/change-password")
             || uri.startsWith("/api/auth/2fa/");
     }
 
     private String extractClientKey(HttpServletRequest req) {
+        String forwarded = req.getHeader("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
+        }
+        String realIp = req.getHeader("X-Real-IP");
+        if (realIp != null && !realIp.isBlank()) {
+            return realIp.trim();
+        }
         return req.getRemoteAddr() != null ? req.getRemoteAddr() : "unknown";
     }
 

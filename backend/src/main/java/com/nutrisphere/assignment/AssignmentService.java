@@ -209,6 +209,9 @@ public class AssignmentService {
         if (user.getRole() != expectedRole) {
             throw new ForbiddenException("User does not have the required role: " + expectedRole);
         }
+        if (user.isAnonymized() || user.getStatus() == com.nutrisphere.common.enums.Status.SUSPENDED) {
+            throw new BadRequestException("Cannot assign an inactive, suspended, or anonymized account");
+        }
     }
 
     private AssignmentResponse toDietitianAssignmentResponse(DietitianPatient a) {

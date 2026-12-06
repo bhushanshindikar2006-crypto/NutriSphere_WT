@@ -17,17 +17,18 @@ export default function CreateDietPlan() {
     formatISODate(new Date(Date.now() + 86400000 * 30))
   );
   const [dailyCaloriesTarget, setDailyCaloriesTarget] = useState(2000);
-  const [dailyProteinTarget, setDailyProteinTarget] = useState(130);
-  const [dailyCarbsTarget, setDailyCarbsTarget] = useState(210);
-  const [dailyFatTarget, setDailyFatTarget] = useState(65);
+  const [dailyProteinTarget, setDailyProteinTarget] = useState(75);
+  const [dailyCarbsTarget, setDailyCarbsTarget] = useState(250);
+  const [dailyFatTarget, setDailyFatTarget] = useState(55);
   const [dailyWaterTarget, setDailyWaterTarget] = useState(2500);
+  const [planStatus, setPlanStatus] = useState("PENDING_REVIEW");
   const [notes, setNotes] = useState("");
 
   const [meals, setMeals] = useState([
-    { mealType: "BREAKFAST", time: "08:00 AM", targetCalories: 450, description: "Oats with berries and eggs" },
-    { mealType: "LUNCH", time: "01:00 PM", targetCalories: 650, description: "Grilled chicken with quinoa salad" },
-    { mealType: "DINNER", time: "07:30 PM", targetCalories: 600, description: "Baked fish with roasted vegetables" },
-    { mealType: "SNACK", time: "04:30 PM", targetCalories: 300, description: "Greek yogurt and mixed nuts" },
+    { mealType: "BREAKFAST", time: "08:00 AM", targetCalories: 420, description: "Moong Dal Chilla with Mint Chutney" },
+    { mealType: "LUNCH", time: "01:00 PM", targetCalories: 620, description: "Yellow Dal Tadka, Brown Rice & Seasonal Sabzi" },
+    { mealType: "DINNER", time: "07:30 PM", targetCalories: 520, description: "Jowar Bhakri, Bhindi Sabzi & Fresh Dahi" },
+    { mealType: "SNACK", time: "04:30 PM", targetCalories: 240, description: "Roasted Makhana & Soaked Almonds" },
   ]);
 
   const [loading, setLoading] = useState(false);
@@ -47,6 +48,23 @@ export default function CreateDietPlan() {
       }
     };
     fetchPatients();
+  }, [patientId]);
+
+  useEffect(() => {
+    if (!patientId) return;
+    api
+      .get(`/nutrition/requirements/patient/${patientId}/detailed`)
+      .then((res) => {
+        const r = res.data?.data || res.data;
+        if (r) {
+          if (r.caloriesTarget) setDailyCaloriesTarget(Math.round(r.caloriesTarget));
+          if (r.proteinGTarget) setDailyProteinTarget(Math.round(r.proteinGTarget));
+          if (r.carbsGTarget) setDailyCarbsTarget(Math.round(r.carbsGTarget));
+          if (r.fatGTarget) setDailyFatTarget(Math.round(r.fatGTarget));
+          if (r.waterMlTarget) setDailyWaterTarget(Math.round(r.waterMlTarget));
+        }
+      })
+      .catch(() => { /* patient may not have saved requirements yet */ });
   }, [patientId]);
 
   const handleAddMeal = () => {
@@ -88,7 +106,7 @@ export default function CreateDietPlan() {
         dailyWaterTarget: Number(dailyWaterTarget),
         notes,
         meals,
-        status: "APPROVED",
+        status: planStatus,
       };
 
       await api.post("/nutrition/diet-plans", payload);
@@ -182,6 +200,19 @@ export default function CreateDietPlan() {
                 style={{ width: "100%" }}
               />
             </div>
+          </div>
+
+          <div>
+            <label className="form-label">Initial Review Status</label>
+            <select
+              className="input-field"
+              value={planStatus}
+              onChange={(e) => setPlanStatus(e.target.value)}
+              style={{ width: "100%" }}
+            >
+              <option value="PENDING_REVIEW">Pending Review (Recommended — Review Before Activation)</option>
+              <option value="APPROVED">Approved Immediately (Dietitian Clinical Sign-off)</option>
+            </select>
           </div>
 
           <div>

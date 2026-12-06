@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 
-export default function ProfileBloodReportsTab({ activeTab, handleTabChange, handleToggleValues, handleRunAiAnalysis, v, bloodReports, setShowUploadModal, analyzingReportId, selectedAnalysis, setSelectedAnalysis, expandedReportId, reportValues, loadingValuesId }) {
+export default function ProfileBloodReportsTab({ activeTab, handleTabChange, handleToggleValues, handleRunAiAnalysis, bloodReports, setShowUploadModal, analyzingReportId, selectedAnalysis, setSelectedAnalysis, expandedReportId, reportValues, loadingValuesId }) {
   return (
     <>
       {/* ============================================================ */}

@@ -24,7 +24,9 @@ public class FoodController {
             @RequestParam(required = false) String category,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.success(foodService.search(query, category, page, size));
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        return ApiResponse.success(foodService.search(query, category, safePage, safeSize));
     }
 
     @GetMapping("/{id}")

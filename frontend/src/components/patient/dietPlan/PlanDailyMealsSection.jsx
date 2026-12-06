@@ -14,7 +14,7 @@ import Card from "../../common/Card";
 import EmptyState from "../../common/EmptyState";
 import LoadingSkeleton from "../../common/LoadingSkeleton";
 
-export default function PlanDailyMealsSection({ toggleItemExpand, s, isDietitian, isAdmin, patientAllergens, handleRegenerateDate, handleTrackMeal, items, foodName, handleDeleteFoodLog, handleOpenEditFoodLog, approved, i, d, formattedSelectedDate, selectedDate, dateMeals, dateFoodLogs, activePlan, loadingDateMeals, dailyReview, expandedItems, regeneratingDate, trackingLoading, setGenModalOpen, setGenStartDate, setReplaceModalMeal, setReplaceFoodName, setReplaceReason, setEditMealModal, setEditMealForm, setAddFoodModalOpen, setEditingLogId, setFoodSearchQuery, setSelectedFoodItem, setAddFoodForm, formatMealType, cleanMealName, formatScheduledTime }) {
+export default function PlanDailyMealsSection({ toggleItemExpand, isDietitian, isAdmin, patientAllergens, handleRegenerateDate, handleTrackMeal, handleDeleteFoodLog, handleOpenEditFoodLog, formattedSelectedDate, selectedDate, dateMeals, dateFoodLogs, activePlan, loadingDateMeals, dailyReview, expandedItems, regeneratingDate, trackingLoading, setGenModalOpen, setGenStartDate, setReplaceModalMeal, setReplaceFoodName, setReplaceReason, setEditMealModal, setEditMealForm, setAddFoodModalOpen, setEditingLogId, setFoodSearchQuery, setSelectedFoodItem, setAddFoodForm, formatMealType, cleanMealName, formatScheduledTime }) {
   return (
     <>
       {/* Selected Date's Scheduled Meals & Extra Food Logging */}

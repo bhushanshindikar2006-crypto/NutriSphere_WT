@@ -75,16 +75,19 @@ class DigitalTwinServiceTest {
             .build();
         when(patientRepo.findByUserId(patientId)).thenReturn(Optional.of(profile));
 
-        FoodLog log = FoodLog.builder()
-            .logDate(LocalDate.now())
-            .calories(14000.0) // 14000 / 7 = 2000 cal/day
-            .proteinG(700.0)
-            .carbsG(1400.0)
-            .fatG(420.0)
-            .fiberG(175.0)
-            .build();
+        List<FoodLog> logs = new java.util.ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            logs.add(FoodLog.builder()
+                .logDate(LocalDate.now().minusDays(i))
+                .calories(2000.0)
+                .proteinG(100.0)
+                .carbsG(200.0)
+                .fatG(60.0)
+                .fiberG(25.0)
+                .build());
+        }
         when(logRepo.findByPatientUserIdAndLogDateBetweenOrderByLogDateAscLogTimeAsc(eq(patientId), any(), any()))
-            .thenReturn(List.of(log));
+            .thenReturn(logs);
 
         when(waterRepo.sumAmountForDate(eq(patientId), any())).thenReturn(2100.0);
         when(waterRepo.findByPatientUserIdAndLogDateOrderByLogTime(eq(patientId), any())).thenReturn(List.of());
@@ -127,9 +130,12 @@ class DigitalTwinServiceTest {
         when(patientRepo.findByUserId(patientId)).thenReturn(Optional.of(profile));
 
         // Very low calories: 500 cal/day on 2000 target -> ratio = 0.25 < 0.70 -> DEFICIT_WARNING
-        FoodLog logDeficit = FoodLog.builder().logDate(LocalDate.now()).calories(3500.0).build();
+        List<FoodLog> deficitLogs = new java.util.ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            deficitLogs.add(FoodLog.builder().logDate(LocalDate.now().minusDays(i)).calories(500.0).build());
+        }
         when(logRepo.findByPatientUserIdAndLogDateBetweenOrderByLogDateAscLogTimeAsc(eq(patientId), any(), any()))
-            .thenReturn(List.of(logDeficit));
+            .thenReturn(deficitLogs);
 
         DietPlan plan = DietPlan.builder().targetCalories(2000.0).build();
         when(planRepo.findByPatientUserIdAndStatus(patientId, DietPlanStatus.APPROVED)).thenReturn(Optional.of(plan));

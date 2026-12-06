@@ -256,8 +256,9 @@ public class AIMealGenerationService {
 
         if (ctx.getRecentMealNamesHistory() != null && !ctx.getRecentMealNamesHistory().isEmpty()) {
             sb.append("\nPREVIOUSLY SCHEDULED DISHES (DO NOT REPEAT THESE TO ENSURE COMPLETE 30-DAY VARIETY):\n");
-            int limit = Math.min(ctx.getRecentMealNamesHistory().size(), 50);
-            for (int i = 0; i < limit; i++) {
+            int size = ctx.getRecentMealNamesHistory().size();
+            int start = Math.max(0, size - 50);
+            for (int i = start; i < size; i++) {
                 sb.append("  * ").append(ctx.getRecentMealNamesHistory().get(i)).append("\n");
             }
         }

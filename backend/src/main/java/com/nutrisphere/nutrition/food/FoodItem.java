@@ -32,6 +32,16 @@ public class FoodItem extends BaseEntity {
     private Double sugarG;
     @Column(name = "sodium_mg")
     private Double sodiumMg;
+    @Column(name = "iron_mg")
+    private Double ironMg;
+    @Column(name = "calcium_mg")
+    private Double calciumMg;
+    @Column(name = "vitamin_b12_mcg")
+    private Double vitaminB12Mcg;
+    @Column(name = "vitamin_d_mcg")
+    private Double vitaminDMcg;
+    @Column(name = "zinc_mg")
+    private Double zincMg;
     @Column(name = "source")
     @Builder.Default
     private String source = "IFCT_2017";

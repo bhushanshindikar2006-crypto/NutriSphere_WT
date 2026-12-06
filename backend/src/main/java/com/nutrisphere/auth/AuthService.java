@@ -246,9 +246,11 @@ public class AuthService {
                     .message("Enter the 6-digit verification code from your authenticator app.")
                     .build();
             }
-            if (!totpService.verifyCode(user.getTotpSecret(), req.getTotpCode())) {
-                throw new UnauthorizedException("Invalid two-factor verification code");
+            Long matchedBucket = totpService.findMatchingBucket(user.getTotpSecret(), req.getTotpCode());
+            if (matchedBucket == null || (user.getLastTotpBucket() != null && matchedBucket <= user.getLastTotpBucket())) {
+                throw new UnauthorizedException("Invalid or already used two-factor verification code");
             }
+            user.setLastTotpBucket(matchedBucket);
         }
 
         user.setLastLoginAt(LocalDateTime.now());
@@ -284,9 +286,11 @@ public class AuthService {
         if (user.getRole() != Role.DOCTOR && user.getRole() != Role.DIETITIAN && user.getRole() != Role.ADMIN) {
             throw new ForbiddenException("TOTP 2FA is restricted to doctors, dietitians, and admins.");
         }
-        if (!totpService.verifyCode(user.getTotpSecret(), code)) {
+        Long matchedBucket = totpService.findMatchingBucket(user.getTotpSecret(), code);
+        if (matchedBucket == null) {
             throw new BadRequestException("Invalid 6-digit authenticator code");
         }
+        user.setLastTotpBucket(matchedBucket);
         user.setTotpEnabled(true);
         userRepository.save(user);
         auditService.log(userId, "ENABLE_2FA", "USER", userId, "Enabled TOTP 2FA");
@@ -295,13 +299,27 @@ public class AuthService {
 
     @Transactional
     public Map<String, Object> disable2fa(Long userId, String code) {
+        return disable2fa(userId, code, null);
+    }
+
+    @Transactional
+    public Map<String, Object> disable2fa(Long userId, String code, String currentPassword) {
         User user = userRepository.findById(userId)
             .orElseThrow(() -> new ResourceNotFoundException("User", userId));
-        if (user.isTotpEnabled() && !totpService.verifyCode(user.getTotpSecret(), code)) {
-            throw new BadRequestException("Valid 6-digit authenticator code required to disable 2FA");
+        if (currentPassword != null && !currentPassword.isBlank()
+                && !passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+            throw new BadRequestException("Current password incorrect");
+        }
+        if (user.isTotpEnabled()) {
+            Long matchedBucket = totpService.findMatchingBucket(user.getTotpSecret(), code);
+            if (matchedBucket == null || (user.getLastTotpBucket() != null && matchedBucket <= user.getLastTotpBucket())) {
+                throw new BadRequestException("Valid, unused 6-digit authenticator code required to disable 2FA");
+            }
         }
         user.setTotpEnabled(false);
         user.setTotpSecret(null);
+        user.setLastTotpBucket(null);
+        user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);
         auditService.log(userId, "DISABLE_2FA", "USER", userId, "Disabled TOTP 2FA");
         return Map.of("totpEnabled", false, "message", "Two-factor authentication disabled.");
@@ -327,6 +345,7 @@ public class AuthService {
     public void logout(Long userId) {
         userRepository.findById(userId).ifPresent(u -> {
             u.setRefreshToken(null);
+            u.setTokenVersion(u.getTokenVersion() + 1);
             userRepository.save(u);
         });
     }
@@ -383,6 +402,7 @@ public class AuthService {
         user.setPasswordResetToken(null);
         user.setPasswordResetExpires(null);
         user.setRefreshToken(null); // Invalidate active sessions
+        user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);
         auditService.log(user.getId(), "PASSWORD_RESET", "USER", user.getId(), "Password reset successfully");
     }
@@ -417,7 +437,8 @@ public class AuthService {
         Map<String, Object> claims = Map.of(
             "role", user.getRole().name(),
             "userId", user.getId(),
-            "firstName", user.getFirstName()
+            "firstName", user.getFirstName(),
+            "ver", user.getTokenVersion()
         );
         String access = jwtService.generateToken(user.getEmail(), claims);
         return TokenResponse.builder()

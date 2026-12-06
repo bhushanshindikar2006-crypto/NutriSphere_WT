@@ -12,7 +12,7 @@ import {
 
 import Card from "../../common/Card";
 
-export default function PlanStatusAndReviewSection({ targetCalories, targetProtein, targetCarbs, targetFat, targetFiber, targetWaterMl, selectedDate, nutritionReqs, dailyReview, showDailyHistory, setShowDailyHistory, pageError, formatReviewDateTime, formatDateDisplay, formatClinicianDisplay }) {
+export default function PlanStatusAndReviewSection({ targetCalories, targetProtein, targetCarbs, targetFat, targetFiber, targetWaterMl, selectedDate, nutritionReqs, dailyReview, showDailyHistory, setShowDailyHistory, formatReviewDateTime, formatDateDisplay, formatClinicianDisplay }) {
   return (
     <>
       {/* Daily Clinical Review Section */}
@@ -301,7 +301,7 @@ export default function PlanStatusAndReviewSection({ targetCalories, targetProte
           <div style={{ textAlign: "center", padding: "0.75rem 0.5rem", background: "var(--ns-surface-alt)", borderRadius: "8px", border: "1px solid var(--border-color)", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", minHeight: "72px" }}>
             <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.02em", whiteSpace: "nowrap" }}>Target Calories</div>
             <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--primary)", marginTop: "0.2rem", whiteSpace: "nowrap" }}>
-              {Math.round(targetCalories)} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>kcal</span>
+              {targetCalories != null ? <>{Math.round(targetCalories)} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>kcal</span></> : "—"}
             </div>
           </div>
 
@@ -309,7 +309,7 @@ export default function PlanStatusAndReviewSection({ targetCalories, targetProte
           <div style={{ textAlign: "center", padding: "0.75rem 0.5rem", background: "var(--ns-surface-alt)", borderRadius: "8px", border: "1px solid var(--border-color)", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", minHeight: "72px" }}>
             <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.02em", whiteSpace: "nowrap" }}>Protein</div>
             <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--primary)", marginTop: "0.2rem", whiteSpace: "nowrap" }}>
-              {Math.round(targetProtein)} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>g</span>
+              {targetProtein != null ? <>{Math.round(targetProtein)} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>g</span></> : "—"}
             </div>
           </div>
 
@@ -317,7 +317,7 @@ export default function PlanStatusAndReviewSection({ targetCalories, targetProte
           <div style={{ textAlign: "center", padding: "0.75rem 0.5rem", background: "var(--ns-surface-alt)", borderRadius: "8px", border: "1px solid var(--border-color)", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", minHeight: "72px" }}>
             <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.02em", whiteSpace: "nowrap" }}>Carbohydrates</div>
             <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--primary)", marginTop: "0.2rem", whiteSpace: "nowrap" }}>
-              {Math.round(targetCarbs)} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>g</span>
+              {targetCarbs != null ? <>{Math.round(targetCarbs)} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>g</span></> : "—"}
             </div>
           </div>
 
@@ -325,7 +325,7 @@ export default function PlanStatusAndReviewSection({ targetCalories, targetProte
           <div style={{ textAlign: "center", padding: "0.75rem 0.5rem", background: "var(--ns-surface-alt)", borderRadius: "8px", border: "1px solid var(--border-color)", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", minHeight: "72px" }}>
             <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.02em", whiteSpace: "nowrap" }}>Fats</div>
             <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--primary)", marginTop: "0.2rem", whiteSpace: "nowrap" }}>
-              {Math.round(targetFat)} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>g</span>
+              {targetFat != null ? <>{Math.round(targetFat)} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>g</span></> : "—"}
             </div>
           </div>
 
@@ -333,7 +333,7 @@ export default function PlanStatusAndReviewSection({ targetCalories, targetProte
           <div style={{ textAlign: "center", padding: "0.75rem 0.5rem", background: "var(--ns-surface-alt)", borderRadius: "8px", border: "1px solid var(--border-color)", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", minHeight: "72px" }}>
             <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.02em", whiteSpace: "nowrap" }}>Fibre</div>
             <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--primary)", marginTop: "0.2rem", whiteSpace: "nowrap" }}>
-              {Math.round(targetFiber)} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>g</span>
+              {targetFiber != null ? <>{Math.round(targetFiber)} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>g</span></> : "—"}
             </div>
           </div>
 
@@ -341,7 +341,7 @@ export default function PlanStatusAndReviewSection({ targetCalories, targetProte
           <div style={{ textAlign: "center", padding: "0.75rem 0.5rem", background: "var(--ns-surface-alt)", borderRadius: "8px", border: "1px solid var(--border-color)", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", minHeight: "72px" }}>
             <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.02em", whiteSpace: "nowrap" }}>Water</div>
             <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--primary)", marginTop: "0.2rem", whiteSpace: "nowrap" }}>
-              {Math.round(targetWaterMl / 1000 * 10) / 10} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>L</span>
+              {targetWaterMl != null ? <>{Math.round(targetWaterMl / 1000 * 10) / 10} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>L</span></> : "—"}
             </div>
           </div>
 
@@ -349,7 +349,7 @@ export default function PlanStatusAndReviewSection({ targetCalories, targetProte
           <div style={{ textAlign: "center", padding: "0.75rem 0.5rem", background: "var(--ns-surface-alt)", borderRadius: "8px", border: "1px solid var(--border-color)", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", minHeight: "72px" }}>
             <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.02em", whiteSpace: "nowrap" }}>Iron</div>
             <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--primary)", marginTop: "0.2rem", whiteSpace: "nowrap" }}>
-              {nutritionReqs?.iron ?? 19} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>mg</span>
+              {nutritionReqs?.iron != null ? <>{nutritionReqs.iron} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>mg</span></> : "—"}
             </div>
           </div>
 
@@ -357,7 +357,7 @@ export default function PlanStatusAndReviewSection({ targetCalories, targetProte
           <div style={{ textAlign: "center", padding: "0.75rem 0.5rem", background: "var(--ns-surface-alt)", borderRadius: "8px", border: "1px solid var(--border-color)", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", minHeight: "72px" }}>
             <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.02em", whiteSpace: "nowrap" }}>Calcium</div>
             <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--primary)", marginTop: "0.2rem", whiteSpace: "nowrap" }}>
-              {nutritionReqs?.calcium ?? 1000} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>mg</span>
+              {nutritionReqs?.calcium != null ? <>{nutritionReqs.calcium} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>mg</span></> : "—"}
             </div>
           </div>
 
@@ -365,7 +365,7 @@ export default function PlanStatusAndReviewSection({ targetCalories, targetProte
           <div style={{ textAlign: "center", padding: "0.75rem 0.5rem", background: "var(--ns-surface-alt)", borderRadius: "8px", border: "1px solid var(--border-color)", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", minHeight: "72px" }}>
             <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.02em", whiteSpace: "nowrap" }}>Vitamin B12</div>
             <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--primary)", marginTop: "0.2rem", whiteSpace: "nowrap" }}>
-              {nutritionReqs?.vitaminB12 ?? 2.5} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>mcg</span>
+              {nutritionReqs?.vitaminB12 != null ? <>{nutritionReqs.vitaminB12} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>mcg</span></> : "—"}
             </div>
           </div>
 
@@ -373,7 +373,7 @@ export default function PlanStatusAndReviewSection({ targetCalories, targetProte
           <div style={{ textAlign: "center", padding: "0.75rem 0.5rem", background: "var(--ns-surface-alt)", borderRadius: "8px", border: "1px solid var(--border-color)", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", minHeight: "72px" }}>
             <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.02em", whiteSpace: "nowrap" }}>Vitamin D</div>
             <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--primary)", marginTop: "0.2rem", whiteSpace: "nowrap" }}>
-              {nutritionReqs?.vitaminD ?? 15} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>mcg</span>
+              {nutritionReqs?.vitaminD != null ? <>{nutritionReqs.vitaminD} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>mcg</span></> : "—"}
             </div>
           </div>
 
@@ -381,7 +381,7 @@ export default function PlanStatusAndReviewSection({ targetCalories, targetProte
           <div style={{ textAlign: "center", padding: "0.75rem 0.5rem", background: "var(--ns-surface-alt)", borderRadius: "8px", border: "1px solid var(--border-color)", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", minHeight: "72px" }}>
             <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.02em", whiteSpace: "nowrap" }}>Zinc</div>
             <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--primary)", marginTop: "0.2rem", whiteSpace: "nowrap" }}>
-              {nutritionReqs?.zinc ?? 17} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>mg</span>
+              {nutritionReqs?.zinc != null ? <>{nutritionReqs.zinc} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>mg</span></> : "—"}
             </div>
           </div>
 
@@ -389,7 +389,7 @@ export default function PlanStatusAndReviewSection({ targetCalories, targetProte
           <div style={{ textAlign: "center", padding: "0.75rem 0.5rem", background: "var(--ns-surface-alt)", borderRadius: "8px", border: "1px solid var(--border-color)", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", minHeight: "72px" }}>
             <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.02em", whiteSpace: "nowrap" }}>Sodium Limit</div>
             <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--primary)", marginTop: "0.2rem", whiteSpace: "nowrap" }}>
-              ≤ {nutritionReqs?.sodium ?? 2000} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>mg</span>
+              {nutritionReqs?.sodium != null ? <>≤ {nutritionReqs.sodium} <span style={{ fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>mg</span></> : "—"}
             </div>
           </div>
         </div>

@@ -111,7 +111,8 @@ public class AuthController {
     public ApiResponse<Map<String, Object>> disable2fa(@RequestBody(required = false) Map<String, String> body) {
         return ApiResponse.success(authService.disable2fa(
             securityUtils.getCurrentUserId(),
-            body != null ? body.get("code") : null
+            body != null ? body.get("code") : null,
+            body != null ? body.get("password") : null
         ));
     }
 }

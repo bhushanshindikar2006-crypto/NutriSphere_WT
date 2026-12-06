@@ -161,90 +161,100 @@ export default function PlanCalendarAndSummarySection({ handlePrevMonth, handleN
                 {/* Calories */}
                 <tr style={{ borderBottom: "1px solid var(--ns-border-subtle)" }}>
                   <td style={{ padding: "0.55rem 0.75rem", fontWeight: 700, color: "var(--text-main)" }}>Calories</td>
-                  <td style={{ padding: "0.55rem 0.75rem", color: "var(--primary)", fontWeight: 600 }}>{Math.round(targetCalories)} kcal</td>
+                  <td style={{ padding: "0.55rem 0.75rem", color: "var(--primary)", fontWeight: 600 }}>{targetCalories != null ? `${Math.round(targetCalories)} kcal` : "Not set"}</td>
                   <td style={{ padding: "0.55rem 0.75rem", fontWeight: 700, color: "var(--primary)" }}>{dateMeals.length > 0 ? `${plannedNutrition.calories} kcal` : "—"}</td>
                   <td style={{ padding: "0.55rem 0.75rem", fontWeight: 800, color: "var(--primary)" }}>{actualNutrition.calories} kcal</td>
                   <td style={{ padding: "0.55rem 0.75rem" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                      <div style={{ flex: 1, height: "6px", background: "#e2e8f0", borderRadius: "3px", overflow: "hidden" }}>
-                        <div style={{ height: "100%", width: `${Math.min(100, Math.round((actualNutrition.calories / (targetCalories || 2000)) * 100))}%`, background: "var(--primary)" }} />
+                    {targetCalories ? (
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                        <div style={{ flex: 1, height: "6px", background: "#e2e8f0", borderRadius: "3px", overflow: "hidden" }}>
+                          <div style={{ height: "100%", width: `${Math.min(100, Math.round((actualNutrition.calories / targetCalories) * 100))}%`, background: "var(--primary)" }} />
+                        </div>
+                        <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--primary)", width: "32px" }}>
+                          {Math.round((actualNutrition.calories / targetCalories) * 100)}%
+                        </span>
                       </div>
-                      <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--primary)", width: "32px" }}>
-                        {Math.round((actualNutrition.calories / (targetCalories || 2000)) * 100)}%
-                      </span>
-                    </div>
+                    ) : <span style={{ color: "var(--text-muted)" }}>—</span>}
                   </td>
                 </tr>
 
                 {/* Protein */}
                 <tr style={{ borderBottom: "1px solid var(--ns-border-subtle)" }}>
                   <td style={{ padding: "0.55rem 0.75rem", fontWeight: 700, color: "var(--text-main)" }}>Protein</td>
-                  <td style={{ padding: "0.55rem 0.75rem", color: "var(--primary)", fontWeight: 600 }}>{targetProtein}g</td>
+                  <td style={{ padding: "0.55rem 0.75rem", color: "var(--primary)", fontWeight: 600 }}>{targetProtein != null ? `${targetProtein}g` : "Not set"}</td>
                   <td style={{ padding: "0.55rem 0.75rem", fontWeight: 700, color: "var(--primary)" }}>{dateMeals.length > 0 ? `${plannedNutrition.protein}g` : "—"}</td>
                   <td style={{ padding: "0.55rem 0.75rem", fontWeight: 800, color: "var(--primary)" }}>{actualNutrition.protein}g</td>
                   <td style={{ padding: "0.55rem 0.75rem" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                      <div style={{ flex: 1, height: "6px", background: "#e2e8f0", borderRadius: "3px", overflow: "hidden" }}>
-                        <div style={{ height: "100%", width: `${Math.min(100, Math.round((actualNutrition.protein / (targetProtein || 65)) * 100))}%`, background: "var(--primary)" }} />
+                    {targetProtein ? (
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                        <div style={{ flex: 1, height: "6px", background: "#e2e8f0", borderRadius: "3px", overflow: "hidden" }}>
+                          <div style={{ height: "100%", width: `${Math.min(100, Math.round((actualNutrition.protein / targetProtein) * 100))}%`, background: "var(--primary)" }} />
+                        </div>
+                        <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--primary)", width: "32px" }}>
+                          {Math.round((actualNutrition.protein / targetProtein) * 100)}%
+                        </span>
                       </div>
-                      <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--primary)", width: "32px" }}>
-                        {Math.round((actualNutrition.protein / (targetProtein || 65)) * 100)}%
-                      </span>
-                    </div>
+                    ) : <span style={{ color: "var(--text-muted)" }}>—</span>}
                   </td>
                 </tr>
 
                 {/* Carbs */}
                 <tr style={{ borderBottom: "1px solid var(--ns-border-subtle)" }}>
                   <td style={{ padding: "0.55rem 0.75rem", fontWeight: 700, color: "var(--text-main)" }}>Carbohydrates</td>
-                  <td style={{ padding: "0.55rem 0.75rem", color: "var(--primary)", fontWeight: 600 }}>{targetCarbs}g</td>
+                  <td style={{ padding: "0.55rem 0.75rem", color: "var(--primary)", fontWeight: 600 }}>{targetCarbs != null ? `${targetCarbs}g` : "Not set"}</td>
                   <td style={{ padding: "0.55rem 0.75rem", fontWeight: 700, color: "var(--primary)" }}>{dateMeals.length > 0 ? `${plannedNutrition.carbs}g` : "—"}</td>
                   <td style={{ padding: "0.55rem 0.75rem", fontWeight: 800, color: "var(--primary)" }}>{actualNutrition.carbs}g</td>
                   <td style={{ padding: "0.55rem 0.75rem" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                      <div style={{ flex: 1, height: "6px", background: "#e2e8f0", borderRadius: "3px", overflow: "hidden" }}>
-                        <div style={{ height: "100%", width: `${Math.min(100, Math.round((actualNutrition.carbs / (targetCarbs || 250)) * 100))}%`, background: "var(--primary)" }} />
+                    {targetCarbs ? (
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                        <div style={{ flex: 1, height: "6px", background: "#e2e8f0", borderRadius: "3px", overflow: "hidden" }}>
+                          <div style={{ height: "100%", width: `${Math.min(100, Math.round((actualNutrition.carbs / targetCarbs) * 100))}%`, background: "var(--primary)" }} />
+                        </div>
+                        <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--primary)", width: "32px" }}>
+                          {Math.round((actualNutrition.carbs / targetCarbs) * 100)}%
+                        </span>
                       </div>
-                      <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--primary)", width: "32px" }}>
-                        {Math.round((actualNutrition.carbs / (targetCarbs || 250)) * 100)}%
-                      </span>
-                    </div>
+                    ) : <span style={{ color: "var(--text-muted)" }}>—</span>}
                   </td>
                 </tr>
 
                 {/* Fats */}
                 <tr style={{ borderBottom: "1px solid var(--ns-border-subtle)" }}>
                   <td style={{ padding: "0.55rem 0.75rem", fontWeight: 700, color: "var(--text-main)" }}>Fats</td>
-                  <td style={{ padding: "0.55rem 0.75rem", color: "var(--primary)", fontWeight: 600 }}>{targetFat}g</td>
+                  <td style={{ padding: "0.55rem 0.75rem", color: "var(--primary)", fontWeight: 600 }}>{targetFat != null ? `${targetFat}g` : "Not set"}</td>
                   <td style={{ padding: "0.55rem 0.75rem", fontWeight: 700, color: "var(--primary)" }}>{dateMeals.length > 0 ? `${plannedNutrition.fat}g` : "—"}</td>
                   <td style={{ padding: "0.55rem 0.75rem", fontWeight: 800, color: "var(--primary)" }}>{actualNutrition.fat}g</td>
                   <td style={{ padding: "0.55rem 0.75rem" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                      <div style={{ flex: 1, height: "6px", background: "#e2e8f0", borderRadius: "3px", overflow: "hidden" }}>
-                        <div style={{ height: "100%", width: `${Math.min(100, Math.round((actualNutrition.fat / (targetFat || 55)) * 100))}%`, background: "var(--primary)" }} />
+                    {targetFat ? (
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                        <div style={{ flex: 1, height: "6px", background: "#e2e8f0", borderRadius: "3px", overflow: "hidden" }}>
+                          <div style={{ height: "100%", width: `${Math.min(100, Math.round((actualNutrition.fat / targetFat) * 100))}%`, background: "var(--primary)" }} />
+                        </div>
+                        <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--primary)", width: "32px" }}>
+                          {Math.round((actualNutrition.fat / targetFat) * 100)}%
+                        </span>
                       </div>
-                      <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--primary)", width: "32px" }}>
-                        {Math.round((actualNutrition.fat / (targetFat || 55)) * 100)}%
-                      </span>
-                    </div>
+                    ) : <span style={{ color: "var(--text-muted)" }}>—</span>}
                   </td>
                 </tr>
 
                 {/* Fibre */}
                 <tr>
                   <td style={{ padding: "0.55rem 0.75rem", fontWeight: 700, color: "var(--text-main)" }}>Fibre</td>
-                  <td style={{ padding: "0.55rem 0.75rem", color: "var(--primary)", fontWeight: 600 }}>{targetFiber}g</td>
+                  <td style={{ padding: "0.55rem 0.75rem", color: "var(--primary)", fontWeight: 600 }}>{targetFiber != null ? `${targetFiber}g` : "Not set"}</td>
                   <td style={{ padding: "0.55rem 0.75rem", fontWeight: 700, color: "var(--primary)" }}>{dateMeals.length > 0 ? `${plannedNutrition.fiber}g` : "—"}</td>
                   <td style={{ padding: "0.55rem 0.75rem", fontWeight: 800, color: "var(--primary)" }}>{actualNutrition.fiber}g</td>
                   <td style={{ padding: "0.55rem 0.75rem" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                      <div style={{ flex: 1, height: "6px", background: "#e2e8f0", borderRadius: "3px", overflow: "hidden" }}>
-                        <div style={{ height: "100%", width: `${Math.min(100, Math.round((actualNutrition.fiber / (targetFiber || 30)) * 100))}%`, background: "var(--primary)" }} />
+                    {targetFiber ? (
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                        <div style={{ flex: 1, height: "6px", background: "#e2e8f0", borderRadius: "3px", overflow: "hidden" }}>
+                          <div style={{ height: "100%", width: `${Math.min(100, Math.round((actualNutrition.fiber / targetFiber) * 100))}%`, background: "var(--primary)" }} />
+                        </div>
+                        <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--primary)", width: "32px" }}>
+                          {Math.round((actualNutrition.fiber / targetFiber) * 100)}%
+                        </span>
                       </div>
-                      <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--primary)", width: "32px" }}>
-                        {Math.round((actualNutrition.fiber / (targetFiber || 30)) * 100)}%
-                      </span>
-                    </div>
+                    ) : <span style={{ color: "var(--text-muted)" }}>—</span>}
                   </td>
                 </tr>
               </tbody>

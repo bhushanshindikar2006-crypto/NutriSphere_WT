@@ -26,6 +26,15 @@ public class AdaptiveEngineService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private DietPlanService dietPlanService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DietPlanMealRepository mealRepo;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private MealItemRepository mealItemRepo;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.assignment.DietitianPatientRepository dietitianPatientRepo;
+
     @Transactional
     public List<AdaptiveRecommendation> generateRecommendations(Long patientUserId, Long dietPlanId) {
         if (patientUserId == null) {
@@ -40,48 +49,79 @@ public class AdaptiveEngineService {
         var logs = logRepo.findByPatientUserIdAndLogDateBetweenOrderByLogDateAscLogTimeAsc(
             patientUserId, weekAgo, today);
         var barriers = barrierRepo.findByPatientUserIdAndBarrierDateBetween(
-            patientUserId, weekAgo, today);
+            patientUserId, weekAgo, today).stream().filter(b -> !b.isResolved()).toList();
 
         List<AdaptiveRecommendation> generated = new ArrayList<>();
 
-        // Protein is evaluated as daily totals, then averaged across the 7-day window.
+        // Evaluate protein strictly over days with recorded food/meal intake (never average unlogged days as 0g)
         if (plan != null && plan.getTargetProteinG() != null && plan.getTargetProteinG() > 0) {
-            Map<LocalDate, Double> dailyProtein = new HashMap<>();
-            for (int i = 0; i < 7; i++) {
-                dailyProtein.put(today.minusDays(i), 0.0);
+            Map<LocalDate, Double> dailyProtein = new LinkedHashMap<>();
+            Set<Long> completedMealIds = new HashSet<>();
+            if (effectivePlanId != null && mealRepo != null && mealItemRepo != null) {
+                var meals = mealRepo.findByDietPlanIdAndPlanDateBetweenOrderByPlanDateAscSortOrderAsc(
+                    effectivePlanId, weekAgo, today);
+                List<Long> eatenIds = new ArrayList<>();
+                Map<Long, LocalDate> mealDateMap = new HashMap<>();
+                for (var m : meals) {
+                    String st = m.getTrackingStatus() != null ? m.getTrackingStatus().toUpperCase(Locale.ROOT) : "";
+                    boolean eaten = ("COMPLETED".equals(st) || m.isEaten()) && !"REPLACED".equals(st) && !"SKIPPED".equals(st);
+                    if (eaten && m.getId() != null) {
+                        completedMealIds.add(m.getId());
+                        eatenIds.add(m.getId());
+                        if (m.getPlanDate() != null) mealDateMap.put(m.getId(), m.getPlanDate());
+                    }
+                }
+                if (!eatenIds.isEmpty()) {
+                    for (var it : mealItemRepo.findByDietPlanMealIdIn(eatenIds)) {
+                        LocalDate mDate = mealDateMap.getOrDefault(it.getDietPlanMeal().getId(), today);
+                        dailyProtein.merge(mDate, it.getProteinG() != null ? it.getProteinG() : 0.0, Double::sum);
+                    }
+                }
             }
-            logs.forEach(l -> dailyProtein.computeIfPresent(l.getLogDate(),
-                (d, value) -> value + (l.getProteinG() != null ? l.getProteinG() : 0.0)));
-            double avgProtein = dailyProtein.values().stream().mapToDouble(Double::doubleValue).average().orElse(0.0);
+            for (var fl : logs) {
+                if (fl.getDietPlanMealId() != null && completedMealIds.contains(fl.getDietPlanMealId())) {
+                    continue;
+                }
+                LocalDate d = fl.getLogDate() != null ? fl.getLogDate() : today;
+                dailyProtein.merge(d, fl.getProteinG() != null ? fl.getProteinG() : 0.0, Double::sum);
+            }
 
-            if (avgProtein < plan.getTargetProteinG() * 0.7) {
-                addIfNotPending(generated, createRecommendation(patientUserId, effectivePlanId, "PROTEIN_DEFICIT",
-                    "Low Protein Intake Detected",
-                    "Average daily protein intake (" + String.format("%.1f", avgProtein) + "g) is below 70% of the approved target (" +
-                        plan.getTargetProteinG() + "g). Consider a dietitian-reviewed adjustment.",
-                    "Low protein intake over 7 days",
-                    "Review protein distribution and add appropriate protein sources",
-                    "HIGH"));
+            if (!dailyProtein.isEmpty()) {
+                double avgProtein = dailyProtein.values().stream().mapToDouble(Double::doubleValue).average().orElse(0.0);
+                if (avgProtein < plan.getTargetProteinG() * 0.7) {
+                    addIfNotPending(generated, createRecommendation(patientUserId, effectivePlanId, "PROTEIN_DEFICIT",
+                        "Low Protein Intake Detected",
+                        "Average daily protein intake (" + String.format("%.1f", avgProtein) + "g over " + dailyProtein.size()
+                            + " logged day(s)) is below 70% of the approved target (" + plan.getTargetProteinG() + "g). Consider a dietitian-reviewed adjustment.",
+                        "Low protein intake over logged days in 7-day window",
+                        "Review protein distribution and add appropriate protein sources",
+                        "HIGH"));
+                }
             }
         }
 
-        // Hydration uses the approved plan target when available; no fabricated universal target.
-        double avgWater = 0.0;
+        // Evaluate hydration only across days where water intake was actually logged (never treat missing days as 0ml)
+        int waterLoggedDays = 0;
+        double sumWater = 0.0;
         for (int i = 0; i < 7; i++) {
             Double amount = waterRepo.sumAmountForDate(patientUserId, today.minusDays(i));
-            avgWater += amount != null ? amount : 0.0;
+            if (amount != null && amount > 0) {
+                sumWater += amount;
+                waterLoggedDays++;
+            }
         }
-        avgWater /= 7.0;
-
-        double targetWater = plan != null && plan.getTargetWaterMl() != null ? plan.getTargetWaterMl() : 0.0; // 0 = no plan target; only the clinical floor applies
-        if ((targetWater > 0 && avgWater < targetWater * 0.8) || (avgWater < 1500.0)) {
-            addIfNotPending(generated, createRecommendation(patientUserId, effectivePlanId, "LOW_HYDRATION",
-                "Low Hydration Pattern",
-                "Average water intake of " + String.format("%.0f", avgWater) +
-                    "ml/day is below clinical hydration threshold (" + String.format("%.0f", targetWater > 0 ? Math.min(targetWater * 0.8, 1500.0) : 1500.0) + "ml/day).",
-                "Consistently low water intake over 7-day period",
-                "Use hydration reminders and distribute fluids across the day within the approved plan",
-                "MEDIUM"));
+        if (waterLoggedDays > 0) {
+            double avgWater = sumWater / waterLoggedDays;
+            double targetWater = plan != null && plan.getTargetWaterMl() != null ? plan.getTargetWaterMl() : 0.0;
+            if ((targetWater > 0 && avgWater < targetWater * 0.8) || (avgWater < 1500.0)) {
+                addIfNotPending(generated, createRecommendation(patientUserId, effectivePlanId, "LOW_HYDRATION",
+                    "Low Hydration Pattern",
+                    "Average water intake of " + String.format("%.0f", avgWater) +
+                        "ml/day is below clinical hydration threshold (" + String.format("%.0f", targetWater > 0 ? Math.min(targetWater * 0.8, 1500.0) : 1500.0) + "ml/day).",
+                    "Consistently low water intake over logged days",
+                    "Use hydration reminders and distribute fluids across the day within the approved plan",
+                    "MEDIUM"));
+            }
         }
 
         // Frequent barriers.
@@ -156,6 +196,26 @@ public class AdaptiveEngineService {
         return repo.findByPatientUserIdOrderByCreatedAtDesc(patientUserId);
     }
 
+    public List<AdaptiveRecommendation> getPendingForDietitianCohort(Long dietitianUserId) {
+        if (dietitianPatientRepo == null || dietitianUserId == null) {
+            return Collections.emptyList();
+        }
+        List<Long> patientIds = dietitianPatientRepo.findByDietitianUserIdAndActiveTrue(dietitianUserId)
+            .stream().map(com.nutrisphere.assignment.DietitianPatient::getPatientUserId).toList();
+        if (patientIds.isEmpty()) return Collections.emptyList();
+        List<AdaptiveRecommendation> pending = new ArrayList<>();
+        for (Long pid : patientIds) {
+            repo.findByPatientUserIdAndStatus(pid, AdaptiveRecommendationStatus.PENDING_REVIEW)
+                .forEach(pending::add);
+        }
+        pending.sort(Comparator.comparing(AdaptiveRecommendation::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())));
+        return pending;
+    }
+
+    public List<AdaptiveRecommendation> getAllPending() {
+        return repo.findByStatusOrderByCreatedAtDesc(AdaptiveRecommendationStatus.PENDING_REVIEW);
+    }
+
     @Transactional
     public AdaptiveRecommendation reviewRecommendation(Long recId, Long dietitianUserId, boolean approved, String notes) {
         AdaptiveRecommendation rec = repo.findById(recId)
@@ -173,8 +233,8 @@ public class AdaptiveEngineService {
     public AdaptiveRecommendation implementRecommendation(Long recId, Long dietitianUserId, String customAdjustmentNotes) {
         AdaptiveRecommendation rec = repo.findById(recId)
             .orElseThrow(() -> new ResourceNotFoundException("Recommendation", recId));
-        if (rec.getStatus() == AdaptiveRecommendationStatus.REJECTED) {
-            throw new BadRequestException("Cannot implement a rejected recommendation.");
+        if (rec.getStatus() != AdaptiveRecommendationStatus.APPROVED) {
+            throw new BadRequestException("Recommendation must be explicitly approved before implementation (current status: " + rec.getStatus() + ").");
         }
         if (dietPlanService != null) {
             DietPlan basePlan = rec.getDietPlanId() != null

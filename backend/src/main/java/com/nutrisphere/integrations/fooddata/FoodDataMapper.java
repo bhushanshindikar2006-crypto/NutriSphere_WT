@@ -16,26 +16,31 @@ public class FoodDataMapper {
         String brandName = (String) food.getOrDefault("brandName", food.getOrDefault("brandOwner", "USDA FoodData"));
         String fdcId = String.valueOf(food.getOrDefault("fdcId", ""));
 
-        Double calories = 0.0;
-        Double protein = 0.0;
-        Double carbs = 0.0;
-        Double fat = 0.0;
-        Double fiber = 0.0;
-        Double sugar = 0.0;
-        Double sodium = 0.0;
+        Double calories = null;
+        Double protein = null;
+        Double carbs = null;
+        Double fat = null;
+        Double fiber = null;
+        Double sugar = null;
+        Double sodium = null;
+        Double iron = null;
+        Double calcium = null;
+        Double vitaminB12 = null;
+        Double vitaminD = null;
+        Double zinc = null;
 
         Object nutrientsObj = food.get("foodNutrients");
         if (nutrientsObj instanceof List<?> nutrients) {
             for (Object n : nutrients) {
                 if (n instanceof Map<?, ?> nutrientMap) {
                     String nutrientName = String.valueOf(nutrientMap.get("nutrientName")).toLowerCase();
-                    Double value = 0.0;
+                    Object unitRaw = nutrientMap.get("unitName");
+                    String unitName = (unitRaw != null ? String.valueOf(unitRaw) : "").toLowerCase();
                     Object valObj = nutrientMap.get("value");
-                    if (valObj instanceof Number num) {
-                        value = num.doubleValue();
-                    }
+                    if (!(valObj instanceof Number num)) continue;
+                    double value = num.doubleValue();
 
-                    if (nutrientName.contains("energy") || nutrientName.contains("calorie")) {
+                    if (nutrientName.contains("energy") && ("kcal".equals(unitName) || calories == null)) {
                         calories = value;
                     } else if (nutrientName.contains("protein")) {
                         protein = value;
@@ -49,6 +54,16 @@ public class FoodDataMapper {
                         sugar = value;
                     } else if (nutrientName.contains("sodium")) {
                         sodium = value;
+                    } else if (nutrientName.contains("iron")) {
+                        iron = value;
+                    } else if (nutrientName.contains("calcium")) {
+                        calcium = value;
+                    } else if (nutrientName.contains("b-12") || nutrientName.contains("b12") || nutrientName.contains("cobalamin")) {
+                        vitaminB12 = value;
+                    } else if (nutrientName.contains("vitamin d") && (unitName.contains("ug") || unitName.contains("mcg"))) {
+                        vitaminD = value;
+                    } else if (nutrientName.contains("zinc")) {
+                        zinc = value;
                     }
                 }
             }
@@ -67,7 +82,13 @@ public class FoodDataMapper {
                 .fiberG(fiber)
                 .sugarG(sugar)
                 .sodiumMg(sodium)
+                .ironMg(iron)
+                .calciumMg(calcium)
+                .vitaminB12Mcg(vitaminB12)
+                .vitaminDMcg(vitaminD)
+                .zincMg(zinc)
                 .source("USDA")
+                .sourceVersion("USDA-FDC-v1")
                 .externalId(fdcId)
                 .active(true)
                 .build();

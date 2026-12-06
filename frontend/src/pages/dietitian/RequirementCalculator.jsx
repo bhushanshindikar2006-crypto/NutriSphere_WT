@@ -10,8 +10,10 @@ export default function RequirementCalculator() {
   const [age, setAge] = useState(32);
   const [gender, setGender] = useState("MALE");
   const [activityLevel, setActivityLevel] = useState(1.55); // Moderate
-  const [goal, setGoal] = useState("FAT_LOSS"); // FAT_LOSS (-20%), MAINTENANCE (0%), MUSCLE_GAIN (+10%)
-  const [proteinRatio, setProteinRatio] = useState(2.0); // 2.0g per kg
+  const [goal, setGoal] = useState("FAT_LOSS"); // FAT_LOSS, MAINTENANCE, MUSCLE_GAIN
+  const [proteinRatio, setProteinRatio] = useState(2.0); // g per kg
+  const [serverCalc, setServerCalc] = useState(null);
+  const [calculating, setCalculating] = useState(false);
 
   useEffect(() => {
     api
@@ -26,26 +28,69 @@ export default function RequirementCalculator() {
       .catch(() => setPatients([]));
   }, []);
 
-  // Mifflin-St Jeor Calculation
+  const activityEnum =
+    activityLevel <= 1.25 ? "SEDENTARY" :
+    activityLevel <= 1.45 ? "LIGHTLY_ACTIVE" :
+    activityLevel <= 1.65 ? "MODERATELY_ACTIVE" :
+    activityLevel <= 1.8 ? "VERY_ACTIVE" : "EXTRA_ACTIVE";
+
+  const handleCalculateBlueprint = async (targetPid = selectedPatientId) => {
+    setCalculating(true);
+    setError("");
+    try {
+      const res = await api.post("/nutrition/requirements/calculate", {
+        weightKg: Number(weightKg) || 70,
+        heightCm: Number(heightCm) || 170,
+        ageYears: Number(age) || 30,
+        gender,
+        activityLevel: activityEnum,
+        goal,
+        formula: "MIFFLIN_ST_JEOR",
+        patientUserId: targetPid ? Number(targetPid) : null,
+      });
+      setServerCalc(res.data?.data || res.data || null);
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to calculate ICMR-NIN requirements.");
+    } finally {
+      setCalculating(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!selectedPatientId) return;
+    const p = patients.find((pt) => String(pt.patientUserId || pt.userId || pt.id) === String(selectedPatientId));
+    if (p) {
+      if (p.weightKg) setWeightKg(p.weightKg);
+      if (p.heightCm) setHeightCm(p.heightCm);
+      if (p.ageYears) setAge(p.ageYears);
+      if (p.gender) setGender(p.gender);
+    }
+  }, [selectedPatientId, patients]);
+
+  // Live preview fallback while clinician adjusts sliders before clicking Calculate Blueprint
   const bmr =
-    gender === "MALE"
+    serverCalc?.bmr ??
+    (gender === "MALE"
       ? 10 * weightKg + 6.25 * heightCm - 5 * age + 5
-      : 10 * weightKg + 6.25 * heightCm - 5 * age - 161;
+      : gender === "FEMALE"
+        ? 10 * weightKg + 6.25 * heightCm - 5 * age - 161
+        : 10 * weightKg + 6.25 * heightCm - 5 * age - 78);
 
-  const tdee = bmr * activityLevel;
+  const tdee = serverCalc?.tdee ?? bmr * activityLevel;
 
-  let targetCalories = tdee;
-  if (goal === "FAT_LOSS") targetCalories = tdee * 0.8;
-  if (goal === "AGGRESSIVE_LOSS") targetCalories = tdee * 0.75;
-  if (goal === "MUSCLE_GAIN") targetCalories = tdee * 1.1;
+  let localTargetCalories = tdee;
+  if (goal === "FAT_LOSS") localTargetCalories = tdee * 0.8;
+  if (goal === "AGGRESSIVE_LOSS") localTargetCalories = tdee * 0.75;
+  if (goal === "MUSCLE_GAIN") localTargetCalories = tdee * 1.1;
 
-  const targetProteinG = Math.round(weightKg * proteinRatio);
+  const targetCalories = serverCalc?.caloriesTarget ?? localTargetCalories;
+  const targetProteinG = serverCalc?.proteinGTarget != null ? Math.round(serverCalc.proteinGTarget) : Math.round(weightKg * proteinRatio);
   const proteinKcal = targetProteinG * 4;
-  const targetFatG = Math.round((targetCalories * 0.25) / 9);
+  const targetFatG = serverCalc?.fatGTarget != null ? Math.round(serverCalc.fatGTarget) : Math.round((targetCalories * 0.25) / 9);
   const fatKcal = targetFatG * 9;
   const remainingKcal = Math.max(0, targetCalories - (proteinKcal + fatKcal));
-  const targetCarbsG = Math.round(remainingKcal / 4);
-  const waterTargetMl = Math.round(weightKg * 35); // 35ml / kg
+  const targetCarbsG = serverCalc?.carbsGTarget != null ? Math.round(serverCalc.carbsGTarget) : Math.round(remainingKcal / 4);
+  const waterTargetMl = serverCalc?.waterMlTarget != null ? Math.round(serverCalc.waterMlTarget) : Math.round(weightKg * 35);
 
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -66,8 +111,14 @@ export default function RequirementCalculator() {
         proteinGTarget: targetProteinG,
         carbsGTarget: targetCarbsG,
         fatGTarget: targetFatG,
+        fiberGTarget: serverCalc?.fiberGTarget ?? null,
         waterMlTarget: waterTargetMl,
-        notes: `Mifflin-St Jeor calculation (BMR: ${Math.round(bmr)} kcal, TDEE: ${Math.round(tdee)} kcal, Goal: ${goal})`,
+        bmr: Math.round(bmr),
+        tdee: Math.round(tdee),
+        referenceVersion: serverCalc?.referenceVersion ?? null,
+        referenceRowId: serverCalc?.referenceRowId ?? null,
+        calculationMethod: serverCalc?.calculationMethod ?? "MIFFLIN_ST_JEOR",
+        notes: serverCalc?.clinicalRationale || `Mifflin-St Jeor calculation (BMR: ${Math.round(bmr)} kcal, TDEE: ${Math.round(tdee)} kcal, Goal: ${goal})`,
       });
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
@@ -163,11 +214,12 @@ export default function RequirementCalculator() {
               <select
                 className="input-field"
                 value={gender}
-                onChange={(e) => setGender(e.target.value)}
+                onChange={(e) => { setGender(e.target.value); setServerCalc(null); }}
                 style={{ width: "100%" }}
               >
                 <option value="MALE">Male (+5 kcal)</option>
                 <option value="FEMALE">Female (-161 kcal)</option>
+                <option value="OTHER">Other / Neutral (-78 kcal)</option>
               </select>
             </div>
           </div>
@@ -210,10 +262,21 @@ export default function RequirementCalculator() {
               step="0.1"
               className="input-field"
               value={proteinRatio}
-              onChange={(e) => setProteinRatio(Number(e.target.value))}
+              onChange={(e) => { setProteinRatio(Number(e.target.value)); setServerCalc(null); }}
               style={{ width: "100%" }}
             />
           </div>
+
+          <button
+            type="button"
+            onClick={() => handleCalculateBlueprint()}
+            disabled={calculating}
+            className="btn btn-outline"
+            style={{ width: "100%", display: "flex", justifyContent: "center", alignItems: "center", gap: "0.45rem" }}
+          >
+            <Sparkles size={16} />
+            {calculating ? "Running Clinical Blueprint..." : "Calculate ICMR-NIN Clinical Blueprint"}
+          </button>
         </div>
 
         {/* Calculated Results */}
@@ -263,6 +326,25 @@ export default function RequirementCalculator() {
                 <span className="text-muted">Hydration Baseline Target:</span>
                 <strong style={{ color: "#3B82F6" }}>{waterTargetMl} mL/day</strong>
               </div>
+
+              {serverCalc && (
+                <div style={{ background: "var(--ns-surface-alt)", border: "1px solid var(--border-color)", borderRadius: "8px", padding: "0.85rem", fontSize: "0.8rem", display: "grid", gap: "0.45rem" }}>
+                  <div style={{ fontWeight: 700 }}>
+                    Reference: {serverCalc.referenceVersion || "ICMR-NIN 2020"} {serverCalc.referenceRowId ? `(${serverCalc.referenceRowId})` : ""}
+                  </div>
+                  {serverCalc.clinicalRationale && <div className="text-muted">{serverCalc.clinicalRationale}</div>}
+                  {Array.isArray(serverCalc.clinicalAssumptions) && serverCalc.clinicalAssumptions.length > 0 && (
+                    <ul style={{ margin: 0, paddingLeft: "1.1rem", color: "var(--text-muted)" }}>
+                      {serverCalc.clinicalAssumptions.map((a, idx) => <li key={idx}>{a}</li>)}
+                    </ul>
+                  )}
+                  {Array.isArray(serverCalc.dataGaps) && serverCalc.dataGaps.length > 0 && (
+                    <div style={{ color: "#b45309", fontWeight: 600 }}>
+                      Data Gaps: {serverCalc.dataGaps.join(" • ")}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

@@ -12,9 +12,13 @@ public interface DailyMealReviewRepository extends JpaRepository<DailyMealReview
 
     Optional<DailyMealReview> findByPatientUserIdAndPlanDate(Long patientUserId, LocalDate planDate);
 
+    Optional<DailyMealReview> findByPatientUserIdAndDietPlanIdAndPlanDate(Long patientUserId, Long dietPlanId, LocalDate planDate);
+
     List<DailyMealReview> findByPatientUserIdOrderByPlanDateDesc(Long patientUserId);
 
     List<DailyMealReview> findByPatientUserIdAndPlanDateBetween(Long patientUserId, LocalDate startDate, LocalDate endDate);
+
+    List<DailyMealReview> findByPatientUserIdAndDietPlanIdAndPlanDateBetween(Long patientUserId, Long dietPlanId, LocalDate startDate, LocalDate endDate);
 
     List<DailyMealReview> findByDietPlanId(Long dietPlanId);
 }

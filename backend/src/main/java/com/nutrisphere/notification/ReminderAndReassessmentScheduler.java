@@ -52,11 +52,14 @@ public class ReminderAndReassessmentScheduler {
     private final NotificationService notificationService;
     private final EmailService emailService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private NotificationRepository notificationRepo;
+
     /**
      * Runs at 08:00, 13:00, 19:00 IST to remind active patients about meal logging & hydration.
      */
     @Scheduled(cron = "0 0 8,13,19 * * *", zone = "Asia/Kolkata")
-    @Transactional(readOnly = true)
+    @Transactional
     public int runMealAndHydrationReminders() {
         if (!"true".equalsIgnoreCase(getConfigValue("reminders.meal_time_enabled", "true"))) {
             return 0;
@@ -65,17 +68,24 @@ public class ReminderAndReassessmentScheduler {
         LocalDate today = LocalDate.now();
         int sentCount = 0;
 
-        for (PatientProfile profile : patientRepo.findAll()) {
+        for (PatientProfile profile : patientRepo.findByUserStatusAndUserAnonymizedFalse(Status.ACTIVE)) {
             User user = profile.getUser();
             if (user == null || user.getStatus() != Status.ACTIVE || user.isAnonymized()) continue;
 
             Double waterMl = waterLogRepo.sumAmountForDate(user.getId(), today);
             List<FoodLog> todayFoods = foodLogRepo.findByPatientUserIdAndLogDateOrderByLogTime(user.getId(), today);
+            long eatenPlanMeals = 0;
+            List<DietPlan> approvedPlans = dietPlanRepo.findByPatientUserIdAndStatusOrderByCreatedAtDesc(user.getId(), DietPlanStatus.APPROVED);
+            if (!approvedPlans.isEmpty()) {
+                eatenPlanMeals = dietPlanMealRepo.findByDietPlanIdAndPlanDateOrderBySortOrder(approvedPlans.get(0).getId(), today)
+                    .stream().filter(DietPlanMeal::isEaten).count();
+            }
 
-            if (todayFoods.isEmpty() || (waterMl != null && waterMl < waterGoal * 0.5)) {
+            long totalTrackedToday = todayFoods.size() + eatenPlanMeals;
+            if (totalTrackedToday == 0 || (waterMl != null && waterMl < waterGoal * 0.5)) {
                 String msg = String.format(Locale.US,
-                    "Reminder: Please log today's meals (%d logged so far) and hydration (%.0f / %.0f ml).",
-                    todayFoods.size(), waterMl != null ? waterMl : 0.0, waterGoal);
+                    "Reminder: Please log today's meals (%d tracked so far) and hydration (%.0f / %.0f ml).",
+                    totalTrackedToday, waterMl != null ? waterMl : 0.0, waterGoal);
                 notificationService.send(user.getId(), NotificationType.FOOD_LOG_REMINDER,
                     "Daily Meal & Hydration Check-In", msg, "REMINDER", null);
 
@@ -98,13 +108,13 @@ public class ReminderAndReassessmentScheduler {
      * Weekly progress report sent every Monday at 09:00 IST to both patient and assigned dietitian.
      */
     @Scheduled(cron = "0 0 9 * * MON", zone = "Asia/Kolkata")
-    @Transactional(readOnly = true)
+    @Transactional
     public int runWeeklyProgressReports() {
         LocalDate end = LocalDate.now().minusDays(1);
         LocalDate start = end.minusDays(6);
         int sentCount = 0;
 
-        for (PatientProfile profile : patientRepo.findAll()) {
+        for (PatientProfile profile : patientRepo.findByUserStatusAndUserAnonymizedFalse(Status.ACTIVE)) {
             User user = profile.getUser();
             if (user == null || user.getStatus() != Status.ACTIVE || user.isAnonymized()) continue;
 
@@ -112,7 +122,14 @@ public class ReminderAndReassessmentScheduler {
                 user.getId(), start, end);
             Double weekWater = waterLogRepo.sumAmountBetweenDates(user.getId(), start, end);
             double totalCals = logs.stream().mapToDouble(f -> f.getCalories() != null ? f.getCalories() : 0.0).sum();
-            long loggedDays = logs.stream().map(FoodLog::getLogDate).filter(Objects::nonNull).distinct().count();
+            Set<LocalDate> activeDates = logs.stream().map(FoodLog::getLogDate).filter(Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+            List<DietPlan> approved = dietPlanRepo.findByPatientUserIdAndStatusOrderByCreatedAtDesc(user.getId(), DietPlanStatus.APPROVED);
+            if (!approved.isEmpty()) {
+                dietPlanMealRepo.findByDietPlanIdAndPlanDateBetweenOrderByPlanDateAscSortOrderAsc(approved.get(0).getId(), start, end)
+                    .stream().filter(DietPlanMeal::isEaten).map(DietPlanMeal::getPlanDate).filter(Objects::nonNull)
+                    .forEach(activeDates::add);
+            }
+            long loggedDays = activeDates.size();
 
             String summary = String.format(Locale.US,
                 "Weekly Summary (%s to %s) for %s: %d active logging days, avg %.0f kcal/active day, %.0f ml hydration total.",
@@ -139,7 +156,7 @@ public class ReminderAndReassessmentScheduler {
      * Reassessment trigger evaluation: checks low adherence, new abnormal confirmed lab reports, and significant weight shift.
      */
     @Scheduled(cron = "0 30 * * * *", zone = "Asia/Kolkata")
-    @Transactional(readOnly = true)
+    @Transactional
     public int runReassessmentTriggers() {
         double adherenceThreshold = parseDoubleConfig("reassessment.low_adherence_threshold_pct", 60.0);
         double weightPctThreshold = parseDoubleConfig("reassessment.weight_change_pct_threshold", 3.0);
@@ -147,9 +164,15 @@ public class ReminderAndReassessmentScheduler {
         LocalDate weekAgo = today.minusDays(6);
         int triggersFired = 0;
 
-        for (PatientProfile profile : patientRepo.findAll()) {
+        for (PatientProfile profile : patientRepo.findByUserStatusAndUserAnonymizedFalse(Status.ACTIVE)) {
             User user = profile.getUser();
             if (user == null || user.getStatus() != Status.ACTIVE || user.isAnonymized()) continue;
+
+            // Avoid hourly alert spam if an adherence reassessment alert was sent in the past 24 hours
+            if (notificationRepo != null && notificationRepo.existsByUserIdAndTypeAndCreatedAtAfter(
+                    user.getId(), NotificationType.ADHERENCE_ALERT, java.time.LocalDateTime.now().minusHours(24))) {
+                continue;
+            }
 
             List<String> reasons = new ArrayList<>();
 
@@ -159,7 +182,8 @@ public class ReminderAndReassessmentScheduler {
             if (!approved.isEmpty()) {
                 Long planId = approved.get(0).getId();
                 List<DietPlanMeal> scheduledMeals = dietPlanMealRepo
-                    .findByDietPlanIdAndPlanDateBetweenOrderByPlanDateAscSortOrderAsc(planId, weekAgo, today);
+                    .findByDietPlanIdAndPlanDateBetweenOrderByPlanDateAscSortOrderAsc(planId, weekAgo, today)
+                    .stream().filter(m -> m.getPlanDate() == null || !m.getPlanDate().isAfter(today)).toList();
                 if (!scheduledMeals.isEmpty()) {
                     long completed = scheduledMeals.stream().filter(DietPlanMeal::isEaten).count();
                     double pct = (completed * 100.0) / scheduledMeals.size();

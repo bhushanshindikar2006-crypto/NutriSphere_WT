@@ -9,6 +9,7 @@ const AdminAuditLogs = lazy(() => import("../pages/admin/AdminAuditLogs"));
 const AdminSystemHealth = lazy(() => import("../pages/admin/AdminSystemHealth"));
 const AdminConfig = lazy(() => import("../pages/admin/AdminConfig"));
 const FoodDatabase = lazy(() => import("../pages/dietitian/FoodDatabase"));
+const Notifications = lazy(() => import("../pages/common/Notifications"));
 
 export default function AdminRoutes() {
   return (
@@ -21,6 +22,7 @@ export default function AdminRoutes() {
         <Route path="/food-database" element={<FoodDatabase />} />
         <Route path="/system-health" element={<AdminSystemHealth />} />
         <Route path="/config" element={<AdminConfig />} />
+        <Route path="/notifications" element={<Notifications />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Routes>
     </Suspense>

@@ -8,12 +8,22 @@ export default function AdminAuditLogs() {
   const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [actionFilter, setActionFilter] = useState("");
+  const [entityTypeFilter, setEntityTypeFilter] = useState("");
+  const [userIdFilter, setUserIdFilter] = useState("");
 
-  const fetchLogs = async (p = page) => {
+  const fetchLogs = async (p = page, overrides = null) => {
     setLoading(true);
     setError("");
+    const act = overrides ? overrides.action : actionFilter;
+    const ent = overrides ? overrides.entityType : entityTypeFilter;
+    const uid = overrides ? overrides.userId : userIdFilter;
     try {
-      const res = await api.get(`/admin/audit-logs?page=${p}&size=25`);
+      const params = new URLSearchParams({ page: String(p), size: "25" });
+      if (act.trim()) params.set("action", act.trim());
+      if (ent.trim()) params.set("entityType", ent.trim());
+      if (uid.trim()) params.set("userId", uid.trim());
+      const res = await api.get(`/admin/audit-logs?${params.toString()}`);
       const data = res.data?.data;
       setLogs(data?.content || []);
       setTotalPages(data?.totalPages || 0);
@@ -49,6 +59,59 @@ export default function AdminAuditLogs() {
       </div>
 
       {error && <div className="ns-alert ns-alert-danger">{error}</div>}
+
+      <div className="ns-card" style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "flex-end" }}>
+        <div>
+          <label className="form-label" htmlFor="audit-action-filter">Action</label>
+          <input
+            id="audit-action-filter"
+            type="text"
+            className="input-field"
+            placeholder="e.g. LOGIN_SUCCESS"
+            value={actionFilter}
+            onChange={(e) => setActionFilter(e.target.value)}
+          />
+        </div>
+        <div>
+          <label className="form-label" htmlFor="audit-entity-filter">Entity Type</label>
+          <input
+            id="audit-entity-filter"
+            type="text"
+            className="input-field"
+            placeholder="e.g. USER, DIET_PLAN"
+            value={entityTypeFilter}
+            onChange={(e) => setEntityTypeFilter(e.target.value)}
+          />
+        </div>
+        <div>
+          <label className="form-label" htmlFor="audit-user-filter">User ID</label>
+          <input
+            id="audit-user-filter"
+            type="number"
+            className="input-field"
+            placeholder="e.g. 5"
+            value={userIdFilter}
+            onChange={(e) => setUserIdFilter(e.target.value)}
+            style={{ width: "120px" }}
+          />
+        </div>
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => { setPage(0); fetchLogs(0); }}>
+          Apply Filters
+        </button>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          onClick={() => {
+            setActionFilter("");
+            setEntityTypeFilter("");
+            setUserIdFilter("");
+            setPage(0);
+            fetchLogs(0, { action: "", entityType: "", userId: "" });
+          }}
+        >
+          Clear
+        </button>
+      </div>
 
       <div className="ns-card" style={{ overflowX: "auto" }}>
         {loading ? (

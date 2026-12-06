@@ -149,7 +149,7 @@ export default function useHealthcareTeam() {
       loadOverview(true); // update unread counters
     } catch (err) {
       console.error("Failed to send message", err);
-      alert(err.response?.data?.message || "Failed to deliver message. Please try again.");
+      setError(err.response?.data?.message || "Failed to deliver message. Please try again.");
     } finally {
       setSendingMessage(false);
     }
@@ -178,7 +178,7 @@ export default function useHealthcareTeam() {
   const handleBookAppointment = async (e) => {
     e.preventDefault();
     if (!bookForm.clinicianUserId || !bookForm.appointmentDate) {
-      alert("Please select a healthcare professional and appointment time.");
+      setError("Please select a healthcare professional and appointment time.");
       return;
     }
 
@@ -204,7 +204,7 @@ export default function useHealthcareTeam() {
       loadOverview(true);
     } catch (err) {
       console.error("Failed to book appointment", err);
-      alert(err.response?.data?.message || "Failed to schedule appointment.");
+      setError(err.response?.data?.message || "Failed to schedule appointment.");
     } finally {
       setSubmittingBook(false);
     }
@@ -213,11 +213,12 @@ export default function useHealthcareTeam() {
   // Handle Cancel Appointment
   const handleCancelAppointment = async () => {
     if (!cancelModalAppt || !cancelReason.trim()) {
-      alert("Please specify a reason for cancellation.");
+      setError("Please specify a reason for cancellation.");
       return;
     }
 
     setCancellingAppt(true);
+    setError("");
     try {
       await careTeamService.cancelAppointment(cancelModalAppt.id, cancelReason.trim());
       setCancelModalAppt(null);
@@ -226,7 +227,7 @@ export default function useHealthcareTeam() {
       loadOverview(true);
     } catch (err) {
       console.error("Failed to cancel appointment", err);
-      alert(err.response?.data?.message || "Failed to cancel appointment.");
+      setError(err.response?.data?.message || "Failed to cancel appointment.");
     } finally {
       setCancellingAppt(false);
     }
@@ -235,11 +236,12 @@ export default function useHealthcareTeam() {
   // Handle Reschedule Appointment
   const handleRescheduleAppointment = async () => {
     if (!rescheduleModalAppt || !rescheduleDate) {
-      alert("Please select a new date and time.");
+      setError("Please select a new date and time.");
       return;
     }
 
     setReschedulingAppt(true);
+    setError("");
     try {
       await careTeamService.rescheduleAppointment(rescheduleModalAppt.id, rescheduleDate, "Patient requested reschedule");
       setRescheduleModalAppt(null);
@@ -248,7 +250,7 @@ export default function useHealthcareTeam() {
       loadOverview(true);
     } catch (err) {
       console.error("Failed to reschedule appointment", err);
-      alert(err.response?.data?.message || "Failed to reschedule appointment.");
+      setError(err.response?.data?.message || "Failed to reschedule appointment.");
     } finally {
       setReschedulingAppt(false);
     }

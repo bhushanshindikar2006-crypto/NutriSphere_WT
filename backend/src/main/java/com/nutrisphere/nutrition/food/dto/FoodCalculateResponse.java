@@ -22,6 +22,11 @@ public class FoodCalculateResponse {
     private Double fiberG;
     private Double sugarG;
     private Double sodiumMg;
+    private Double ironMg;
+    private Double calciumMg;
+    private Double vitaminB12Mcg;
+    private Double vitaminDMcg;
+    private Double zincMg;
     private String servingDescription;
     private String category;
 }

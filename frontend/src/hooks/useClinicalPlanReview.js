@@ -218,15 +218,6 @@ export function useClinicalPlanReview({ patientParamId, directPlanId, initialOpe
           const patId = loadedPlan.patientUserId || Number(patientParamId);
           await loadPatientContext(patId);
           await loadPlanMeta(loadedPlan.id, patId);
-          if (loadedPlan.status === "PENDING_REVIEW" || loadedPlan.status === "SUBMITTED") {
-            try {
-              const reviewRes = await api.post(`/nutrition/diet-plans/${loadedPlan.id}/under-review`);
-              const updated = reviewRes.data?.data || reviewRes.data;
-              if (updated) setActivePlan(updated);
-            } catch (_e) {
-              /* ignore */
-            }
-          }
         } else if (patientParamId) {
           await loadPatientContext(Number(patientParamId));
         }
@@ -327,7 +318,23 @@ export function useClinicalPlanReview({ patientParamId, directPlanId, initialOpe
       setBannerMessage({ text: `Diet Plan #${activePlan.id} has been formally APPROVED and activated for the patient!`, type: "success" });
       loadPlanMeta(activePlan.id, effectivePatientId);
     } catch (err) {
-      alert(err.response?.data?.message || "Failed to approve diet plan.");
+      setBannerMessage({ text: err.response?.data?.message || "Failed to approve diet plan.", type: "error" });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleMarkUnderReview = async () => {
+    if (!activePlan?.id) return;
+    setActionLoading(true);
+    try {
+      const res = await api.post(`/nutrition/diet-plans/${activePlan.id}/under-review`);
+      const updated = res.data?.data || res.data;
+      if (updated) setActivePlan(updated);
+      setBannerMessage({ text: `Plan #${activePlan.id} marked as Under Review.`, type: "info" });
+      loadPlanMeta(activePlan.id, effectivePatientId);
+    } catch (err) {
+      setBannerMessage({ text: err.response?.data?.message || "Failed to mark plan under review.", type: "error" });
     } finally {
       setActionLoading(false);
     }
@@ -335,18 +342,21 @@ export function useClinicalPlanReview({ patientParamId, directPlanId, initialOpe
 
   const handleRequestChanges = async () => {
     if (!activePlan?.id || !changesComments.trim()) {
-      alert("Please enter the specific clinical changes or revisions required.");
+      setBannerMessage({ text: "Please enter the specific clinical changes or revisions required.", type: "error" });
       return;
     }
     setActionLoading(true);
     try {
-      const res = await api.post(`/nutrition/diet-plans/${activePlan.id}/request-changes`, { comments: changesComments.trim() });
+      const res = await api.post(`/nutrition/diet-plans/${activePlan.id}/request-changes`, {
+        action: "REQUEST_CHANGES",
+        comments: changesComments.trim(),
+      });
       setActivePlan(res.data?.data || res.data);
       setChangesModalOpen(false);
       setBannerMessage({ text: "Revision comments transmitted. The patient and care team have been notified.", type: "warning" });
       loadPlanMeta(activePlan.id, effectivePatientId);
     } catch (err) {
-      alert(err.response?.data?.message || "Failed to request changes.");
+      setBannerMessage({ text: err.response?.data?.message || "Failed to request changes.", type: "error" });
     } finally {
       setActionLoading(false);
     }
@@ -354,18 +364,21 @@ export function useClinicalPlanReview({ patientParamId, directPlanId, initialOpe
 
   const handleReject = async () => {
     if (!activePlan?.id || !rejectReason.trim()) {
-      alert("A mandatory clinical reason is required to reject a diet plan.");
+      setBannerMessage({ text: "A mandatory clinical reason is required to reject a diet plan.", type: "error" });
       return;
     }
     setActionLoading(true);
     try {
-      const res = await api.post(`/nutrition/diet-plans/${activePlan.id}/reject`, { reason: rejectReason.trim() });
+      const res = await api.post(`/nutrition/diet-plans/${activePlan.id}/reject`, {
+        action: "REJECT",
+        comments: rejectReason.trim(),
+      });
       setActivePlan(res.data?.data || res.data);
       setRejectModalOpen(false);
       setBannerMessage({ text: `Diet Plan #${activePlan.id} has been REJECTED. Clinical rationale saved.`, type: "error" });
       loadPlanMeta(activePlan.id, effectivePatientId);
     } catch (err) {
-      alert(err.response?.data?.message || "Failed to reject plan.");
+      setBannerMessage({ text: err.response?.data?.message || "Failed to reject plan.", type: "error" });
     } finally {
       setActionLoading(false);
     }
@@ -375,13 +388,16 @@ export function useClinicalPlanReview({ patientParamId, directPlanId, initialOpe
     if (!activePlan?.id || !clinicalNoteText.trim()) return;
     setActionLoading(true);
     try {
-      const res = await api.post(`/nutrition/diet-plans/${activePlan.id}/notes`, { notes: clinicalNoteText.trim() });
+      const res = await api.post(`/nutrition/diet-plans/${activePlan.id}/notes`, {
+        action: "ADD_NOTE",
+        comments: clinicalNoteText.trim(),
+      });
       setActivePlan(res.data?.data || res.data);
       setNotesModalOpen(false);
       setBannerMessage({ text: "Clinical observations recorded successfully.", type: "success" });
       loadPlanMeta(activePlan.id, effectivePatientId);
     } catch (err) {
-      alert(err.response?.data?.message || "Failed to add clinical notes.");
+      setBannerMessage({ text: err.response?.data?.message || "Failed to add clinical notes.", type: "error" });
     } finally {
       setActionLoading(false);
     }
@@ -416,15 +432,12 @@ export function useClinicalPlanReview({ patientParamId, directPlanId, initialOpe
 
   const handleCreateNewVersion = async () => {
     if (!activePlan?.id) return;
-    const confirmCreate = window.confirm(
-      `Create a new plan version (Version ${(activePlan.version || 1) + 1})?\nThis allows you to customize meals while keeping the active plan running until new revisions are approved.`
-    );
-    if (!confirmCreate) return;
     setActionLoading(true);
     try {
-      const res = await api.post(`/nutrition/diet-plans/${activePlan.id}/new-version`, {
-        notes: `Version ${(activePlan.version || 1) + 1} initiated by ${roleLabel} for clinical customization.`,
-      });
+      const reasonText = `Version ${(activePlan.version || 1) + 1} initiated by ${roleLabel} for clinical customization.`;
+      const res = await api.post(
+        `/nutrition/diet-plans/${activePlan.id}/new-version?reason=${encodeURIComponent(reasonText)}`
+      );
       const newPlan = res.data?.data || res.data;
       setActivePlan(newPlan);
       syncEditPlanForm(newPlan);
@@ -464,14 +477,14 @@ export function useClinicalPlanReview({ patientParamId, directPlanId, initialOpe
     if (!activePlan?.id || !editMealModal?.id) return;
     setSavingMealEdit(true);
     try {
-      const res = await api.post(`/nutrition/diet-plans/${activePlan.id}/meals/${editMealModal.id}/ingredients`, {
+      const res = await api.put(`/nutrition/diet-plans/${activePlan.id}/meals/${editMealModal.id}/ingredients`, {
         mealName: editMealForm.mealName,
         scheduledTime: editMealForm.scheduledTime,
         cookingInstructions: editMealForm.cookingInstructions,
         notes: editMealForm.notes,
         items: editMealForm.items.map((it) => ({
           foodName: it.foodName,
-          quantityG: Number(it.quantityG) || 50,
+          quantityG: it.quantityG !== "" && it.quantityG != null ? Number(it.quantityG) : 50,
           servingUnit: it.servingUnit || "g",
         })),
       });
@@ -597,6 +610,7 @@ export function useClinicalPlanReview({ patientParamId, directPlanId, initialOpe
     handleRejectDailyMeals: () => submitDailyAction("REJECTED", `Day's meals for ${selectedDate} marked as Rejected. Feedback recorded.`),
     handleSaveClinicalNotes: () => submitDailyAction(dailyReview?.status || "PENDING", `Clinical notes saved for ${selectedDate}.`),
     handleApprove,
+    handleMarkUnderReview,
     handleRequestChanges,
     handleReject,
     handleAddNotes,

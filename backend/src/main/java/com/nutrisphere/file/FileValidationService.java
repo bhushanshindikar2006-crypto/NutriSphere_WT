@@ -87,6 +87,24 @@ public class FileValidationService {
         }
     }
 
+    /**
+     * Derives the safe canonical file extension strictly from the verified MIME type
+     * so attacker-supplied filename extensions (.html, .svg, .exe) are never persisted.
+     */
+    public String extensionForContentType(String contentType) {
+        if (contentType == null) {
+            return "";
+        }
+        return switch (contentType.toLowerCase(java.util.Locale.ROOT).trim()) {
+            case "application/pdf" -> ".pdf";
+            case "image/jpeg" -> ".jpg";
+            case "image/png" -> ".png";
+            case "image/gif" -> ".gif";
+            case "image/webp" -> ".webp";
+            default -> "";
+        };
+    }
+
     private boolean hasExpectedSignature(String contentType, byte[] b) {
         if (b.length < 4) return false;
 

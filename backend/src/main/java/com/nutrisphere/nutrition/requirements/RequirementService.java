@@ -2,6 +2,7 @@ package com.nutrisphere.nutrition.requirements;
 
 import com.nutrisphere.common.enums.ActivityLevel;
 import com.nutrisphere.common.enums.Gender;
+import com.nutrisphere.medical.condition.PatientConditionRepository;
 import com.nutrisphere.medical.laboratory.LaboratoryReportRepository;
 import com.nutrisphere.medical.laboratory.LaboratoryValue;
 import com.nutrisphere.medical.laboratory.LaboratoryValueRepository;
@@ -14,6 +15,10 @@ import com.nutrisphere.nutrition.dietplan.DietPlanRepository;
 import com.nutrisphere.nutrition.dietplan.DietPlanStatus;
 import com.nutrisphere.nutrition.dietplan.MealItem;
 import com.nutrisphere.nutrition.dietplan.MealItemRepository;
+import com.nutrisphere.nutrition.food.FoodItem;
+import com.nutrisphere.nutrition.food.FoodRepository;
+import com.nutrisphere.nutrition.hydration.WaterLog;
+import com.nutrisphere.nutrition.hydration.WaterLogRepository;
 import com.nutrisphere.nutrition.requirements.dto.*;
 import com.nutrisphere.patient.PatientProfile;
 import com.nutrisphere.patient.PatientRepository;
@@ -38,6 +43,13 @@ public class RequirementService {
     private final DietPlanMealRepository dietPlanMealRepo;
     private final MealItemRepository mealItemRepo;
     private final StructuredLabAnalyzer labAnalyzer;
+
+    @Autowired(required = false)
+    private PatientConditionRepository patientConditionRepo;
+    @Autowired(required = false)
+    private WaterLogRepository waterLogRepo;
+    @Autowired(required = false)
+    private FoodRepository foodRepository;
 
     public RequirementService(RequirementRepository repo, RequirementCalculator calculator) {
         this(repo, calculator, null, null, null, null, null, null, new StructuredLabAnalyzer());
@@ -72,18 +84,54 @@ public class RequirementService {
     @Transactional(readOnly = true)
     public RequirementResponse getDetailedForPatient(Long patientUserId) {
         PatientProfile profile = patientRepo != null ? patientRepo.findByUserId(patientUserId).orElse(null) : null;
+        List<String> extraAssumptions = new ArrayList<>();
+        List<String> extraGaps = new ArrayList<>();
 
-        double weight = (profile != null && profile.getWeightKg() != null && profile.getWeightKg() > 20)
-            ? profile.getWeightKg() : 65.0;
-        double height = (profile != null && profile.getHeightCm() != null && profile.getHeightCm() > 50)
-            ? profile.getHeightCm() : 165.0;
-        int age = 28;
+        double weight;
+        if (profile != null && profile.getWeightKg() != null && profile.getWeightKg() > 20) {
+            weight = profile.getWeightKg();
+        } else {
+            weight = 65.0;
+            extraAssumptions.add("Missing profile weight: fallback assumption 65.0 kg applied pending clinical update.");
+            extraGaps.add("Measured body weight is not recorded in patient profile.");
+        }
+
+        double height;
+        if (profile != null && profile.getHeightCm() != null && profile.getHeightCm() > 50) {
+            height = profile.getHeightCm();
+        } else {
+            height = 165.0;
+            extraAssumptions.add("Missing profile height: fallback assumption 165.0 cm applied.");
+            extraGaps.add("Measured height is not recorded in patient profile.");
+        }
+
+        int age;
         if (profile != null && profile.getDateOfBirth() != null) {
             age = Math.max(1, Period.between(profile.getDateOfBirth(), LocalDate.now()).getYears());
+        } else {
+            age = 28;
+            extraAssumptions.add("Missing date of birth: default age 28 years assumed.");
+            extraGaps.add("Date of birth missing in patient profile.");
         }
-        Gender gender = (profile != null && profile.getGender() != null) ? profile.getGender() : Gender.FEMALE;
-        ActivityLevel activity = (profile != null && profile.getActivityLevel() != null) ? profile.getActivityLevel() : ActivityLevel.MODERATELY_ACTIVE;
-        String goal = (profile != null && profile.getHealthGoals() != null && !profile.getHealthGoals().isBlank()) ? profile.getHealthGoals() : "MAINTENANCE";
+
+        Gender gender;
+        if (profile != null && profile.getGender() != null) {
+            gender = profile.getGender();
+        } else {
+            gender = Gender.FEMALE;
+            extraAssumptions.add("Missing biological sex: conservative baseline FEMALE assumed.");
+        }
+
+        ActivityLevel activity;
+        if (profile != null && profile.getActivityLevel() != null) {
+            activity = profile.getActivityLevel();
+        } else {
+            activity = ActivityLevel.MODERATELY_ACTIVE;
+            extraAssumptions.add("Missing activity level: MODERATELY_ACTIVE (1.55x) assumed.");
+        }
+
+        String goal = (profile != null && profile.getHealthGoals() != null && !profile.getHealthGoals().isBlank())
+            ? profile.getHealthGoals() : "MAINTENANCE";
 
         List<String> conditions = new ArrayList<>();
         if (profile != null) {
@@ -100,8 +148,17 @@ public class RequirementService {
                 }
             }
         }
+        if (patientConditionRepo != null) {
+            for (var pc : patientConditionRepo.findByPatientUserIdAndActiveTrue(patientUserId)) {
+                if (pc.getConditionName() != null && !pc.getConditionName().isBlank()) {
+                    conditions.add(pc.getConditionName());
+                } else if (pc.getNotes() != null && !pc.getNotes().isBlank()) {
+                    conditions.add(pc.getNotes());
+                }
+            }
+        }
 
-        // Structured deficiency & abnormal-value detection across confirmed stored lab values
+        // Structured deficiency & abnormal-value detection across CONFIRMED stored lab values only
         List<LabFindingDto> findings = new ArrayList<>();
         List<String> deficiencies = new ArrayList<>();
         List<String> labAbnormalFlags = new ArrayList<>();
@@ -114,10 +171,11 @@ public class RequirementService {
                 for (LabFindingDto f : reportFindings) {
                     if (!"NORMAL".equals(f.getSeverity())) {
                         labAbnormalFlags.add(f.getSummary());
+                        String lowerP = f.getParameterName() != null ? f.getParameterName().toLowerCase() : "";
                         if ("DEFICIENCY".equals(f.getSeverity()) || "LOW".equals(f.getSeverity())
-                                || f.getParameterName().toLowerCase().contains("glucose")
-                                || f.getParameterName().toLowerCase().contains("hba1c")
-                                || f.getParameterName().toLowerCase().contains("ldl")) {
+                                || lowerP.contains("glucose") || lowerP.contains("hba1c")
+                                || lowerP.contains("ldl") || lowerP.contains("cholesterol")
+                                || lowerP.contains("creatinine") || lowerP.contains("egfr")) {
                             deficiencies.add(f.getSummary());
                         }
                     }
@@ -141,6 +199,17 @@ public class RequirementService {
         RequirementResponse response = calculator.calculate(calcReq);
         response.setPatientUserId(patientUserId);
         response.setStructuredLabFindings(findings);
+
+        if (!extraAssumptions.isEmpty()) {
+            List<String> mergedAssumptions = new ArrayList<>(response.getClinicalAssumptions() != null ? response.getClinicalAssumptions() : List.of());
+            mergedAssumptions.addAll(extraAssumptions);
+            response.setClinicalAssumptions(mergedAssumptions);
+        }
+        if (!extraGaps.isEmpty()) {
+            List<String> mergedGaps = new ArrayList<>(response.getDataGaps() != null ? response.getDataGaps() : List.of());
+            mergedGaps.addAll(extraGaps);
+            response.setDataGaps(mergedGaps);
+        }
         if (!labAbnormalFlags.isEmpty()) {
             List<String> mergedFlags = new ArrayList<>(response.getAbnormalFlags() != null ? response.getAbnormalFlags() : List.of());
             for (String f : labAbnormalFlags) {
@@ -160,73 +229,129 @@ public class RequirementService {
             if (saved.getNotes() != null && !saved.getNotes().isBlank()) response.setNotes(saved.getNotes());
         });
 
+        applyBreakdownTargets(response);
         populateActualsFromStoredPlan(patientUserId, response);
         return response;
     }
 
+    private void applyBreakdownTargets(RequirementResponse response) {
+        if (response.getNutrientBreakdown() == null) return;
+        for (NutrientDetailDto item : response.getNutrientBreakdown()) {
+            switch (item.getKey()) {
+                case "calories" -> item.setPatientTarget(response.getCaloriesTarget());
+                case "protein" -> item.setPatientTarget(response.getProteinGTarget());
+                case "carbs" -> item.setPatientTarget(response.getCarbsGTarget());
+                case "fat" -> item.setPatientTarget(response.getFatGTarget());
+                case "fiber" -> item.setPatientTarget(response.getFiberGTarget());
+                case "water" -> item.setPatientTarget(response.getWaterMlTarget());
+                default -> {}
+            }
+        }
+    }
+
     private void populateActualsFromStoredPlan(Long patientUserId, RequirementResponse response) {
-        if (dietPlanRepo == null || dietPlanMealRepo == null || mealItemRepo == null || response.getNutrientBreakdown() == null) return;
+        if (response.getNutrientBreakdown() == null) return;
+        Map<String, Double> computed = new HashMap<>();
 
-        DietPlan plan = dietPlanRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.APPROVED)
-            .orElse(null);
-        if (plan == null) return;
-
-        List<DietPlanMeal> meals = dietPlanMealRepo.findByDietPlanIdOrderBySortOrder(plan.getId());
-        if (meals == null || meals.isEmpty()) return;
-
-        List<Long> mealIds = meals.stream().map(DietPlanMeal::getId).toList();
-        Map<Long, List<MealItem>> itemsByMeal = mealItemRepo.findByDietPlanMealIdIn(mealIds).stream()
-            .collect(Collectors.groupingBy(it -> it.getDietPlanMeal().getId()));
-
-        Map<String, double[]> dayTotals = new HashMap<>(); // [cal, pro, carb, fat, fib, sod, hasFibOrSodCount]
-        for (DietPlanMeal m : meals) {
-            List<MealItem> items = itemsByMeal.getOrDefault(m.getId(), List.of());
-            String dayKey = m.getPlanDate() != null ? m.getPlanDate().toString() : "PLAN_DAY";
-            double[] tot = dayTotals.computeIfAbsent(dayKey, k -> new double[7]);
-            for (MealItem it : items) {
-                tot[0] += it.getCalories() != null ? it.getCalories() : 0.0;
-                tot[1] += it.getProteinG() != null ? it.getProteinG() : 0.0;
-                tot[2] += it.getCarbsG() != null ? it.getCarbsG() : 0.0;
-                tot[3] += it.getFatG() != null ? it.getFatG() : 0.0;
-                if (it.getFiberG() != null) {
-                    tot[4] += it.getFiberG();
-                    tot[6] += 1;
+        // Compute genuine water intake from actual WaterLog history (last 14 days), never copying targetWaterMl
+        if (waterLogRepo != null) {
+            LocalDate today = LocalDate.now();
+            List<WaterLog> wLogs = waterLogRepo.findByPatientUserIdAndLogDateBetweenOrderByLogDateAscLogTimeAsc(
+                patientUserId, today.minusDays(13), today);
+            if (wLogs != null && !wLogs.isEmpty()) {
+                Map<LocalDate, Double> waterByDay = new HashMap<>();
+                for (WaterLog wl : wLogs) {
+                    if (wl.getLogDate() != null && wl.getAmountMl() != null && wl.getAmountMl() > 0) {
+                        waterByDay.merge(wl.getLogDate(), wl.getAmountMl(), Double::sum);
+                    }
                 }
-                if (it.getSodiumMg() != null) {
-                    tot[5] += it.getSodiumMg();
-                    tot[6] += 1;
+                if (!waterByDay.isEmpty()) {
+                    double avgWater = waterByDay.values().stream().mapToDouble(Double::doubleValue).sum() / waterByDay.size();
+                    computed.put("water", (double) Math.round(avgWater));
                 }
             }
         }
-        if (dayTotals.isEmpty()) return;
-        int days = dayTotals.size();
-        double avgCal = 0, avgPro = 0, avgCarb = 0, avgFat = 0, avgFib = 0, avgSod = 0, microTracked = 0;
-        for (double[] d : dayTotals.values()) {
-            avgCal += d[0]; avgPro += d[1]; avgCarb += d[2]; avgFat += d[3]; avgFib += d[4]; avgSod += d[5]; microTracked += d[6];
+
+        if (dietPlanRepo != null && dietPlanMealRepo != null && mealItemRepo != null) {
+            DietPlan plan = dietPlanRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.APPROVED)
+                .orElse(null);
+            if (plan != null) {
+                List<DietPlanMeal> meals = dietPlanMealRepo.findByDietPlanIdOrderBySortOrder(plan.getId());
+                if (meals != null && !meals.isEmpty()) {
+                    List<Long> mealIds = meals.stream().map(DietPlanMeal::getId).toList();
+                    List<MealItem> allItems = mealItemRepo.findByDietPlanMealIdIn(mealIds);
+                    Map<Long, FoodItem> foodLookup = Collections.emptyMap();
+                    if (foodRepository != null) {
+                        Set<Long> foodIds = allItems.stream()
+                            .map(MealItem::getFoodItemId)
+                            .filter(Objects::nonNull)
+                            .collect(Collectors.toSet());
+                        if (!foodIds.isEmpty()) {
+                            foodLookup = new HashMap<>();
+                            for (FoodItem fi : foodRepository.findAllById(foodIds)) {
+                                foodLookup.put(fi.getId(), fi);
+                            }
+                        }
+                    }
+
+                    Map<Long, List<MealItem>> itemsByMeal = allItems.stream()
+                        .collect(Collectors.groupingBy(it -> it.getDietPlanMeal().getId()));
+
+                    // [0:cal, 1:pro, 2:carb, 3:fat, 4:fib, 5:sod, 6:iron, 7:ca, 8:b12, 9:vitD, 10:zinc]
+                    Map<String, double[]> dayTotals = new HashMap<>();
+                    Map<String, boolean[]> dayHasMicro = new HashMap<>();
+                    for (DietPlanMeal m : meals) {
+                        List<MealItem> items = itemsByMeal.getOrDefault(m.getId(), List.of());
+                        String dayKey = m.getPlanDate() != null ? m.getPlanDate().toString() : "PLAN_DAY";
+                        double[] tot = dayTotals.computeIfAbsent(dayKey, k -> new double[11]);
+                        boolean[] hasM = dayHasMicro.computeIfAbsent(dayKey, k -> new boolean[7]);
+                        for (MealItem it : items) {
+                            tot[0] += it.getCalories() != null ? it.getCalories() : 0.0;
+                            tot[1] += it.getProteinG() != null ? it.getProteinG() : 0.0;
+                            tot[2] += it.getCarbsG() != null ? it.getCarbsG() : 0.0;
+                            tot[3] += it.getFatG() != null ? it.getFatG() : 0.0;
+                            if (it.getFiberG() != null) { tot[4] += it.getFiberG(); hasM[0] = true; }
+                            if (it.getSodiumMg() != null) { tot[5] += it.getSodiumMg(); hasM[1] = true; }
+
+                            FoodItem fi = it.getFoodItemId() != null ? foodLookup.get(it.getFoodItemId()) : null;
+                            if (fi != null && it.getQuantityG() != null && it.getQuantityG() >= 0) {
+                                double factor = it.getQuantityG() / 100.0;
+                                if (fi.getIronMg() != null) { tot[6] += fi.getIronMg() * factor; hasM[2] = true; }
+                                if (fi.getCalciumMg() != null) { tot[7] += fi.getCalciumMg() * factor; hasM[3] = true; }
+                                if (fi.getVitaminB12Mcg() != null) { tot[8] += fi.getVitaminB12Mcg() * factor; hasM[4] = true; }
+                                if (fi.getVitaminDMcg() != null) { tot[9] += fi.getVitaminDMcg() * factor; hasM[5] = true; }
+                                if (fi.getZincMg() != null) { tot[10] += fi.getZincMg() * factor; hasM[6] = true; }
+                            }
+                        }
+                    }
+                    if (!dayTotals.isEmpty()) {
+                        int days = dayTotals.size();
+                        double[] sums = new double[11];
+                        boolean[] anyHas = new boolean[7];
+                        for (String dk : dayTotals.keySet()) {
+                            double[] d = dayTotals.get(dk);
+                            boolean[] h = dayHasMicro.get(dk);
+                            for (int i = 0; i < 11; i++) sums[i] += d[i];
+                            for (int i = 0; i < 7; i++) if (h[i]) anyHas[i] = true;
+                        }
+                        computed.put("calories", round1(sums[0] / days));
+                        computed.put("protein", round1(sums[1] / days));
+                        computed.put("carbs", round1(sums[2] / days));
+                        computed.put("fat", round1(sums[3] / days));
+                        if (anyHas[0]) computed.put("fiber", round1(sums[4] / days));
+                        if (anyHas[1]) computed.put("sodium", round1(sums[5] / days));
+                        if (anyHas[2]) computed.put("iron", round1(sums[6] / days));
+                        if (anyHas[3]) computed.put("calcium", round1(sums[7] / days));
+                        if (anyHas[4]) computed.put("vitaminB12", round2(sums[8] / days));
+                        if (anyHas[5]) computed.put("vitaminD", round2(sums[9] / days));
+                        if (anyHas[6]) computed.put("zinc", round1(sums[10] / days));
+                    }
+                }
+            }
         }
 
-        Map<String, Double> computed = new HashMap<>();
-        computed.put("calories", Math.round(avgCal / days * 10.0) / 10.0);
-        computed.put("protein", Math.round(avgPro / days * 10.0) / 10.0);
-        computed.put("carbs", Math.round(avgCarb / days * 10.0) / 10.0);
-        computed.put("fat", Math.round(avgFat / days * 10.0) / 10.0);
-        if (microTracked > 0) {
-            if (avgFib > 0) computed.put("fiber", Math.round(avgFib / days * 10.0) / 10.0);
-            if (avgSod > 0) computed.put("sodium", Math.round(avgSod / days * 10.0) / 10.0);
-        }
-        if (plan.getTargetWaterMl() != null && plan.getTargetWaterMl() > 0) {
-            computed.put("water", (double) Math.round(plan.getTargetWaterMl()));
-        }
-
-        // Everything else (vitamins & trace minerals without food-composition values) remains null / INSUFFICIENT_DATA
+        // Everything else without food composition records remains null / INSUFFICIENT_DATA
         for (NutrientDetailDto item : response.getNutrientBreakdown()) {
-            if (item.getKey().equals("calories")) item.setPatientTarget(response.getCaloriesTarget());
-            if (item.getKey().equals("protein")) item.setPatientTarget(response.getProteinGTarget());
-            if (item.getKey().equals("carbs")) item.setPatientTarget(response.getCarbsGTarget());
-            if (item.getKey().equals("fat")) item.setPatientTarget(response.getFatGTarget());
-            if (item.getKey().equals("fiber")) item.setPatientTarget(response.getFiberGTarget());
-            if (item.getKey().equals("water")) item.setPatientTarget(response.getWaterMlTarget());
-
             Double est = computed.get(item.getKey());
             if (est != null) {
                 item.setEstimatedActual(est);
@@ -236,6 +361,14 @@ public class RequirementService {
                 item.setStatus("INSUFFICIENT_DATA");
             }
         }
+    }
+
+    private static double round1(double v) {
+        return Math.round(v * 10.0) / 10.0;
+    }
+
+    private static double round2(double v) {
+        return Math.round(v * 100.0) / 100.0;
     }
 
     private String computeStatus(Double actual, Double target, boolean ceiling) {
@@ -254,12 +387,24 @@ public class RequirementService {
         repo.findFirstByPatientUserIdAndActiveTrue(req.getPatientUserId())
             .ifPresent(old -> { old.setActive(false); repo.save(old); });
         NutritionRequirement r = NutritionRequirement.builder()
-            .patientUserId(req.getPatientUserId()).dietitianUserId(dietitianUserId)
-            .caloriesTarget(req.getCaloriesTarget()).proteinGTarget(req.getProteinGTarget())
-            .carbsGTarget(req.getCarbsGTarget()).fatGTarget(req.getFatGTarget())
-            .fiberGTarget(req.getFiberGTarget()).waterMlTarget(req.getWaterMlTarget())
-            .calculationMethod("Dietitian Clinician Override")
-            .notes(req.getNotes()).build();
+            .patientUserId(req.getPatientUserId())
+            .dietitianUserId(dietitianUserId)
+            .caloriesTarget(req.getCaloriesTarget())
+            .proteinGTarget(req.getProteinGTarget())
+            .carbsGTarget(req.getCarbsGTarget())
+            .fatGTarget(req.getFatGTarget())
+            .fiberGTarget(req.getFiberGTarget())
+            .waterMlTarget(req.getWaterMlTarget())
+            .bmr(req.getBmr())
+            .tdee(req.getTdee())
+            .referenceVersion(req.getReferenceVersion())
+            .referenceRowId(req.getReferenceRowId())
+            .assumptionsJson(req.getAssumptionsJson())
+            .micronutrientsJson(req.getMicronutrientsJson())
+            .calculationMethod(req.getCalculationMethod() != null && !req.getCalculationMethod().isBlank()
+                ? req.getCalculationMethod() : "Dietitian Clinician Override")
+            .notes(req.getNotes())
+            .build();
         return toResponse(repo.save(r));
     }
 
@@ -273,11 +418,15 @@ public class RequirementService {
         res.setId(r.getId());
         res.setPatientUserId(r.getPatientUserId());
         res.setCaloriesTarget(r.getCaloriesTarget());
+        res.setBmr(r.getBmr());
+        res.setTdee(r.getTdee());
         res.setProteinGTarget(r.getProteinGTarget());
         res.setCarbsGTarget(r.getCarbsGTarget());
         res.setFatGTarget(r.getFatGTarget());
         res.setFiberGTarget(r.getFiberGTarget());
         res.setWaterMlTarget(r.getWaterMlTarget());
+        res.setReferenceVersion(r.getReferenceVersion());
+        res.setReferenceRowId(r.getReferenceRowId());
         res.setCalculationMethod(r.getCalculationMethod());
         res.setNotes(r.getNotes());
         res.setActive(r.isActive());

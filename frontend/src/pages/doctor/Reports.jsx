@@ -5,7 +5,9 @@ import MedicalReportCard from "../../components/medical/MedicalReportCard";
 import LaboratoryReportCard from "../../components/medical/LaboratoryReportCard";
 import LabValueTable from "../../components/medical/LabValueTable";
 import LabExtractionConfirmPanel from "../../components/medical/LabExtractionConfirmPanel";
+import StatusBadge from "../../components/common/StatusBadge";
 import api from "../../services/api";
+import laboratoryService from "../../services/laboratoryService";
 import { normalizeLabReports } from "../../utils/labReports";
 import { formatISODate } from "../../utils/dateUtils";
 
@@ -26,6 +28,7 @@ export default function Reports() {
   const [medicalReports, setMedicalReports] = useState([]);
   const [labPanels, setLabPanels] = useState([]);
   const [selectedPanel, setSelectedPanel] = useState(null);
+  const [longitudinal, setLongitudinal] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState({ type: "", text: "" });
@@ -65,18 +68,21 @@ export default function Reports() {
     }
     setLoading(true);
     try {
-      const [medRes, labRes] = await Promise.allSettled([
+      const [medRes, labRes, longRes] = await Promise.allSettled([
         api.get(`/medical/reports/patient/${selectedPatientId}`),
         api.get(`/medical/laboratory/patient/${selectedPatientId}`),
+        laboratoryService.getLongitudinal(selectedPatientId),
       ]);
       setMedicalReports(medRes.status === "fulfilled" ? medRes.value.data?.data || medRes.value.data || [] : []);
       const items = labRes.status === "fulfilled" ? normalizeLabReports(labRes.value.data?.data || labRes.value.data || []) : [];
       setLabPanels(items);
       setSelectedPanel(items.length > 0 ? items[0] : null);
+      setLongitudinal(longRes.status === "fulfilled" ? longRes.value || null : null);
     } catch (_err) {
       setMedicalReports([]);
       setLabPanels([]);
       setSelectedPanel(null);
+      setLongitudinal(null);
     } finally {
       setLoading(false);
     }
@@ -247,18 +253,58 @@ export default function Reports() {
             )}
           </div>
 
-          <div className="glass-panel" style={{ padding: "1.5rem", borderRadius: "var(--radius-lg)" }}>
-            {selectedPanel ? (
-              <div>
-                <h3 style={{ margin: "0 0 0.25rem 0" }}>{selectedPanel.testName}</h3>
-                <span className="text-muted" style={{ fontSize: "0.85rem" }}>Sample Date: {selectedPanel.testDate}</span>
-                {selectedPanel.notes && <p className="text-muted" style={{ margin: "0.5rem 0 1rem 0", fontSize: "0.85rem" }}>{selectedPanel.notes}</p>}
-                <LabValueTable labValues={selectedPanel.labValues || []} />
+          <div style={{ display: "grid", gap: "1.25rem" }}>
+            <div className="glass-panel" style={{ padding: "1.5rem", borderRadius: "var(--radius-lg)" }}>
+              {selectedPanel ? (
+                <div>
+                  <h3 style={{ margin: "0 0 0.25rem 0" }}>{selectedPanel.testName}</h3>
+                  <span className="text-muted" style={{ fontSize: "0.85rem" }}>Sample Date: {selectedPanel.testDate}</span>
+                  {selectedPanel.notes && <p className="text-muted" style={{ margin: "0.5rem 0 1rem 0", fontSize: "0.85rem" }}>{selectedPanel.notes}</p>}
+                  <LabValueTable labValues={selectedPanel.labValues || []} />
+                </div>
+              ) : (
+                <p className="text-muted" style={{ textAlign: "center", padding: "2rem" }}>
+                  Select a laboratory report to inspect biomarker values.
+                </p>
+              )}
+            </div>
+
+            {longitudinal?.comparisons && longitudinal.comparisons.length > 0 && (
+              <div className="glass-panel" style={{ padding: "1.5rem", borderRadius: "var(--radius-lg)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.75rem" }}>
+                  <h4 style={{ margin: 0 }}>Longitudinal Biomarker Comparison</h4>
+                  <span className="text-muted" style={{ fontSize: "0.8rem" }}>
+                    {longitudinal.previousReportDate || "Earlier"} vs {longitudinal.latestReportDate || "Latest"}
+                  </span>
+                </div>
+                <div style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem" }}>
+                    <thead>
+                      <tr style={{ textAlign: "left", borderBottom: "1px solid var(--border-color)", color: "var(--text-muted)" }}>
+                        <th style={{ padding: "0.45rem 0.6rem" }}>Parameter</th>
+                        <th style={{ padding: "0.45rem 0.6rem" }}>Previous</th>
+                        <th style={{ padding: "0.45rem 0.6rem" }}>Latest</th>
+                        <th style={{ padding: "0.45rem 0.6rem" }}>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {longitudinal.comparisons.map((c, idx) => (
+                        <tr key={`${c.parameterName}-${idx}`} style={{ borderBottom: "1px solid var(--ns-border-subtle)" }}>
+                          <td style={{ padding: "0.45rem 0.6rem", fontWeight: 600 }}>{c.parameterName}</td>
+                          <td style={{ padding: "0.45rem 0.6rem" }}>{c.previousValue || "—"} {c.unit || ""}</td>
+                          <td style={{ padding: "0.45rem 0.6rem", fontWeight: 700 }}>{c.latestValue || "—"} {c.unit || ""}</td>
+                          <td style={{ padding: "0.45rem 0.6rem" }}><StatusBadge status={c.changeStatus || "STABLE"} /></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {longitudinal.clinicalDisclaimer && (
+                  <p className="text-muted" style={{ margin: "0.65rem 0 0 0", fontSize: "0.76rem" }}>
+                    {longitudinal.clinicalDisclaimer}
+                  </p>
+                )}
               </div>
-            ) : (
-              <p className="text-muted" style={{ textAlign: "center", padding: "2rem" }}>
-                Select a laboratory report to inspect biomarker values.
-              </p>
             )}
           </div>
         </div>

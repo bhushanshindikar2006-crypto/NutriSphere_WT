@@ -18,10 +18,10 @@ public class FoodDataClient {
 
     private final WebClient.Builder webClientBuilder;
 
-    @Value("${nutrisphere.integrations.fooddata.api-key:DEMO_KEY}")
+    @Value("${nutrisphere.integrations.fooddata.api-key:${app.usda.api-key:DEMO_KEY}}")
     private String apiKey;
 
-    @Value("${nutrisphere.integrations.fooddata.base-url:https://api.nal.usda.gov/fdc/v1}")
+    @Value("${nutrisphere.integrations.fooddata.base-url:${app.usda.base-url:https://api.nal.usda.gov/fdc/v1}}")
     private String baseUrl;
 
     public Map<String, Object> searchFoods(String query, int pageSize) {

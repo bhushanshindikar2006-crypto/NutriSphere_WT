@@ -1,7 +1,9 @@
 package com.nutrisphere.medical.laboratory;
 
 import com.nutrisphere.common.ApiResponse;
+import com.nutrisphere.file.FileStorageService;
 import com.nutrisphere.file.FileValidationService;
+import com.nutrisphere.file.dto.FileUploadResponse;
 import com.nutrisphere.medical.laboratory.dto.ConfirmLabValuesRequest;
 import com.nutrisphere.medical.laboratory.dto.LabExtractionPreviewResponse;
 import com.nutrisphere.medical.laboratory.extraction.LabReportParserService;
@@ -28,6 +30,9 @@ public class LaboratoryController {
 
     @Autowired(required = false)
     private PrivacyConsentService privacyConsentService;
+
+    @Autowired(required = false)
+    private FileStorageService fileStorageService;
 
     private void assertConsentIfNeeded(Long patientUserId) {
         if (privacyConsentService != null) {
@@ -72,6 +77,7 @@ public class LaboratoryController {
     public ApiResponse<com.nutrisphere.medical.laboratory.dto.BloodReportAnalysisResponse> analyzeReport(@PathVariable Long id) {
         LaboratoryReport report = labService.getById(id);
         securityUtils.assertPatientAccess(report.getPatientUserId());
+        assertConsentIfNeeded(report.getPatientUserId());
         return ApiResponse.success(labService.analyzeReport(id));
     }
 
@@ -79,6 +85,7 @@ public class LaboratoryController {
     @PreAuthorize("hasAnyRole('DOCTOR','DIETITIAN','PATIENT','ADMIN')")
     public ApiResponse<com.nutrisphere.medical.laboratory.dto.LongitudinalComparisonResponse> getLongitudinal(@PathVariable Long patientUserId) {
         securityUtils.assertPatientAccess(patientUserId);
+        assertConsentIfNeeded(patientUserId);
         return ApiResponse.success(labService.getLongitudinalComparison(patientUserId));
     }
 
@@ -96,6 +103,7 @@ public class LaboratoryController {
             report.setPatientUserId(securityUtils.getCurrentUserId());
         } else {
             securityUtils.assertPatientAccess(report.getPatientUserId());
+            assertConsentIfNeeded(report.getPatientUserId());
             report.setDoctorUserId(securityUtils.getCurrentUserId());
         }
         return ApiResponse.success(labService.create(report));
@@ -106,6 +114,7 @@ public class LaboratoryController {
     public ApiResponse<LaboratoryValue> addValue(@PathVariable Long id, @RequestBody LaboratoryValue value) {
         LaboratoryReport report = labService.getById(id);
         securityUtils.assertPatientAccess(report.getPatientUserId());
+        assertConsentIfNeeded(report.getPatientUserId());
         value.setId(null);
         value.setReportId(id);
         return ApiResponse.success(labService.addValue(value));
@@ -123,11 +132,34 @@ public class LaboratoryController {
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "reportId", required = false) Long reportId) throws IOException {
         fileValidationService.validate(file);
+        LaboratoryReport targetReport = null;
         if (reportId != null) {
-            LaboratoryReport report = labService.getById(reportId);
-            securityUtils.assertPatientAccess(report.getPatientUserId());
+            targetReport = labService.getById(reportId);
+            securityUtils.assertPatientAccess(targetReport.getPatientUserId());
+            assertConsentIfNeeded(targetReport.getPatientUserId());
         }
-        return ApiResponse.success(parserService.extractAndParse(file, reportId));
+        LabExtractionPreviewResponse preview = parserService.extractAndParse(file, reportId);
+        if (fileStorageService != null) {
+            FileUploadResponse uploaded = fileStorageService.store(
+                file,
+                securityUtils.getCurrentUserId(),
+                "lab",
+                reportId != null ? "LABORATORY_REPORT" : "GENERAL",
+                reportId
+            );
+            preview.setFilePath(uploaded.getDownloadUrl());
+            preview.setFileSize(uploaded.getFileSize());
+            if (targetReport != null) {
+                targetReport.setFilePath(uploaded.getDownloadUrl());
+                targetReport.setFileName(uploaded.getOriginalFilename());
+                targetReport.setFileSize(uploaded.getFileSize());
+                targetReport.setExtractionMethod(preview.getExtractionMethod());
+                targetReport.setExtractionStatus(preview.getStatus());
+                targetReport.setExtractedRawText(preview.getRawTextPreview());
+                labService.update(reportId, targetReport);
+            }
+        }
+        return ApiResponse.success(preview);
     }
 
     @PostMapping("/{id}/confirm-values")
@@ -137,6 +169,7 @@ public class LaboratoryController {
             @RequestBody ConfirmLabValuesRequest request) {
         LaboratoryReport report = labService.getById(id);
         securityUtils.assertPatientAccess(report.getPatientUserId());
+        assertConsentIfNeeded(report.getPatientUserId());
         return ApiResponse.success("Confirmed laboratory values saved", labService.confirmExtractedValues(id, request));
     }
 
@@ -145,6 +178,7 @@ public class LaboratoryController {
     public ApiResponse<LaboratoryReport> update(@PathVariable Long id, @RequestBody LaboratoryReport updates) {
         LaboratoryReport existing = labService.getById(id);
         securityUtils.assertPatientAccess(existing.getPatientUserId());
+        assertConsentIfNeeded(existing.getPatientUserId());
         return ApiResponse.success(labService.update(id, updates));
     }
 
@@ -155,11 +189,19 @@ public class LaboratoryController {
             @RequestBody(required = false) java.util.Map<String, String> body) {
         LaboratoryReport existing = labService.getById(id);
         securityUtils.assertPatientAccess(existing.getPatientUserId());
-        existing.setReviewedByDoctor(true);
+        assertConsentIfNeeded(existing.getPatientUserId());
+        var reviewer = securityUtils.getCurrentUser();
+        boolean isDoctor = reviewer.getRole() == com.nutrisphere.user.Role.DOCTOR;
+        if (isDoctor) {
+            existing.setReviewedByDoctor(true);
+        }
         existing.setStatus("VERIFIED");
-        String notes = body != null && body.containsKey("notes") 
-            ? body.get("notes") 
-            : "Biomarkers reviewed and clinically approved for personalized nutritional treatment planning.";
+        String defaultNote = isDoctor
+            ? "Biomarkers reviewed and medically verified by Dr. " + reviewer.getFullName()
+            : "Biomarkers reviewed by clinical dietitian " + reviewer.getFullName() + " for nutritional planning";
+        String notes = body != null && body.get("notes") != null && !body.get("notes").isBlank()
+            ? body.get("notes").trim()
+            : defaultNote;
         existing.setDoctorReviewNotes(notes);
         return ApiResponse.success(labService.update(id, existing));
     }

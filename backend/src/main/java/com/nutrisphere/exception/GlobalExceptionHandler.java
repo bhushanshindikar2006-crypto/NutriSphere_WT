@@ -99,7 +99,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(FileStorageException.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public ErrorResponse handleFileStorage(FileStorageException e) {
-        return new ErrorResponse(500, "File Error", e.getMessage());
+        log.error("File storage error: {}", e.getMessage());
+        return new ErrorResponse(500, "File Error", "Unable to process uploaded file");
     }
 
     @ExceptionHandler(RateLimitException.class)
@@ -136,13 +137,15 @@ public class GlobalExceptionHandler {
         IllegalArgumentException.class, ConstraintViolationException.class})
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse handleClientArgumentError(Exception e) {
-        return new ErrorResponse(400, "Bad Request", e.getMessage());
+        log.debug("Invalid request parameter/argument: {}", e.getMessage());
+        return new ErrorResponse(400, "Bad Request", "Invalid request parameter or argument");
     }
 
     @ExceptionHandler(IllegalStateException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse handleIllegalState(IllegalStateException e) {
-        return new ErrorResponse(409, "Conflict", e.getMessage());
+        log.warn("Conflict / illegal state: {}", e.getMessage());
+        return new ErrorResponse(409, "Conflict", "Operation conflicts with current resource state");
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
@@ -154,7 +157,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     @ResponseStatus(HttpStatus.METHOD_NOT_ALLOWED)
     public ErrorResponse handleMethodNotSupported(HttpRequestMethodNotSupportedException e) {
-        return new ErrorResponse(405, "Method Not Allowed", e.getMessage());
+        return new ErrorResponse(405, "Method Not Allowed", "HTTP method not supported for this endpoint");
     }
 
     @ExceptionHandler(Exception.class)

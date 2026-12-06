@@ -21,7 +21,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Full MySQL 8.0 + Flyway (V1..V22) integration test via Testcontainers.
+ * Full MySQL 8.0 + Flyway (V1..V24) integration test via Testcontainers.
  * Automatically skipped when Docker daemon is absent (`disabledWithoutDocker = true`).
  */
 @SpringBootTest

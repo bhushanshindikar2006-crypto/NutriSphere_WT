@@ -54,6 +54,7 @@ public class MedicalReportController {
 
     @PostMapping(value = {"/upload"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAnyRole('DOCTOR','PATIENT','ADMIN')")
+    @org.springframework.transaction.annotation.Transactional
     public ApiResponse<MedicalReport> uploadReport(
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "patientUserId", required = false) Long patientUserId,

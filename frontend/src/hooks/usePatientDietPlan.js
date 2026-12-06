@@ -256,9 +256,10 @@ export default function usePatientDietPlan() {
     if (!activePlan?.id) return;
     setResubmitting(true);
     try {
-      const res = await api.post(`/nutrition/diet-plans/${activePlan.id}/resubmit`, {
-        notes: resubmitNotes || "Plan updated and resubmitted for clinical approval"
-      });
+      const noteText = resubmitNotes || "Plan updated and resubmitted for clinical approval";
+      const res = await api.post(
+        `/nutrition/diet-plans/${activePlan.id}/resubmit?notes=${encodeURIComponent(noteText)}`
+      );
       const updated = res.data?.data || res.data;
       setActivePlan(updated);
       setSuccessBanner("Your diet plan has been successfully resubmitted to your clinician for review!");
@@ -269,7 +270,7 @@ export default function usePatientDietPlan() {
       }
     } catch (err) {
       console.error("Failed to resubmit plan", err);
-      alert(err.response?.data?.message || "Failed to resubmit plan.");
+      setPageError(err.response?.data?.message || "Failed to resubmit plan.");
     } finally {
       setResubmitting(false);
     }
@@ -414,7 +415,7 @@ export default function usePatientDietPlan() {
       setTimeout(() => setSuccessBanner(""), 4000);
     } catch (err) {
       console.error("Failed to track meal", err);
-      alert(err.response?.data?.message || "Failed to update meal tracking.");
+      setPageError(err.response?.data?.message || "Failed to update meal tracking.");
     } finally {
       setTrackingLoading(prev => ({ ...prev, [mealId]: false }));
       setReplaceModalMeal(null);
@@ -447,7 +448,7 @@ export default function usePatientDietPlan() {
       setTimeout(() => setSuccessBanner(""), 4000);
     } catch (err) {
       console.error("Failed to update meal", err);
-      alert(err.response?.data?.message || "Failed to update meal details.");
+      setPageError(err.response?.data?.message || "Failed to update meal details.");
     } finally {
       setSavingMealEdit(false);
     }
@@ -519,7 +520,7 @@ export default function usePatientDietPlan() {
     try {
       const foodName = selectedFoodItem?.name || addFoodForm.foodName;
       if (!foodName) {
-        alert("Please select or enter a food name.");
+        setPageError("Please select or enter a food name.");
         setSavingAddFood(false);
         return;
       }
@@ -531,11 +532,11 @@ export default function usePatientDietPlan() {
         logTime: addFoodForm.logTime ? (addFoodForm.logTime.length === 5 ? `${addFoodForm.logTime}:00` : addFoodForm.logTime) : null,
         mealType: addFoodForm.mealType || "EVENING_SNACK",
         quantityG: calcPreview?.calculatedGrams || Number(addFoodForm.quantity) || 25,
-        calories: calcPreview?.calories || null,
-        proteinG: calcPreview?.proteinG || null,
-        carbsG: calcPreview?.carbsG || null,
-        fatG: calcPreview?.fatG || null,
-        fiberG: calcPreview?.fiberG || null,
+        calories: calcPreview?.calories ?? null,
+        proteinG: calcPreview?.proteinG ?? null,
+        carbsG: calcPreview?.carbsG ?? null,
+        fatG: calcPreview?.fatG ?? null,
+        fiberG: calcPreview?.fiberG ?? null,
         notes: addFoodForm.notes?.trim() || null
       };
 
@@ -559,15 +560,14 @@ export default function usePatientDietPlan() {
       setTimeout(() => setSuccessBanner(""), 4000);
     } catch (err) {
       console.error("Failed to save food log", err);
-      alert(err.response?.data?.message || "Failed to save food entry.");
+      setPageError(err.response?.data?.message || "Failed to save food entry.");
     } finally {
       setSavingAddFood(false);
     }
   };
 
   // Delete Extra Food Entry
-  const handleDeleteFoodLog = async (logId, name) => {
-    if (!window.confirm(`Remove '${name}' from today's intake?`)) return;
+  const handleDeleteFoodLog = async (logId, _name) => {
     try {
       await api.delete(`/food-logs/${logId}`);
       setDateFoodLogs(prev => prev.filter(l => l.id !== logId));
@@ -576,7 +576,7 @@ export default function usePatientDietPlan() {
       setTimeout(() => setSuccessBanner(""), 3000);
     } catch (err) {
       console.error("Failed to delete food log", err);
-      alert("Failed to delete food entry.");
+      setPageError("Failed to delete food entry.");
     }
   };
 
@@ -612,7 +612,7 @@ export default function usePatientDietPlan() {
       fetchCalendarData(viewYear, viewMonth);
     } catch (err) {
       console.error("Failed to approve plan", err);
-      alert(err.response?.data?.message || "Failed to approve plan.");
+      setPageError(err.response?.data?.message || "Failed to approve plan.");
     } finally {
       setApproving(false);
     }
@@ -661,13 +661,13 @@ export default function usePatientDietPlan() {
     return cells;
   }, [viewYear, viewMonth, calendarMonth, todayStr, selectedDate]);
 
-  // Target Nutrition dynamically from approved requirements or active plan
-  const targetCalories = nutritionReqs?.caloriesTarget || activePlan?.targetCalories || profile?.targetDailyCalories || 2000;
-  const targetProtein = nutritionReqs?.proteinGTarget || activePlan?.targetProteinG || 65;
-  const targetCarbs = nutritionReqs?.carbsGTarget || activePlan?.targetCarbsG || 250;
-  const targetFat = nutritionReqs?.fatGTarget || activePlan?.targetFatG || 55;
-  const targetFiber = nutritionReqs?.fiberGTarget || activePlan?.targetFiberG || 30;
-  const targetWaterMl = nutritionReqs?.waterMlTarget || activePlan?.targetWaterMl || profile?.targetDailyWaterMl || 2500;
+  // Target Nutrition dynamically from approved requirements or active plan (never fabricate defaults)
+  const targetCalories = nutritionReqs?.caloriesTarget ?? activePlan?.targetCalories ?? profile?.targetDailyCalories ?? null;
+  const targetProtein = nutritionReqs?.proteinGTarget ?? activePlan?.targetProteinG ?? null;
+  const targetCarbs = nutritionReqs?.carbsGTarget ?? activePlan?.targetCarbsG ?? null;
+  const targetFat = nutritionReqs?.fatGTarget ?? activePlan?.targetFatG ?? null;
+  const targetFiber = nutritionReqs?.fiberGTarget ?? activePlan?.targetFiberG ?? null;
+  const targetWaterMl = nutritionReqs?.waterMlTarget ?? activePlan?.targetWaterMl ?? profile?.targetDailyWaterMl ?? null;
 
   // A. PLANNED NUTRITION: Sum of all items in prescribed meals for this date
   const plannedNutrition = useMemo(() => {
@@ -702,10 +702,12 @@ export default function usePatientDietPlan() {
   // Plus ALL additional food logs logged on this date
   const actualNutrition = useMemo(() => {
     let calories = 0, protein = 0, carbs = 0, fat = 0, fiber = 0, sodium = 0;
+    const completedMealIds = new Set();
 
     dateMeals.forEach(meal => {
       const status = meal.trackingStatus || "PENDING";
       if (status === "COMPLETED") {
+        if (meal.id) completedMealIds.add(meal.id);
         if (meal.items && Array.isArray(meal.items)) {
           meal.items.forEach(it => {
             calories += Number(it.calories) || 0;
@@ -721,6 +723,9 @@ export default function usePatientDietPlan() {
     });
 
     dateFoodLogs.forEach(l => {
+      if (l.dietPlanMealId && completedMealIds.has(l.dietPlanMealId)) {
+        return;
+      }
       calories += Number(l.calories) || 0;
       protein += Number(l.proteinG) || 0;
       carbs += Number(l.carbsG) || 0;

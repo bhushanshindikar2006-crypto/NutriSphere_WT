@@ -148,12 +148,13 @@ public class RuleBasedMealPlanGenerator {
             List<GeneratedItem> items = new ArrayList<>();
             for (CatalogItem ci : cm.items()) {
                 double scaledQty = scaleItemQuantity(cm.mealType(), ci.baseQuantityG(), scale);
+                double factor = ci.baseQuantityG() > 0 ? (scaledQty / ci.baseQuantityG()) : 1.0;
                 items.add(new GeneratedItem(
                     ci.foodName(),
                     scaledQty,
                     Math.round(scaledQty) + "g (" + ci.servingLabel() + ")",
                     "ICMR-NIN Rule-Based Catalog",
-                    ci.ingredients()
+                    scaleIngredients(ci.ingredients(), factor)
                 ));
             }
             meals.add(new GeneratedMeal(
@@ -197,8 +198,7 @@ public class RuleBasedMealPlanGenerator {
                         double[] m = resolveCatalogOrDbMacros(item.getFoodName(), 100.0);
                         if (m != null && m[1] >= 5.0) { // protein-bearing item
                             double newQty = Math.max(25.0, Math.round((item.getQuantityG() * ratio) / 5.0) * 5.0);
-                            item.setQuantityG(newQty);
-                            item.setServingDescription(Math.round(newQty) + "g");
+                            resizeItemWithIngredients(item, newQty, Math.round(newQty) + "g");
                         }
                     }
                 }
@@ -235,8 +235,7 @@ public class RuleBasedMealPlanGenerator {
                     .findFirst().orElse(null);
                 if (existingOil != null) {
                     double updated = Math.min(30.0, existingOil.getQuantityG() + addOilG);
-                    existingOil.setQuantityG(updated);
-                    existingOil.setServingDescription(Math.round(updated) + "g (cooking oil)");
+                    resizeItemWithIngredients(existingOil, updated, Math.round(updated) + "g (cooking oil)");
                 } else {
                     lunch.getItems().add(new GeneratedItem(
                         "Cold-Pressed Sunflower Tadka Oil",
@@ -255,8 +254,7 @@ public class RuleBasedMealPlanGenerator {
                         double[] m = resolveCatalogOrDbMacros(item.getFoodName(), 100.0);
                         if (m != null && m[3] >= 10.0) { // high-fat item (oil/nuts/seeds/paneer/egg)
                             double newQty = Math.max(5.0, Math.round((item.getQuantityG() * ratio) / 5.0) * 5.0);
-                            item.setQuantityG(newQty);
-                            item.setServingDescription(Math.round(newQty) + "g");
+                            resizeItemWithIngredients(item, newQty, Math.round(newQty) + "g");
                         }
                     }
                 }
@@ -309,8 +307,7 @@ public class RuleBasedMealPlanGenerator {
                         double ratio = Math.max(0.45, Math.min(2.2, desiredStapleCal / stapleCal));
                         for (GeneratedItem st : carbStaples) {
                             double newQty = Math.max(25.0, Math.round((st.getQuantityG() * ratio) / 5.0) * 5.0);
-                            st.setQuantityG(newQty);
-                            st.setServingDescription(Math.round(newQty) + "g");
+                            resizeItemWithIngredients(st, newQty, Math.round(newQty) + "g");
                         }
                     }
                 }
@@ -328,8 +325,7 @@ public class RuleBasedMealPlanGenerator {
                     double[] m = resolveCatalogOrDbMacros(item.getFoodName(), 100.0);
                     if (m != null && m[1] >= 4.5) {
                         double newQty = Math.max(15.0, Math.round((item.getQuantityG() * ratio) / 5.0) * 5.0);
-                        item.setQuantityG(newQty);
-                        item.setServingDescription(Math.round(newQty) + "g");
+                        resizeItemWithIngredients(item, newQty, Math.round(newQty) + "g");
                     }
                 }
             }
@@ -484,18 +480,29 @@ public class RuleBasedMealPlanGenerator {
             .filter(m -> isCatalogMealAllergenSafe(m, patientAllergens))
             .toList();
 
-        // Fallback relaxing dietPref to VEGAN/VEGETARIAN if strict preference + multiple allergies yields empty
+        // Fallback preserving dietary preference + hypertension/CKD + allergen safety first
         if (slotMeals.isEmpty()) {
             slotMeals = CATALOG.stream()
                 .filter(m -> m.mealType().equals(slot))
+                .filter(m -> m.allowedDiets().contains(dietPref))
                 .filter(m -> !flags.ckd || m.ckdSafe())
-                .filter(m -> !flags.diabetes || m.diabetesSafe())
+                .filter(m -> !flags.hypertension || m.hypertensionSafe())
                 .filter(m -> isCatalogMealAllergenSafe(m, patientAllergens))
                 .toList();
         }
+        // Fallback preserving dietary preference + allergen safety (never drop vegan/veg/jain or allergens)
         if (slotMeals.isEmpty()) {
             slotMeals = CATALOG.stream()
                 .filter(m -> m.mealType().equals(slot))
+                .filter(m -> m.allowedDiets().contains(dietPref))
+                .filter(m -> isCatalogMealAllergenSafe(m, patientAllergens))
+                .toList();
+        }
+        // Last resort for omnivore/egg plans: allow universal plant-based allergen-safe dishes
+        if (slotMeals.isEmpty()) {
+            slotMeals = CATALOG.stream()
+                .filter(m -> m.mealType().equals(slot))
+                .filter(m -> m.allowedDiets().containsAll(ALL_DIETS))
                 .filter(m -> isCatalogMealAllergenSafe(m, patientAllergens))
                 .toList();
         }
@@ -567,6 +574,45 @@ public class RuleBasedMealPlanGenerator {
 
     private static GeneratedIngredient ing(String name, String qty) {
         return new GeneratedIngredient(name, qty);
+    }
+
+    private void resizeItemWithIngredients(GeneratedItem item, double newQty, String servingDesc) {
+        if (item == null) return;
+        double oldQty = item.getQuantityG();
+        if (oldQty > 0 && newQty > 0 && Math.abs(newQty - oldQty) > 0.01 && item.getIngredients() != null) {
+            item.setIngredients(scaleIngredients(item.getIngredients(), newQty / oldQty));
+        }
+        item.setQuantityG(newQty);
+        item.setServingDescription(servingDesc);
+    }
+
+    private List<GeneratedIngredient> scaleIngredients(List<GeneratedIngredient> raw, double factor) {
+        if (raw == null || raw.isEmpty()) return Collections.emptyList();
+        List<GeneratedIngredient> scaled = new ArrayList<>(raw.size());
+        for (GeneratedIngredient g : raw) {
+            if (g == null) continue;
+            scaled.add(new GeneratedIngredient(g.getName(), scaleQtyString(g.getQuantity(), factor)));
+        }
+        return scaled;
+    }
+
+    private String scaleQtyString(String qty, double factor) {
+        if (qty == null || qty.isBlank() || Math.abs(factor - 1.0) < 0.03) {
+            return qty;
+        }
+        var m = java.util.regex.Pattern.compile("^(\\s*)([0-9]+(?:\\.[0-9]+)?)(.*)$").matcher(qty.trim());
+        if (!m.matches()) {
+            return qty;
+        }
+        try {
+            double val = Double.parseDouble(m.group(2)) * factor;
+            String numStr = val >= 10.0
+                ? String.valueOf(Math.round(val))
+                : String.valueOf(Math.round(val * 10.0) / 10.0).replaceAll("\\.0$", "");
+            return numStr + m.group(3);
+        } catch (NumberFormatException ignored) {
+            return qty;
+        }
     }
 
     private static List<CatalogMeal> buildCatalog() {

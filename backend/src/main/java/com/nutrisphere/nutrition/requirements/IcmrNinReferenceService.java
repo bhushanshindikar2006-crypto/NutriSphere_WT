@@ -57,18 +57,20 @@ public class IcmrNinReferenceService {
         }
 
         // Exact age + sex or sex=ANY match (non-obstetric)
+        // If gender is OTHER, pair against adult/adolescent/elderly age bracket using FEMALE baseline (never fall back to CHILD_1_3)
+        String effectiveLookupSex = "OTHER".equals(sex) ? "FEMALE" : sex;
         for (ReferenceRow row : dataset.getRows()) {
             String rowStage = row.getLifeStage() != null ? row.getLifeStage().toUpperCase() : "";
             if ("PREGNANCY".equals(rowStage) || rowStage.startsWith("LACTATION")) continue;
-            boolean sexMatches = "ANY".equalsIgnoreCase(row.getSex()) || sex.equalsIgnoreCase(row.getSex());
+            boolean sexMatches = "ANY".equalsIgnoreCase(row.getSex()) || effectiveLookupSex.equalsIgnoreCase(row.getSex());
             if (sexMatches && age >= row.getAgeMin() && age <= row.getAgeMax()) {
                 return row;
             }
         }
 
-        // Fallback to adult matching sex
+        // Fallback to adult matching sex (or adult female when OTHER)
         for (ReferenceRow row : dataset.getRows()) {
-            if ("ADULT".equalsIgnoreCase(row.getLifeStage()) && sex.equalsIgnoreCase(row.getSex())) {
+            if ("ADULT".equalsIgnoreCase(row.getLifeStage()) && effectiveLookupSex.equalsIgnoreCase(row.getSex())) {
                 return row;
             }
         }

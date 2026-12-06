@@ -45,27 +45,33 @@ export default function RequirementsOverviewTab({
             <Flame size={15} color="#ea580c" /> Daily Energy
           </div>
           <div style={{ fontSize: "1.45rem", fontWeight: 800, color: "var(--ns-text)", marginTop: "0.25rem" }}>
-            {macroSummary.calories} <span style={{ fontSize: "0.85rem", fontWeight: 500, color: "var(--ns-text-muted)" }}>kcal</span>
+            {macroSummary.calories != null ? (
+              <>
+                {macroSummary.calories} <span style={{ fontSize: "0.85rem", fontWeight: 500, color: "var(--ns-text-muted)" }}>kcal</span>
+              </>
+            ) : (
+              <span style={{ fontSize: "1rem", color: "var(--ns-text-muted)" }}>Not set</span>
+            )}
           </div>
         </div>
         <div className="glass-panel" style={{ padding: "1.1rem", borderRadius: "12px", border: "1px solid var(--ns-border)", background: "#fff" }}>
-          <div style={{ fontSize: "0.78rem", color: "var(--ns-text-muted)", fontWeight: 600 }}>Protein ({macroSummary.proteinPct}%)</div>
-          <div style={{ fontSize: "1.45rem", fontWeight: 800, color: "#059669", marginTop: "0.25rem" }}>{macroSummary.proteinG}g</div>
+          <div style={{ fontSize: "0.78rem", color: "var(--ns-text-muted)", fontWeight: 600 }}>Protein ({macroSummary.proteinPct ?? "—"}%)</div>
+          <div style={{ fontSize: "1.45rem", fontWeight: 800, color: "#059669", marginTop: "0.25rem" }}>{macroSummary.proteinG != null ? `${macroSummary.proteinG}g` : "Not set"}</div>
         </div>
         <div className="glass-panel" style={{ padding: "1.1rem", borderRadius: "12px", border: "1px solid var(--ns-border)", background: "#fff" }}>
-          <div style={{ fontSize: "0.78rem", color: "var(--ns-text-muted)", fontWeight: 600 }}>Carbs ({macroSummary.carbsPct}%)</div>
-          <div style={{ fontSize: "1.45rem", fontWeight: 800, color: "#0284c7", marginTop: "0.25rem" }}>{macroSummary.carbsG}g</div>
+          <div style={{ fontSize: "0.78rem", color: "var(--ns-text-muted)", fontWeight: 600 }}>Carbs ({macroSummary.carbsPct ?? "—"}%)</div>
+          <div style={{ fontSize: "1.45rem", fontWeight: 800, color: "#0284c7", marginTop: "0.25rem" }}>{macroSummary.carbsG != null ? `${macroSummary.carbsG}g` : "Not set"}</div>
         </div>
         <div className="glass-panel" style={{ padding: "1.1rem", borderRadius: "12px", border: "1px solid var(--ns-border)", background: "#fff" }}>
-          <div style={{ fontSize: "0.78rem", color: "var(--ns-text-muted)", fontWeight: 600 }}>Healthy Fats ({macroSummary.fatPct}%)</div>
-          <div style={{ fontSize: "1.45rem", fontWeight: 800, color: "#d97706", marginTop: "0.25rem" }}>{macroSummary.fatG}g</div>
+          <div style={{ fontSize: "0.78rem", color: "var(--ns-text-muted)", fontWeight: 600 }}>Healthy Fats ({macroSummary.fatPct ?? "—"}%)</div>
+          <div style={{ fontSize: "1.45rem", fontWeight: 800, color: "#d97706", marginTop: "0.25rem" }}>{macroSummary.fatG != null ? `${macroSummary.fatG}g` : "Not set"}</div>
         </div>
         <div className="glass-panel" style={{ padding: "1.1rem", borderRadius: "12px", border: "1px solid var(--ns-border)", background: "#fff" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.78rem", color: "var(--ns-text-muted)", fontWeight: 600 }}>
             <Droplet size={15} color="#0284c7" /> Hydration Target
           </div>
           <div style={{ fontSize: "1.45rem", fontWeight: 800, color: "#0369a1", marginTop: "0.25rem" }}>
-            {(macroSummary.waterMl / 1000).toFixed(1)}L
+            {macroSummary.waterMl != null ? `${(macroSummary.waterMl / 1000).toFixed(1)}L` : "Not set"}
           </div>
         </div>
       </div>
@@ -190,8 +196,8 @@ export default function RequirementsOverviewTab({
               ).map((row, idx) => (
                 <tr key={idx}>
                   <td><strong>{row.name}</strong></td>
-                  <td className="text-muted">{row.baselineRda}</td>
-                  <td style={{ fontWeight: 700, color: "var(--ns-primary)" }}>{row.target}</td>
+                  <td className="text-muted">{row.baselineRda ?? "—"}</td>
+                  <td style={{ fontWeight: 700, color: "var(--ns-primary)" }}>{row.target ?? "Not set"}</td>
                   <td>
                     {row.actual !== null && row.actual !== undefined
                       ? `${row.actual}`
@@ -228,6 +234,24 @@ export default function RequirementsOverviewTab({
         </div>
       )}
 
+      {/* Clinical Assumptions & Data Gaps */}
+      {((Array.isArray(reqs?.clinicalAssumptions) && reqs.clinicalAssumptions.length > 0) ||
+        (Array.isArray(reqs?.dataGaps) && reqs.dataGaps.length > 0)) && (
+        <div className="ns-card" style={{ display: "grid", gap: "0.75rem" }}>
+          <h3 style={{ margin: 0, fontSize: "1.02rem", fontWeight: 700 }}>Clinical Calculation Assumptions & Data Gaps</h3>
+          {Array.isArray(reqs?.clinicalAssumptions) && reqs.clinicalAssumptions.length > 0 && (
+            <ul style={{ margin: 0, paddingLeft: "1.25rem", fontSize: "0.82rem", color: "var(--ns-text-secondary)", display: "grid", gap: "0.25rem" }}>
+              {reqs.clinicalAssumptions.map((a, idx) => <li key={`ca-${idx}`}>{a}</li>)}
+            </ul>
+          )}
+          {Array.isArray(reqs?.dataGaps) && reqs.dataGaps.length > 0 && (
+            <div style={{ fontSize: "0.82rem", color: "#92400e", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "8px", padding: "0.65rem 0.85rem" }}>
+              <strong>Missing Data / Unverified Items:</strong> {reqs.dataGaps.join(" • ")}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Detailed Nutrient Spectrum Cards */}
       {(innerTab === "all" || innerTab === "macros") && (
         <section style={{ display: "grid", gap: "0.85rem" }}>
@@ -240,7 +264,8 @@ export default function RequirementsOverviewTab({
                   {renderStatusBadge(m)}
                 </div>
                 <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "#0284c7", margin: "0.35rem 0" }}>
-                  Target: {m.target} {m.unit} <span style={{ fontSize: "0.75rem", fontWeight: 500, color: "var(--ns-text-muted)" }}>(RDA: {m.baselineRda} {m.unit})</span>
+                  Target: {m.target != null ? `${m.target} ${m.unit}` : "Not set"}{" "}
+                  {m.baselineRda != null && <span style={{ fontSize: "0.75rem", fontWeight: 500, color: "var(--ns-text-muted)" }}>(RDA: {m.baselineRda} {m.unit})</span>}
                 </div>
                 <p style={{ margin: "0 0 0.35rem 0", fontSize: "0.78rem", color: "var(--ns-text-muted)" }}>{m.role}</p>
                 <p style={{ margin: 0, fontSize: "0.76rem", color: "#059669" }}><strong>Guidance:</strong> {m.remedy}</p>
@@ -261,7 +286,7 @@ export default function RequirementsOverviewTab({
                   {renderStatusBadge(v)}
                 </div>
                 <div style={{ fontSize: "1.1rem", fontWeight: 800, color: "#0284c7", margin: "0.3rem 0" }}>
-                  Target: {v.target} {v.unit}
+                  Target: {v.target != null ? `${v.target} ${v.unit}` : "Not set"}
                 </div>
                 <p style={{ margin: "0 0 0.3rem 0", fontSize: "0.78rem", color: "var(--ns-text-muted)" }}>{v.fn}</p>
                 <p style={{ margin: 0, fontSize: "0.76rem", color: "var(--ns-text-muted)" }}><strong>Sources:</strong> {v.sources}</p>
@@ -282,7 +307,7 @@ export default function RequirementsOverviewTab({
                   {renderStatusBadge(m)}
                 </div>
                 <div style={{ fontSize: "1.1rem", fontWeight: 800, color: "#0284c7", margin: "0.3rem 0" }}>
-                  Target: {m.target} {m.unit}
+                  Target: {m.target != null ? `${m.target} ${m.unit}` : "Not set"}
                 </div>
                 <p style={{ margin: "0 0 0.3rem 0", fontSize: "0.78rem", color: "var(--ns-text-muted)" }}>{m.fn}</p>
                 <p style={{ margin: 0, fontSize: "0.76rem", color: "var(--ns-text-muted)" }}><strong>Sources:</strong> {m.sources}</p>

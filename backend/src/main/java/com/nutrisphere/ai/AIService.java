@@ -20,7 +20,13 @@ public class AIService {
     private final AIResponseValidator validator;
     private final ObjectMapper objectMapper;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.privacy.PrivacyConsentService privacyConsentService;
+
     public AIResponse query(AIRequest request) {
+        if (privacyConsentService != null && request.getPatientUserId() != null) {
+            privacyConsentService.assertAiProcessingAllowed(request.getPatientUserId());
+        }
         String context = contextBuilder.buildContextForPatient(request.getPatientUserId());
         String systemPrompt = promptBuilder.buildSystemPrompt();
         String userPrompt = promptBuilder.buildUserPrompt(request.getPrompt(), context);
@@ -30,6 +36,9 @@ public class AIService {
     }
 
     public AISummaryResponse getPatientSummary(Long patientUserId) {
+        if (privacyConsentService != null && patientUserId != null) {
+            privacyConsentService.assertAiProcessingAllowed(patientUserId);
+        }
         String context = contextBuilder.buildContextForPatient(patientUserId);
         String systemPrompt = promptBuilder.buildSystemPrompt()
             + " Return ONLY valid JSON with exactly these string fields: "

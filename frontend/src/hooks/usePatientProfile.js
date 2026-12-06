@@ -296,7 +296,7 @@ export default function usePatientProfile() {
         setLongitudinalData(longRes.value.data?.data || longRes.value.data || null);
       }
     } catch (err) {
-      alert("Failed to run AI deficiency analysis. Please try again.");
+      setUploadError(err.response?.data?.message || "Failed to run deficiency analysis. Please try again.");
     } finally {
       setAnalyzingReportId(null);
     }

@@ -12,4 +12,13 @@ public class AdherenceBarrier extends BaseEntity {
     @Column(name = "meal_type") private String mealType;
     @Column(name = "diet_plan_meal_id") private Long dietPlanMealId;
     @Column(name = "description", length = 500) private String description;
+    @Column(name = "resolved", nullable = false)
+    @Builder.Default
+    private boolean resolved = false;
+    @Column(name = "resolved_at")
+    private java.time.LocalDateTime resolvedAt;
+    @Column(name = "resolved_by_user_id")
+    private Long resolvedByUserId;
+    @Column(name = "resolution_notes", length = 500)
+    private String resolutionNotes;
 }

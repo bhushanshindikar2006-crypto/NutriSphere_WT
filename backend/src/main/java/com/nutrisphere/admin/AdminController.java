@@ -89,8 +89,22 @@ public class AdminController {
     public ApiResponse<Page<AuditLog>> getAuditLogs(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "30") int size,
-            @RequestParam(required = false) Long userId) {
-        PageRequest pr = PageRequest.of(page, Math.min(size, 100), Sort.by(Sort.Direction.DESC, "createdAt"));
+            @RequestParam(required = false) Long userId,
+            @RequestParam(required = false) String action,
+            @RequestParam(required = false) String entityType,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) LocalDateTime to) {
+        PageRequest pr = PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 100), Sort.by(Sort.Direction.DESC, "createdAt"));
+        boolean hasExtraFilters = (action != null && !action.isBlank())
+            || (entityType != null && !entityType.isBlank())
+            || from != null || to != null;
+        if (hasExtraFilters) {
+            return ApiResponse.success(auditLogRepo.findFiltered(
+                userId,
+                (action != null && !action.isBlank()) ? action.trim() : null,
+                (entityType != null && !entityType.isBlank()) ? entityType.trim() : null,
+                from, to, pr));
+        }
         if (userId != null) {
             return ApiResponse.success(auditLogRepo.findByUserId(userId, pr));
         }
@@ -114,7 +128,7 @@ public class AdminController {
                 dbStatus = "UP";
             }
         } catch (Exception e) {
-            dbStatus = "DOWN: " + e.getMessage();
+            dbStatus = "DOWN";
         }
 
         Map<String, Object> health = new LinkedHashMap<>();

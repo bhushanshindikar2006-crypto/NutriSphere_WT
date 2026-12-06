@@ -1,6 +1,7 @@
 import { useSearchParams } from "react-router-dom";
-import { TrendingUp, ClipboardList, Scale } from "lucide-react";
+import { TrendingUp, ClipboardList, Scale, AlertCircle } from "lucide-react";
 import LoadingSkeleton from "../../components/common/LoadingSkeleton";
+import ErrorState from "../../components/common/ErrorState";
 import usePatientProgress from "../../hooks/usePatientProgress";
 import ProgressHeaderAndKpis from "../../components/patient/progress/ProgressHeaderAndKpis";
 import ProgressNutritionAndAdherence from "../../components/patient/progress/ProgressNutritionAndAdherence";
@@ -35,8 +36,25 @@ export default function Progress() {
     );
   }
 
+  if (activeTab === "overview" && progress.error && !progress.analytics) {
+    return (
+      <div style={{ maxWidth: "1240px", margin: "1.5rem auto" }}>
+        <ErrorState title="Unable to Load Progress Telemetry" message={progress.error} onRetry={() => progress.loadAnalytics()} />
+      </div>
+    );
+  }
+
   return (
     <div style={{ maxWidth: "1240px", margin: "0 auto", display: "grid", gap: "1.5rem", paddingBottom: "4rem" }}>
+      {progress.actionError && (
+        <div role="alert" style={{ background: "#fef2f2", border: "1.5px solid #fecaca", color: "#991b1b", padding: "0.85rem 1.15rem", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.6rem" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.55rem" }}>
+            <AlertCircle size={18} color="#dc2626" />
+            <span style={{ fontSize: "0.86rem", fontWeight: 600 }}>{progress.actionError}</span>
+          </div>
+          <button type="button" onClick={() => progress.setActionError("")} style={{ background: "none", border: "none", color: "#991b1b", cursor: "pointer", fontWeight: 700 }}>Dismiss</button>
+        </div>
+      )}
       <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", borderBottom: "1px solid var(--border-color)", paddingBottom: "0.75rem" }}>
         {PROGRESS_TABS.map((t) => {
           const Icon = t.icon;

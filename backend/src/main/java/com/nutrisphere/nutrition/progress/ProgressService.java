@@ -213,60 +213,89 @@ public class ProgressService {
                     .orElse(null);
         }
 
-        double targetCal = plan != null && plan.getTargetCalories() != null && plan.getTargetCalories() > 0
+        Double targetCal = plan != null && plan.getTargetCalories() != null && plan.getTargetCalories() > 0
                 ? plan.getTargetCalories()
                 : (req != null && req.getCaloriesTarget() != null && req.getCaloriesTarget() > 0
                 ? req.getCaloriesTarget()
-                : (prof != null && prof.getTargetDailyCalories() != null && prof.getTargetDailyCalories() > 0 ? prof.getTargetDailyCalories() : 2000.0));
+                : (prof != null && prof.getTargetDailyCalories() != null && prof.getTargetDailyCalories() > 0 ? prof.getTargetDailyCalories() : null));
 
-        double targetProtein = plan != null && plan.getTargetProteinG() != null && plan.getTargetProteinG() > 0
+        Double targetProtein = plan != null && plan.getTargetProteinG() != null && plan.getTargetProteinG() > 0
                 ? plan.getTargetProteinG()
-                : (req != null && req.getProteinGTarget() != null && req.getProteinGTarget() > 0 ? req.getProteinGTarget() : 75.0);
+                : (req != null && req.getProteinGTarget() != null && req.getProteinGTarget() > 0 ? req.getProteinGTarget() : null);
 
-        double targetCarbs = plan != null && plan.getTargetCarbsG() != null && plan.getTargetCarbsG() > 0
+        Double targetCarbs = plan != null && plan.getTargetCarbsG() != null && plan.getTargetCarbsG() > 0
                 ? plan.getTargetCarbsG()
-                : (req != null && req.getCarbsGTarget() != null && req.getCarbsGTarget() > 0 ? req.getCarbsGTarget() : 250.0);
+                : (req != null && req.getCarbsGTarget() != null && req.getCarbsGTarget() > 0 ? req.getCarbsGTarget() : null);
 
-        double targetFat = plan != null && plan.getTargetFatG() != null && plan.getTargetFatG() > 0
+        Double targetFat = plan != null && plan.getTargetFatG() != null && plan.getTargetFatG() > 0
                 ? plan.getTargetFatG()
-                : (req != null && req.getFatGTarget() != null && req.getFatGTarget() > 0 ? req.getFatGTarget() : 55.0);
+                : (req != null && req.getFatGTarget() != null && req.getFatGTarget() > 0 ? req.getFatGTarget() : null);
 
-        double targetFiber = plan != null && plan.getTargetFiberG() != null && plan.getTargetFiberG() > 0
+        Double targetFiber = plan != null && plan.getTargetFiberG() != null && plan.getTargetFiberG() > 0
                 ? plan.getTargetFiberG()
-                : (req != null && req.getFiberGTarget() != null && req.getFiberGTarget() > 0 ? req.getFiberGTarget() : 30.0);
+                : (req != null && req.getFiberGTarget() != null && req.getFiberGTarget() > 0 ? req.getFiberGTarget() : null);
 
-        double targetWater = plan != null && plan.getTargetWaterMl() != null && plan.getTargetWaterMl() > 0
+        Double targetWater = plan != null && plan.getTargetWaterMl() != null && plan.getTargetWaterMl() > 0
                 ? plan.getTargetWaterMl()
-                : (prof != null && prof.getTargetDailyWaterMl() != null && prof.getTargetDailyWaterMl() > 0 ? prof.getTargetDailyWaterMl() : 2500.0);
+                : (prof != null && prof.getTargetDailyWaterMl() != null && prof.getTargetDailyWaterMl() > 0 ? prof.getTargetDailyWaterMl() : null);
+
+        boolean hasTargets = targetCal != null || targetProtein != null || targetWater != null;
 
         boolean isMale = prof != null && prof.getGender() == Gender.MALE;
-        double targetIron = isMale ? 19.0 : 29.0; // ICMR-NIN RDA
-        double targetCalcium = 1000.0;           // ICMR-NIN RDA
-        Double targetWeight = prof != null ? prof.getTargetWeightKg() : null;
-
-        String activitySummary = prof != null && prof.getActivityLevel() != null
-                ? formatActivitySummary(prof)
-                : "Activity telemetry not recorded";
-
-        // Calculate Energy Expenditure Baselines (BMR & TDEE)
-        double weightVal = (prof != null && prof.getWeightKg() != null && prof.getWeightKg() > 0) ? prof.getWeightKg() : 70.0;
-        double heightVal = (prof != null && prof.getHeightCm() != null && prof.getHeightCm() > 0) ? prof.getHeightCm() : 170.0;
-        int ageVal = (prof != null && prof.getDateOfBirth() != null) ? java.time.Period.between(prof.getDateOfBirth(), today).getYears() : 30;
-        boolean isFemaleVal = prof != null && prof.getGender() == Gender.FEMALE;
-        double bmrVal = Math.round((10.0 * weightVal) + (6.25 * heightVal) - (5.0 * ageVal) + (isFemaleVal ? -161.0 : 5.0));
-
-        double actMultiplier = 1.375;
-        if (prof != null && prof.getActivityLevel() != null) {
-            switch (prof.getActivityLevel()) {
-                case SEDENTARY -> actMultiplier = 1.2;
-                case LIGHTLY_ACTIVE -> actMultiplier = 1.375;
-                case MODERATELY_ACTIVE -> actMultiplier = 1.55;
-                case VERY_ACTIVE -> actMultiplier = 1.725;
-                case EXTRA_ACTIVE -> actMultiplier = 1.9;
+        int ageForRda = (prof != null && prof.getDateOfBirth() != null)
+                ? java.time.Period.between(prof.getDateOfBirth(), today).getYears()
+                : 30;
+        Double targetIron = null;
+        Double targetCalcium = null;
+        if (prof != null) {
+            if (ageForRda >= 19) {
+                targetIron = isMale ? 19.0 : (ageForRda <= 50 ? 29.0 : 19.0);
+                targetCalcium = ageForRda > 60 ? 1200.0 : 1000.0;
+            } else {
+                targetIron = isMale ? 22.0 : 30.0;
+                targetCalcium = 850.0;
             }
         }
-        double tdeeVal = Math.round(bmrVal * actMultiplier);
-        double activeBurnVal = Math.max(0, tdeeVal - bmrVal);
+        Double targetWeight = prof != null ? prof.getTargetWeightKg() : null;
+
+        boolean hasActivityLogs = prof != null && prof.getExerciseType() != null && !prof.getExerciseType().isBlank();
+        String activitySummary = (prof != null && prof.getActivityLevel() != null)
+                ? (hasActivityLogs ? formatActivitySummary(prof)
+                    : "Estimated from lifestyle multiplier (" + formatActivitySummary(prof) + "); no exercise logs recorded")
+                : "Activity telemetry not recorded";
+
+        // Calculate BMR / TDEE ONLY from recorded patient anthropometrics (never invent weight/height/age defaults)
+        boolean hasAnthropometrics = prof != null && prof.getWeightKg() != null && prof.getWeightKg() > 0
+                && prof.getHeightCm() != null && prof.getHeightCm() > 0
+                && prof.getGender() != null;
+        Double bmrVal = null;
+        Double tdeeVal = null;
+        Double activeBurnVal = null;
+        if (hasAnthropometrics) {
+            double weightVal = prof.getWeightKg();
+            double heightVal = prof.getHeightCm();
+            boolean isFemaleVal = prof.getGender() == Gender.FEMALE;
+            bmrVal = (double) Math.round((10.0 * weightVal) + (6.25 * heightVal) - (5.0 * ageForRda) + (isFemaleVal ? -161.0 : 5.0));
+            double actMultiplier = 1.375;
+            if (prof.getActivityLevel() != null) {
+                switch (prof.getActivityLevel()) {
+                    case SEDENTARY -> actMultiplier = 1.2;
+                    case LIGHTLY_ACTIVE -> actMultiplier = 1.375;
+                    case MODERATELY_ACTIVE -> actMultiplier = 1.55;
+                    case VERY_ACTIVE -> actMultiplier = 1.725;
+                    case EXTRA_ACTIVE -> actMultiplier = 1.9;
+                }
+            }
+            tdeeVal = (double) Math.round(bmrVal * actMultiplier);
+            activeBurnVal = prof.getActivityLevel() != null ? Math.max(0.0, tdeeVal - bmrVal) : null;
+        }
+
+        double effTargetCal = targetCal != null ? targetCal : 0.0;
+        double effTargetProt = targetProtein != null ? targetProtein : 0.0;
+        double effTargetCarbs = targetCarbs != null ? targetCarbs : 0.0;
+        double effTargetFat = targetFat != null ? targetFat : 0.0;
+        double effTargetFiber = targetFiber != null ? targetFiber : 0.0;
+        double effTargetWater = targetWater != null ? targetWater : 0.0;
 
         // 2. Fetch Selected Period Records
         List<DietPlanMeal> periodMeals = Collections.emptyList();
@@ -308,6 +337,9 @@ public class ProgressService {
         int totalReplacedAcrossPeriod = 0;
         int totalSkippedAcrossPeriod = 0;
         int totalPendingAcrossPeriod = 0;
+        int elapsedScheduledAcrossPeriod = 0;
+        int elapsedEatenAcrossPeriod = 0;
+        int elapsedDaysCount = 0;
 
         double sumActualCalories = 0.0;
         double sumActualProtein = 0.0;
@@ -315,8 +347,8 @@ public class ProgressService {
         double sumActualFat = 0.0;
         double sumActualFiber = 0.0;
         double sumActualWater = 0.0;
-        double sumActualIron = 0.0;
-        double sumActualCalcium = 0.0;
+        int daysWithFoodData = 0;
+        int daysWithWaterData = 0;
         int daysWithNutritionData = 0;
 
         List<ProgressAnalyticsResponse.HeatmapDayDto> heatmap = new ArrayList<>(periodDays);
@@ -399,8 +431,20 @@ public class ProgressService {
                 }
             }
 
-            // Additional non-prescribed food: adds to nutrition intake, but NOT to prescribed meal count
+            Set<Long> completedMealIdsForDay = new HashSet<>();
+            for (DietPlanMeal m : dayMeals) {
+                String st = m.getTrackingStatus() != null ? m.getTrackingStatus().toUpperCase() : "PENDING";
+                boolean eaten = ("COMPLETED".equals(st) || m.isEaten()) && !"REPLACED".equals(st) && !"SKIPPED".equals(st);
+                if (eaten && m.getId() != null) completedMealIdsForDay.add(m.getId());
+            }
+
+            // Additional non-prescribed food: adds to nutrition intake, excluding logs mirroring COMPLETED plan meals
+            boolean hasAnyFoodLog = false;
             for (FoodLog fl : dayFoodLogs) {
+                if (fl.getDietPlanMealId() != null && completedMealIdsForDay.contains(fl.getDietPlanMealId())) {
+                    continue;
+                }
+                hasAnyFoodLog = true;
                 if (fl.getCalories() != null) dayCalories += fl.getCalories();
                 if (fl.getProteinG() != null) dayProtein += fl.getProteinG();
                 if (fl.getCarbsG() != null) dayCarbs += fl.getCarbsG();
@@ -412,7 +456,7 @@ public class ProgressService {
                     .mapToDouble(w -> w.getAmountMl() != null ? w.getAmountMl() : 0.0)
                     .sum();
 
-            // Iron & Calcium actuals are null unless food composition records explicitly measure micronutrients.
+            // Iron & Calcium actuals remain null unless tracked via IFCT food composition rows
             Double dayIron = null;
             Double dayCalcium = null;
 
@@ -426,38 +470,53 @@ public class ProgressService {
             totalSkippedAcrossPeriod += skippedCount;
             totalPendingAcrossPeriod += pendingCount;
 
-            if (dayCalories > 0 || dayWater > 0 || scheduledCount > 0) {
-                daysWithNutritionData++;
+            boolean isElapsedDate = !cur.isAfter(today);
+            if (isElapsedDate) {
+                elapsedDaysCount++;
+                elapsedScheduledAcrossPeriod += scheduledCount;
+                elapsedEatenAcrossPeriod += eatenCount;
+            }
+
+            boolean hasDayFood = !completedMealIdsForDay.isEmpty() || hasAnyFoodLog || dayCalories > 0;
+            boolean hasDayWater = !dayWaterLogs.isEmpty() || dayWater > 0;
+            if (hasDayFood) {
+                daysWithFoodData++;
                 sumActualCalories += dayCalories;
                 sumActualProtein += dayProtein;
                 sumActualCarbs += dayCarbs;
                 sumActualFat += dayFat;
                 sumActualFiber += dayFiber;
+            }
+            if (hasDayWater) {
+                daysWithWaterData++;
                 sumActualWater += dayWater;
+            }
+            if (hasDayFood || hasDayWater) {
+                daysWithNutritionData++;
             }
 
             dailyTrends.add(ProgressAnalyticsResponse.DailyTrendDto.builder()
                     .date(cur)
                     .dayLabel(cur.format(dayLabelFmt))
                     .weekday(cur.format(weekdayFmt))
-                    .targetCalories(round1(targetCal))
+                    .targetCalories(targetCal != null ? round1(targetCal) : null)
                     .actualCalories(round1(dayCalories))
-                    .bmrCalories(round1(bmrVal))
-                    .tdeeCalories(round1(tdeeVal))
-                    .activeBurnCalories(round1(activeBurnVal))
-                    .targetProteinG(round1(targetProtein))
+                    .bmrCalories(bmrVal != null ? round1(bmrVal) : null)
+                    .tdeeCalories(tdeeVal != null ? round1(tdeeVal) : null)
+                    .activeBurnCalories(activeBurnVal != null ? round1(activeBurnVal) : null)
+                    .targetProteinG(targetProtein != null ? round1(targetProtein) : null)
                     .actualProteinG(round1(dayProtein))
-                    .targetCarbsG(round1(targetCarbs))
+                    .targetCarbsG(targetCarbs != null ? round1(targetCarbs) : null)
                     .actualCarbsG(round1(dayCarbs))
-                    .targetFatG(round1(targetFat))
+                    .targetFatG(targetFat != null ? round1(targetFat) : null)
                     .actualFatG(round1(dayFat))
-                    .targetFiberG(round1(targetFiber))
+                    .targetFiberG(targetFiber != null ? round1(targetFiber) : null)
                     .actualFiberG(round1(dayFiber))
-                    .targetWaterMl(round1(targetWater))
+                    .targetWaterMl(targetWater != null ? round1(targetWater) : null)
                     .actualWaterMl(round1(dayWater))
-                    .targetIronMg(round1(targetIron))
+                    .targetIronMg(targetIron != null ? round1(targetIron) : null)
                     .actualIronMg(dayIron)
-                    .targetCalciumMg(round1(targetCalcium))
+                    .targetCalciumMg(targetCalcium != null ? round1(targetCalcium) : null)
                     .actualCalciumMg(dayCalcium)
                     .mealsScheduled(scheduledCount)
                     .mealsEaten(eatenCount)
@@ -491,18 +550,16 @@ public class ProgressService {
             cur = cur.plusDays(1);
         }
 
-        // 4. Compute Overview Statistics for Current Period
-        double avgDailyCal = daysWithNutritionData > 0 ? sumActualCalories / daysWithNutritionData : 0.0;
-        double avgDailyProt = daysWithNutritionData > 0 ? sumActualProtein / daysWithNutritionData : 0.0;
-        double avgDailyCarb = daysWithNutritionData > 0 ? sumActualCarbs / daysWithNutritionData : 0.0;
-        double avgDailyFat = daysWithNutritionData > 0 ? sumActualFat / daysWithNutritionData : 0.0;
-        double avgDailyFib = daysWithNutritionData > 0 ? sumActualFiber / daysWithNutritionData : 0.0;
-        double avgDailyWat = daysWithNutritionData > 0 ? sumActualWater / daysWithNutritionData : 0.0;
-        double avgDailyFe = daysWithNutritionData > 0 ? sumActualIron / daysWithNutritionData : 0.0;
-        double avgDailyCa = daysWithNutritionData > 0 ? sumActualCalcium / daysWithNutritionData : 0.0;
+        // 4. Compute Overview Statistics for Current Period (dividing by active logged days, excluding future scheduled days)
+        double avgDailyCal = daysWithFoodData > 0 ? sumActualCalories / daysWithFoodData : 0.0;
+        double avgDailyProt = daysWithFoodData > 0 ? sumActualProtein / daysWithFoodData : 0.0;
+        double avgDailyCarb = daysWithFoodData > 0 ? sumActualCarbs / daysWithFoodData : 0.0;
+        double avgDailyFat = daysWithFoodData > 0 ? sumActualFat / daysWithFoodData : 0.0;
+        double avgDailyFib = daysWithFoodData > 0 ? sumActualFiber / daysWithFoodData : 0.0;
+        double avgDailyWat = daysWithWaterData > 0 ? sumActualWater / daysWithWaterData : 0.0;
 
-        Double overallAdherence = totalScheduledAcrossPeriod > 0
-                ? round1(((double) totalEatenAcrossPeriod / totalScheduledAcrossPeriod) * 100.0)
+        Double overallAdherence = elapsedScheduledAcrossPeriod > 0
+                ? round1(((double) elapsedEatenAcrossPeriod / elapsedScheduledAcrossPeriod) * 100.0)
                 : (daysWithNutritionData > 0 ? 0.0 : null);
 
         // 5. Compute Previous Equivalent Period Comparison (Strictly when historical data exists)
@@ -522,23 +579,27 @@ public class ProgressService {
                     : Collections.emptyList();
 
             int prevScheduled = prevMeals.size();
-            long prevEaten = prevMeals.stream().filter(m -> {
+            Set<Long> prevCompletedIds = new HashSet<>();
+            Set<LocalDate> prevFoodDates = new HashSet<>();
+            for (DietPlanMeal m : prevMeals) {
                 String st = m.getTrackingStatus() != null ? m.getTrackingStatus().toUpperCase() : "";
-                return ("COMPLETED".equals(st) || m.isEaten()) && !"REPLACED".equals(st) && !"SKIPPED".equals(st);
-            }).count();
+                if (("COMPLETED".equals(st) || m.isEaten()) && !"REPLACED".equals(st) && !"SKIPPED".equals(st)) {
+                    if (m.getId() != null) prevCompletedIds.add(m.getId());
+                    if (m.getPlanDate() != null) prevFoodDates.add(m.getPlanDate());
+                }
+            }
 
             if (prevScheduled > 0 || !prevLogs.isEmpty() || !prevWater.isEmpty()) {
                 hasPrevData = true;
                 if (prevScheduled > 0) {
-                    adherencePrev = round1(((double) prevEaten / prevScheduled) * 100.0);
+                    adherencePrev = round1(((double) prevCompletedIds.size() / prevScheduled) * 100.0);
                 }
 
                 Map<Long, List<MealItem>> prevMealItems = fetchMealItems(prevMeals);
                 double prevTotalCal = 0.0;
                 double prevTotalProt = 0.0;
                 for (DietPlanMeal m : prevMeals) {
-                    String st = m.getTrackingStatus() != null ? m.getTrackingStatus().toUpperCase() : "";
-                    if (("COMPLETED".equals(st) || m.isEaten()) && !"REPLACED".equals(st) && !"SKIPPED".equals(st)) {
+                    if (m.getId() != null && prevCompletedIds.contains(m.getId())) {
                         for (MealItem it : prevMealItems.getOrDefault(m.getId(), Collections.emptyList())) {
                             if (it.getCalories() != null) prevTotalCal += it.getCalories();
                             if (it.getProteinG() != null) prevTotalProt += it.getProteinG();
@@ -546,17 +607,28 @@ public class ProgressService {
                     }
                 }
                 for (FoodLog fl : prevLogs) {
+                    if (fl.getDietPlanMealId() != null && prevCompletedIds.contains(fl.getDietPlanMealId())) {
+                        continue;
+                    }
+                    if (fl.getLogDate() != null) prevFoodDates.add(fl.getLogDate());
                     if (fl.getCalories() != null) prevTotalCal += fl.getCalories();
                     if (fl.getProteinG() != null) prevTotalProt += fl.getProteinG();
                 }
 
+                Set<LocalDate> prevWaterDates = prevWater.stream()
+                        .filter(w -> w.getLogDate() != null && w.getAmountMl() != null && w.getAmountMl() > 0)
+                        .map(WaterLog::getLogDate).collect(Collectors.toSet());
                 double prevTotalWat = prevWater.stream()
                         .mapToDouble(w -> w.getAmountMl() != null ? w.getAmountMl() : 0.0)
                         .sum();
 
-                avgDailyCalPrev = round1(prevTotalCal / periodDays);
-                avgDailyProtPrev = round1(prevTotalProt / periodDays);
-                avgDailyWatPrev = round1(prevTotalWat / periodDays);
+                if (!prevFoodDates.isEmpty()) {
+                    avgDailyCalPrev = round1(prevTotalCal / prevFoodDates.size());
+                    avgDailyProtPrev = round1(prevTotalProt / prevFoodDates.size());
+                }
+                if (!prevWaterDates.isEmpty()) {
+                    avgDailyWatPrev = round1(prevTotalWat / prevWaterDates.size());
+                }
             }
         }
 
@@ -634,15 +706,16 @@ public class ProgressService {
 
         // 8. Hydration Section
         long daysMeetingWaterTarget = dailyTrends.stream()
+                .filter(d -> !d.getDate().isAfter(today))
                 .filter(d -> d.getActualWaterMl() != null && d.getTargetWaterMl() != null && d.getTargetWaterMl() > 0 && d.getActualWaterMl() >= d.getTargetWaterMl())
                 .count();
-        Double waterCompliancePct = periodDays > 0 ? round1(((double) daysMeetingWaterTarget / periodDays) * 100.0) : 0.0;
+        Double waterCompliancePct = elapsedDaysCount > 0 ? round1(((double) daysMeetingWaterTarget / elapsedDaysCount) * 100.0) : null;
 
         ProgressAnalyticsResponse.HydrationAnalyticsDto hydrationAnalytics = ProgressAnalyticsResponse.HydrationAnalyticsDto.builder()
-                .targetWaterMl(round1(targetWater))
+                .targetWaterMl(targetWater != null ? round1(targetWater) : null)
                 .avgDailyWaterMl(round1(avgDailyWat))
                 .totalWaterMl(round1(sumActualWater))
-                .daysLogged(daysWithNutritionData)
+                .daysLogged(daysWithWaterData)
                 .targetCompliancePercent(waterCompliancePct)
                 .weeklyTrend(buildWeeklyHydration(dailyTrends))
                 .monthlyTrend(buildMonthlyHydration(dailyTrends))
@@ -658,10 +731,10 @@ public class ProgressService {
         Double carbCalPct = totalMacroKcal > 0 ? round1((carbKcal / totalMacroKcal) * 100.0) : 0.0;
         Double fatCalPct = totalMacroKcal > 0 ? round1((fatKcal / totalMacroKcal) * 100.0) : 0.0;
 
-        Double protAchieved = targetProtein > 0 ? round1((avgDailyProt / targetProtein) * 100.0) : 0.0;
-        Double carbAchieved = targetCarbs > 0 ? round1((avgDailyCarb / targetCarbs) * 100.0) : 0.0;
-        Double fatAchieved = targetFat > 0 ? round1((avgDailyFat / targetFat) * 100.0) : 0.0;
-        Double fibAchieved = targetFiber > 0 ? round1((avgDailyFib / targetFiber) * 100.0) : 0.0;
+        Double protAchieved = effTargetProt > 0 ? round1((avgDailyProt / effTargetProt) * 100.0) : null;
+        Double carbAchieved = effTargetCarbs > 0 ? round1((avgDailyCarb / effTargetCarbs) * 100.0) : null;
+        Double fatAchieved = effTargetFat > 0 ? round1((avgDailyFat / effTargetFat) * 100.0) : null;
+        Double fibAchieved = effTargetFiber > 0 ? round1((avgDailyFib / effTargetFiber) * 100.0) : null;
 
         ProgressAnalyticsResponse.MacroDistributionDto macroDistribution = ProgressAnalyticsResponse.MacroDistributionDto.builder()
                 .proteinCaloriePercent(protCalPct)
@@ -671,10 +744,10 @@ public class ProgressService {
                 .avgCarbsG(round1(avgDailyCarb))
                 .avgFatG(round1(avgDailyFat))
                 .avgFiberG(round1(avgDailyFib))
-                .targetProteinG(round1(targetProtein))
-                .targetCarbsG(round1(targetCarbs))
-                .targetFatG(round1(targetFat))
-                .targetFiberG(round1(targetFiber))
+                .targetProteinG(targetProtein != null ? round1(targetProtein) : null)
+                .targetCarbsG(targetCarbs != null ? round1(targetCarbs) : null)
+                .targetFatG(targetFat != null ? round1(targetFat) : null)
+                .targetFiberG(targetFiber != null ? round1(targetFiber) : null)
                 .proteinTargetAchievedPercent(protAchieved)
                 .carbsTargetAchievedPercent(carbAchieved)
                 .fatTargetAchievedPercent(fatAchieved)
@@ -684,31 +757,37 @@ public class ProgressService {
         // 10. Micronutrients (actuals remain null unless tracked via elemental composition tables)
         ProgressAnalyticsResponse.MicronutrientAnalyticsDto micronutrients = ProgressAnalyticsResponse.MicronutrientAnalyticsDto.builder()
                 .avgDailyIronMg(null)
-                .targetIronMg(round1(targetIron))
+                .targetIronMg(targetIron != null ? round1(targetIron) : null)
                 .ironTargetAchievedPercent(null)
                 .avgDailyCalciumMg(null)
-                .targetCalciumMg(round1(targetCalcium))
+                .targetCalciumMg(targetCalcium != null ? round1(targetCalcium) : null)
                 .calciumTargetAchievedPercent(null)
                 .build();
 
         // 11. Additional Feature 1: Weekly Health Summary
         int lastDaysCount = Math.min(7, dailyTrends.size());
         List<ProgressAnalyticsResponse.DailyTrendDto> last7Days = dailyTrends.subList(dailyTrends.size() - lastDaysCount, dailyTrends.size());
-        double wAvgCal = last7Days.stream().mapToDouble(d -> d.getActualCalories() != null ? d.getActualCalories() : 0.0).average().orElse(0.0);
-        double wAvgProt = last7Days.stream().mapToDouble(d -> d.getActualProteinG() != null ? d.getActualProteinG() : 0.0).average().orElse(0.0);
-        double wAvgWat = last7Days.stream().mapToDouble(d -> d.getActualWaterMl() != null ? d.getActualWaterMl() : 0.0).average().orElse(0.0);
-        int wSched = last7Days.stream().mapToInt(ProgressAnalyticsResponse.DailyTrendDto::getMealsScheduled).sum();
-        int wEaten = last7Days.stream().mapToInt(ProgressAnalyticsResponse.DailyTrendDto::getMealsEaten).sum();
+        double wAvgCal = last7Days.stream()
+                .filter(d -> d.getActualCalories() != null && (d.getActualCalories() > 0 || d.getMealsEaten() > 0))
+                .mapToDouble(ProgressAnalyticsResponse.DailyTrendDto::getActualCalories).average().orElse(0.0);
+        double wAvgProt = last7Days.stream()
+                .filter(d -> d.getActualProteinG() != null && (d.getActualProteinG() > 0 || d.getMealsEaten() > 0))
+                .mapToDouble(ProgressAnalyticsResponse.DailyTrendDto::getActualProteinG).average().orElse(0.0);
+        double wAvgWat = last7Days.stream()
+                .filter(d -> d.getActualWaterMl() != null && d.getActualWaterMl() > 0)
+                .mapToDouble(ProgressAnalyticsResponse.DailyTrendDto::getActualWaterMl).average().orElse(0.0);
+        int wSched = last7Days.stream().filter(d -> !d.getDate().isAfter(today)).mapToInt(ProgressAnalyticsResponse.DailyTrendDto::getMealsScheduled).sum();
+        int wEaten = last7Days.stream().filter(d -> !d.getDate().isAfter(today)).mapToInt(ProgressAnalyticsResponse.DailyTrendDto::getMealsEaten).sum();
         Double wAdherence = wSched > 0 ? round1(((double) wEaten / wSched) * 100.0) : null;
 
         ProgressAnalyticsResponse.WeeklyHealthSummaryDto weeklySummary = ProgressAnalyticsResponse.WeeklyHealthSummaryDto.builder()
                 .avgCalories(round1(wAvgCal))
-                .targetCalories(round1(targetCal))
+                .targetCalories(targetCal != null ? round1(targetCal) : null)
                 .avgProteinG(round1(wAvgProt))
-                .targetProteinG(round1(targetProtein))
+                .targetProteinG(targetProtein != null ? round1(targetProtein) : null)
                 .mealAdherencePercent(wAdherence)
                 .avgWaterMl(round1(wAvgWat))
-                .targetWaterMl(round1(targetWater))
+                .targetWaterMl(targetWater != null ? round1(targetWater) : null)
                 .weightChangeKg(weeklyWeightChange)
                 .periodLabel(last7Days.get(0).getDate().format(dayLabelFmt) + " – " + last7Days.get(last7Days.size() - 1).getDate().format(dayLabelFmt))
                 .build();
@@ -716,18 +795,18 @@ public class ProgressService {
         // 12. Additional Feature 2: Nutrition Gap Analysis
         ProgressAnalyticsResponse.NutritionGapAnalysisDto gapAnalysis = buildGapAnalysis(
                 effStart, effEnd,
-                avgDailyProt, targetProtein,
-                avgDailyFib, targetFiber,
-                avgDailyCarb, targetCarbs,
-                avgDailyFat, targetFat,
-                avgDailyWat, targetWater,
-                avgDailyFe, targetIron,
-                avgDailyCa, targetCalcium
+                avgDailyProt, effTargetProt,
+                avgDailyFib, effTargetFiber,
+                avgDailyCarb, effTargetCarbs,
+                avgDailyFat, effTargetFat,
+                avgDailyWat, effTargetWater,
+                0.0, targetIron != null ? targetIron : 0.0,
+                0.0, targetCalcium != null ? targetCalcium : 0.0
         );
 
         // 13. Additional Feature 3: Meaningful Milestones
         List<ProgressAnalyticsResponse.ProgressMilestoneDto> milestones = buildMilestones(
-                measurements, dailyTrends, plan, targetWater
+                measurements, dailyTrends, plan, effTargetWater
         );
 
         // 14. Additional Feature 4: Clinician Review Insights
@@ -778,6 +857,8 @@ public class ProgressService {
                 .weightChangeKg(latestWeight != null && startingWeight != null ? round1(latestWeight - startingWeight) : null)
                 .targetWeightKg(targetWeight)
                 .activitySummary(activitySummary)
+                .hasActivityLogs(hasActivityLogs)
+                .hasTargets(hasTargets)
                 .hasPreviousPeriodData(hasPrevData)
                 .dailyTrends(dailyTrends)
                 .adherence(adherenceAnalytics)
@@ -950,13 +1031,14 @@ public class ProgressService {
 
     private List<ProgressAnalyticsResponse.PeriodMetricDto> buildWeeklyAdherence(List<ProgressAnalyticsResponse.DailyTrendDto> trends) {
         List<ProgressAnalyticsResponse.PeriodMetricDto> result = new ArrayList<>();
+        LocalDate today = LocalDate.now();
         int chunk = 7;
         for (int i = 0; i < trends.size(); i += chunk) {
             int endIdx = Math.min(i + chunk, trends.size());
             List<ProgressAnalyticsResponse.DailyTrendDto> sub = trends.subList(i, endIdx);
-            int scheduled = sub.stream().mapToInt(ProgressAnalyticsResponse.DailyTrendDto::getMealsScheduled).sum();
-            int eaten = sub.stream().mapToInt(ProgressAnalyticsResponse.DailyTrendDto::getMealsEaten).sum();
-            Double adherence = scheduled > 0 ? round1(((double) eaten / scheduled) * 100.0) : 0.0;
+            int scheduled = sub.stream().filter(d -> !d.getDate().isAfter(today)).mapToInt(ProgressAnalyticsResponse.DailyTrendDto::getMealsScheduled).sum();
+            int eaten = sub.stream().filter(d -> !d.getDate().isAfter(today)).mapToInt(ProgressAnalyticsResponse.DailyTrendDto::getMealsEaten).sum();
+            Double adherence = scheduled > 0 ? round1(((double) eaten / scheduled) * 100.0) : null;
             String label = "Week " + ((i / chunk) + 1);
             result.add(ProgressAnalyticsResponse.PeriodMetricDto.builder()
                     .label(label)
@@ -974,11 +1056,12 @@ public class ProgressService {
                 .collect(Collectors.groupingBy(d -> d.getDate().format(DateTimeFormatter.ofPattern("MMM yyyy")), LinkedHashMap::new, Collectors.toList()));
 
         List<ProgressAnalyticsResponse.PeriodMetricDto> result = new ArrayList<>();
+        LocalDate today = LocalDate.now();
         for (Map.Entry<String, List<ProgressAnalyticsResponse.DailyTrendDto>> entry : byMonth.entrySet()) {
             List<ProgressAnalyticsResponse.DailyTrendDto> sub = entry.getValue();
-            int scheduled = sub.stream().mapToInt(ProgressAnalyticsResponse.DailyTrendDto::getMealsScheduled).sum();
-            int eaten = sub.stream().mapToInt(ProgressAnalyticsResponse.DailyTrendDto::getMealsEaten).sum();
-            Double adherence = scheduled > 0 ? round1(((double) eaten / scheduled) * 100.0) : 0.0;
+            int scheduled = sub.stream().filter(d -> !d.getDate().isAfter(today)).mapToInt(ProgressAnalyticsResponse.DailyTrendDto::getMealsScheduled).sum();
+            int eaten = sub.stream().filter(d -> !d.getDate().isAfter(today)).mapToInt(ProgressAnalyticsResponse.DailyTrendDto::getMealsEaten).sum();
+            Double adherence = scheduled > 0 ? round1(((double) eaten / scheduled) * 100.0) : null;
             result.add(ProgressAnalyticsResponse.PeriodMetricDto.builder()
                     .label(entry.getKey())
                     .startDate(sub.get(0).getDate().toString())
@@ -997,13 +1080,13 @@ public class ProgressService {
             int endIdx = Math.min(i + chunk, trends.size());
             List<ProgressAnalyticsResponse.DailyTrendDto> sub = trends.subList(i, endIdx);
             double avgWater = sub.stream().mapToDouble(d -> d.getActualWaterMl() != null ? d.getActualWaterMl() : 0.0).average().orElse(0.0);
-            double target = sub.get(0).getTargetWaterMl() != null ? sub.get(0).getTargetWaterMl() : 2500.0;
+            Double target = sub.get(0).getTargetWaterMl();
             result.add(ProgressAnalyticsResponse.PeriodMetricDto.builder()
                     .label("Week " + ((i / chunk) + 1))
                     .startDate(sub.get(0).getDate().toString())
                     .endDate(sub.get(sub.size() - 1).getDate().toString())
                     .value(round1(avgWater))
-                    .target(round1(target))
+                    .target(target != null ? round1(target) : null)
                     .build());
         }
         return result;
@@ -1017,13 +1100,13 @@ public class ProgressService {
         for (Map.Entry<String, List<ProgressAnalyticsResponse.DailyTrendDto>> entry : byMonth.entrySet()) {
             List<ProgressAnalyticsResponse.DailyTrendDto> sub = entry.getValue();
             double avgWater = sub.stream().mapToDouble(d -> d.getActualWaterMl() != null ? d.getActualWaterMl() : 0.0).average().orElse(0.0);
-            double target = sub.get(0).getTargetWaterMl() != null ? sub.get(0).getTargetWaterMl() : 2500.0;
+            Double target = sub.get(0).getTargetWaterMl();
             result.add(ProgressAnalyticsResponse.PeriodMetricDto.builder()
                     .label(entry.getKey())
                     .startDate(sub.get(0).getDate().toString())
                     .endDate(sub.get(sub.size() - 1).getDate().toString())
                     .value(round1(avgWater))
-                    .target(round1(target))
+                    .target(target != null ? round1(target) : null)
                     .build());
         }
         return result;

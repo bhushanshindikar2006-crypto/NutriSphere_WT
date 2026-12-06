@@ -68,18 +68,18 @@ public class CareTeamService {
                         .userId(u.getId())
                         .fullName(u.getFullName().startsWith("Dr.") ? u.getFullName() : "Dr. " + u.getFullName())
                         .role("DOCTOR")
-                        .specialization(p.map(DoctorProfile::getSpecialization).orElse("Attending Physician"))
-                        .qualifications(p.map(DoctorProfile::getDegree).orElse("MBBS, MD"))
-                        .institution(p.map(DoctorProfile::getHospitalName).orElse("NutriSphere Clinical Network"))
-                        .address(p.map(DoctorProfile::getHospitalAddress).orElse("Clinical Care Pavilion"))
+                        .specialization(p.map(DoctorProfile::getSpecialization).orElse(null))
+                        .qualifications(p.map(DoctorProfile::getDegree).orElse(null))
+                        .institution(p.map(DoctorProfile::getHospitalName).orElse(null))
+                        .address(p.map(DoctorProfile::getHospitalAddress).orElse(null))
                         .email(u.getEmail())
-                        .phoneNumber(u.getPhoneNumber() != null ? u.getPhoneNumber() : "Confidential Direct Line")
+                        .phoneNumber(u.getPhoneNumber())
                         .profileImageUrl(u.getProfileImageUrl())
                         .assignedDate(dp.getAssignedDate())
-                        .status("ACTIVE")
-                        .licenseNumber(p.map(DoctorProfile::getLicenseNumber).orElse("MCI-VERIFIED"))
-                        .bio(p.map(DoctorProfile::getBio).orElse("Dedicated clinical specialist overseeing metabolic health."))
-                        .yearsExperience(p.map(DoctorProfile::getYearsExperience).orElse(8))
+                        .status(u.getStatus() != null ? u.getStatus().name() : "ACTIVE")
+                        .licenseNumber(p.map(DoctorProfile::getLicenseNumber).orElse(null))
+                        .bio(p.map(DoctorProfile::getBio).orElse(null))
+                        .yearsExperience(p.map(DoctorProfile::getYearsExperience).orElse(null))
                         .consultationFee(p.map(DoctorProfile::getConsultationFee).orElse(null))
                         .build();
 
@@ -99,18 +99,18 @@ public class CareTeamService {
                         .userId(u.getId())
                         .fullName(u.getFullName())
                         .role("DIETITIAN")
-                        .specialization(p.map(DietitianProfile::getSpecialization).orElse("Clinical Dietitian"))
-                        .qualifications(p.map(DietitianProfile::getDegree).orElse("M.Sc. Clinical Nutrition, RD"))
-                        .institution(p.map(DietitianProfile::getClinicName).orElse("NutriSphere Dietary Centre"))
-                        .address(p.map(DietitianProfile::getClinicAddress).orElse("Therapeutic Nutrition Wing"))
+                        .specialization(p.map(DietitianProfile::getSpecialization).orElse(null))
+                        .qualifications(p.map(DietitianProfile::getDegree).orElse(null))
+                        .institution(p.map(DietitianProfile::getClinicName).orElse(null))
+                        .address(p.map(DietitianProfile::getClinicAddress).orElse(null))
                         .email(u.getEmail())
-                        .phoneNumber(u.getPhoneNumber() != null ? u.getPhoneNumber() : "Confidential Direct Line")
+                        .phoneNumber(u.getPhoneNumber())
                         .profileImageUrl(u.getProfileImageUrl())
                         .assignedDate(dp.getAssignedDate())
-                        .status("ACTIVE")
-                        .licenseNumber(p.map(DietitianProfile::getLicenseNumber).orElse("IDA-REGISTERED"))
-                        .bio(p.map(DietitianProfile::getBio).orElse("Specialist in therapeutic meal calibration and macronutrient balancing."))
-                        .yearsExperience(p.map(DietitianProfile::getYearsExperience).orElse(6))
+                        .status(u.getStatus() != null ? u.getStatus().name() : "ACTIVE")
+                        .licenseNumber(p.map(DietitianProfile::getLicenseNumber).orElse(null))
+                        .bio(p.map(DietitianProfile::getBio).orElse(null))
+                        .yearsExperience(p.map(DietitianProfile::getYearsExperience).orElse(null))
                         .consultationFee(p.map(DietitianProfile::getConsultationFee).orElse(null))
                         .build();
 
@@ -301,30 +301,42 @@ public class CareTeamService {
      */
     @Transactional
     public AppointmentDto bookAppointment(Long patientUserId, BookAppointmentRequest req) {
+        if (req.getAppointmentDate() == null || req.getAppointmentDate().isBefore(LocalDateTime.now())) {
+            throw new com.nutrisphere.exception.BadRequestException("Appointment date must be in the future.");
+        }
         User patient = userRepo.findById(patientUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Patient", patientUserId));
         User clinician = userRepo.findById(req.getClinicianUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("Clinician", req.getClinicianUserId()));
+        if (clinician.getStatus() != null && clinician.getStatus() != com.nutrisphere.common.enums.Status.ACTIVE) {
+            throw new com.nutrisphere.exception.BadRequestException("Selected clinician account is not active.");
+        }
 
         assertClinicianAssignedToPatient(patientUserId, clinician.getId(), clinician.getRole());
+
+        var conflicts = appointmentRepo.findByClinicianUserIdAndAppointmentDateBetweenAndStatusNot(
+                clinician.getId(),
+                req.getAppointmentDate().minusMinutes(29),
+                req.getAppointmentDate().plusMinutes(29),
+                "CANCELLED");
+        if (conflicts != null && !conflicts.isEmpty()) {
+            throw new com.nutrisphere.exception.BadRequestException("Clinician already has a scheduled appointment within 30 minutes of this time.");
+        }
 
         String type = req.getAppointmentType() != null && !req.getAppointmentType().isBlank()
                 ? req.getAppointmentType()
                 : "TELECONSULTATION";
 
         String meetingLink = null;
-        if (type.equalsIgnoreCase("TELECONSULTATION") || type.toLowerCase().contains("video") || type.toLowerCase().contains("online")) {
-            meetingLink = "https://meet.nutrisphere.com/teleconsult/" + UUID.randomUUID().toString().substring(0, 8);
-        }
 
         String location = req.getLocation();
         if (location == null || location.isBlank()) {
             if (clinician.getRole() == Role.DOCTOR) {
                 location = doctorRepo.findByUserId(clinician.getId())
-                        .map(DoctorProfile::getHospitalName).orElse("NutriSphere Clinical Hospital");
+                        .map(DoctorProfile::getHospitalName).orElse(null);
             } else {
                 location = dietitianRepo.findByUserId(clinician.getId())
-                        .map(DietitianProfile::getClinicName).orElse("NutriSphere Clinical Nutrition Wing");
+                        .map(DietitianProfile::getClinicName).orElse(null);
             }
         }
 
@@ -398,11 +410,26 @@ public class CareTeamService {
      */
     @Transactional
     public AppointmentDto rescheduleAppointment(Long currentUserId, Long appointmentId, LocalDateTime newDate, String reason) {
+        if (newDate == null || newDate.isBefore(LocalDateTime.now())) {
+            throw new com.nutrisphere.exception.BadRequestException("Rescheduled date must be in the future.");
+        }
         Appointment appt = appointmentRepo.findById(appointmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", appointmentId));
 
         if (!appt.getPatientUserId().equals(currentUserId) && !appt.getClinicianUserId().equals(currentUserId)) {
             throw new ForbiddenException("You are not authorized to reschedule this appointment.");
+        }
+        if ("CANCELLED".equalsIgnoreCase(appt.getStatus()) || "COMPLETED".equalsIgnoreCase(appt.getStatus())) {
+            throw new com.nutrisphere.exception.BadRequestException("Cancelled or completed appointments cannot be rescheduled.");
+        }
+
+        var conflicts = appointmentRepo.findByClinicianUserIdAndAppointmentDateBetweenAndStatusNot(
+                appt.getClinicianUserId(),
+                newDate.minusMinutes(29),
+                newDate.plusMinutes(29),
+                "CANCELLED");
+        if (conflicts != null && conflicts.stream().anyMatch(c -> !Objects.equals(c.getId(), appt.getId()))) {
+            throw new com.nutrisphere.exception.BadRequestException("Clinician already has another appointment within 30 minutes of this time.");
         }
 
         appt.setAppointmentDate(newDate);
@@ -438,12 +465,17 @@ public class CareTeamService {
     public List<ClinicalInstructionDto> getInstructions(Long patientUserId) {
         List<ClinicalInstructionDto> result = new ArrayList<>();
 
+        Map<Long, User> userCache = new HashMap<>();
+
         // 1. Direct instructions from clinical_instructions
         List<ClinicalInstruction> directList = instructionRepo.findByPatientUserIdOrderByCreatedAtDesc(patientUserId);
         for (ClinicalInstruction ci : directList) {
-            String authorName = userRepo.findById(ci.getAuthorUserId())
-                    .map(u -> ci.getAuthorRole() == Role.DOCTOR ? "Dr. " + u.getFullName() : u.getFullName() + " (Dietitian)")
-                    .orElse("Attending Clinician");
+            User authorUser = ci.getAuthorUserId() != null
+                    ? userCache.computeIfAbsent(ci.getAuthorUserId(), id -> userRepo.findById(id).orElse(null))
+                    : null;
+            String authorName = authorUser != null
+                    ? (ci.getAuthorRole() == Role.DOCTOR ? "Dr. " + authorUser.getFullName() : authorUser.getFullName() + " (Dietitian)")
+                    : "Attending Clinician";
 
             result.add(ClinicalInstructionDto.builder()
                     .id(ci.getId())
@@ -500,9 +532,10 @@ public class CareTeamService {
             if (followUp != null && !followUp.isBlank()) sb.append("Follow-up: ").append(followUp);
 
             if (sb.length() > 0) {
-                String docName = userRepo.findById(c.getDoctorUserId())
-                        .map(u -> "Dr. " + u.getFullName())
-                        .orElse("Attending Physician");
+                User docUser = c.getDoctorUserId() != null
+                        ? userCache.computeIfAbsent(c.getDoctorUserId(), id -> userRepo.findById(id).orElse(null))
+                        : null;
+                String docName = docUser != null ? "Dr. " + docUser.getFullName() : "Attending Physician";
 
                 result.add(ClinicalInstructionDto.builder()
                         .id(200000L + c.getId())

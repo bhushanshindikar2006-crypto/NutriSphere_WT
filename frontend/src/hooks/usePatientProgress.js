@@ -29,8 +29,6 @@ const MACRO_COLORS = {
   fiber: "#10b981"
 };
 
-const PIE_COLORS = ["#0284c7", "#0ea5e9", "#6366f1"];
-
 
 export default function usePatientProgress() {
   const todayStr = useMemo(() => getKolkataDate(), []);
@@ -44,6 +42,7 @@ export default function usePatientProgress() {
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
 
   // Tab & View States
@@ -125,9 +124,10 @@ export default function usePatientProgress() {
   // Handle Weight Entry Submit (Add or Edit)
   const handleSaveWeight = async (e) => {
     e.preventDefault();
+    setActionError("");
     const w = parseFloat(weightForm.weightKg);
     if (!w || w <= 0 || isNaN(w)) {
-      alert("Please enter a valid weight in kilograms.");
+      setActionError("Please enter a valid weight in kilograms.");
       return;
     }
 
@@ -159,7 +159,7 @@ export default function usePatientProgress() {
       loadAnalytics(true);
     } catch (err) {
       console.error("Failed to save weight", err);
-      alert(err.response?.data?.message || "Failed to record weight entry.");
+      setActionError(err.response?.data?.message || "Failed to record weight entry.");
     } finally {
       setSubmittingWeight(false);
     }
@@ -179,6 +179,7 @@ export default function usePatientProgress() {
 
   const handleDeleteWeight = async () => {
     if (!deleteConfirmId) return;
+    setActionError("");
     setDeletingWeight(true);
     try {
       await progressService.deleteMeasurement(deleteConfirmId);
@@ -186,7 +187,7 @@ export default function usePatientProgress() {
       loadAnalytics(true);
     } catch (err) {
       console.error("Failed to delete measurement", err);
-      alert("Failed to delete measurement entry.");
+      setActionError(err.response?.data?.message || "Failed to delete measurement entry.");
     } finally {
       setDeletingWeight(false);
     }
@@ -195,9 +196,10 @@ export default function usePatientProgress() {
   // Handle Water Entry Submit
   const handleSaveWater = async (e) => {
     e.preventDefault();
+    setActionError("");
     const amt = parseFloat(waterForm.amountMl);
     if (!amt || amt <= 0 || isNaN(amt)) {
-      alert("Please select or enter a valid water volume.");
+      setActionError("Please select or enter a valid water volume.");
       return;
     }
 
@@ -214,7 +216,7 @@ export default function usePatientProgress() {
       loadAnalytics(true);
     } catch (err) {
       console.error("Failed to log water", err);
-      alert("Failed to log water intake.");
+      setActionError(err.response?.data?.message || "Failed to log water intake.");
     } finally {
       setSubmittingWater(false);
     }
@@ -318,8 +320,8 @@ export default function usePatientProgress() {
     return analytics.dailyTrends.map((d) => ({
       date: d.dayLabel,
       intake: d.actualCalories || 0,
-      tdee: d.tdeeCalories || Math.round((d.targetCalories || 2000) * 1.05),
-      bmr: d.bmrCalories || Math.round((d.targetCalories || 2000) * 0.72)
+      tdee: d.tdeeCalories ?? null,
+      bmr: d.bmrCalories ?? null
     }));
   }, [analytics]);
 
@@ -348,7 +350,7 @@ export default function usePatientProgress() {
 
 
   return {
-    todayStr, periodPreset, startDate, setStartDate, endDate, setEndDate, analytics, loading, error, refreshing,
+    todayStr, periodPreset, startDate, setStartDate, endDate, setEndDate, analytics, loading, error, actionError, setActionError, refreshing,
   calorieView, setCalorieView, selectedMacro, setSelectedMacro, adherenceTrendView, setAdherenceTrendView,
   hydrationView, setHydrationView, showWeightHistory, setShowWeightHistory, selectedHeatmapDay, setSelectedHeatmapDay,
   weightModalOpen, setWeightModalOpen, editingWeightId, setEditingWeightId, weightForm, setWeightForm, submittingWeight,

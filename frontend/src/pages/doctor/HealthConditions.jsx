@@ -216,11 +216,15 @@ export default function HealthConditions() {
       {/* Conditions List */}
       <div>
         <h4 style={{ margin: "0 0 1rem 0" }}>Active Diagnoses ({conditions.length})</h4>
+        {loading ? (
+          <p className="text-muted">Loading patient conditions...</p>
+        ) : (
         <div style={{ display: "grid", gap: "0.75rem" }}>
           {conditions.map((c) => (
             <ConditionCard key={c.id} condition={c} onDelete={handleDeleteCondition} />
           ))}
         </div>
+        )}
       </div>
     </div>
   );

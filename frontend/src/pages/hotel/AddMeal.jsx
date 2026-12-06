@@ -8,11 +8,12 @@ export default function AddMeal() {
   const [formData, setFormData] = useState({
     name: "",
     category: "LUNCH",
-    price: 14.99,
+    price: 180,
     calories: 500,
-    proteinG: 35,
-    carbsG: 50,
-    fatG: 15,
+    proteinG: 22,
+    carbsG: 52,
+    fatG: 14,
+    allergens: "",
     description: "",
     ingredients: "",
     isAvailable: true,
@@ -25,20 +26,19 @@ export default function AddMeal() {
     setLoading(true);
     setErrorMsg("");
     try {
-      const catMap = { BREAKFAST: 1, LUNCH: 2, DINNER: 3, SNACK: 4 };
       await api.post("/hotel/meals", {
         name: formData.name,
         category: formData.category,
-        categoryId: catMap[formData.category] || 2,
         price: Number(formData.price),
         calories: Number(formData.calories),
         proteinG: Number(formData.proteinG),
         carbsG: Number(formData.carbsG),
         fatG: Number(formData.fatG),
         description: formData.description,
+        ingredientsJson: formData.ingredients || null,
         available: Boolean(formData.isAvailable),
         isAvailable: Boolean(formData.isAvailable),
-        allergens: formData.allergens || "None",
+        allergens: formData.allergens?.trim() || "None",
       });
       navigate("/hotel/menu");
     } catch (err) {
@@ -76,7 +76,7 @@ export default function AddMeal() {
                 type="text"
                 className="input-field"
                 required
-                placeholder="e.g. Sesame Crusted Ahi Tuna Bowl"
+                placeholder="e.g. Palak Paneer & Multigrain Roti Bowl"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 style={{ width: "100%" }}
@@ -98,7 +98,7 @@ export default function AddMeal() {
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "1rem" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: "1rem" }}>
             <div>
               <label className="form-label">Price (₹)</label>
               <input
@@ -144,6 +144,29 @@ export default function AddMeal() {
                 style={{ width: "100%" }}
               />
             </div>
+            <div>
+              <label className="form-label">Fat (g)</label>
+              <input
+                type="number"
+                className="input-field"
+                required
+                value={formData.fatG}
+                onChange={(e) => setFormData({ ...formData, fatG: e.target.value })}
+                style={{ width: "100%" }}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="form-label">Declared Allergens</label>
+            <input
+              type="text"
+              className="input-field"
+              placeholder="e.g. Dairy, Gluten, Peanuts (leave empty if none)"
+              value={formData.allergens}
+              onChange={(e) => setFormData({ ...formData, allergens: e.target.value })}
+              style={{ width: "100%" }}
+            />
           </div>
 
           <div>
@@ -163,7 +186,7 @@ export default function AddMeal() {
             <input
               type="text"
               className="input-field"
-              placeholder="e.g. 150g Tuna, Wild rice, Edamame, Sesame oil"
+              placeholder="e.g. 120g Spinach, 80g Paneer, Whole wheat atta, Jeera"
               value={formData.ingredients}
               onChange={(e) => setFormData({ ...formData, ingredients: e.target.value })}
               style={{ width: "100%" }}

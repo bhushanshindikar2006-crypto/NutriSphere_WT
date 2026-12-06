@@ -7,4 +7,5 @@ public interface AdaptiveRecommendationRepository extends JpaRepository<Adaptive
     List<AdaptiveRecommendation> findByPatientUserIdOrderByCreatedAtDesc(Long patientUserId);
     List<AdaptiveRecommendation> findByPatientUserIdAndStatus(Long patientUserId, AdaptiveRecommendationStatus status);
     List<AdaptiveRecommendation> findByDietPlanIdOrderByCreatedAtDesc(Long dietPlanId);
+    List<AdaptiveRecommendation> findByStatusOrderByCreatedAtDesc(AdaptiveRecommendationStatus status);
 }

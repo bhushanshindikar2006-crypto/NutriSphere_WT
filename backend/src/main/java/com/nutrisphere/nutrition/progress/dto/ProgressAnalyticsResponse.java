@@ -31,6 +31,8 @@ public class ProgressAnalyticsResponse {
     private Double weightChangeKg;
     private Double targetWeightKg; // clinician defined, null if not specified
     private String activitySummary;
+    private Boolean hasActivityLogs;
+    private Boolean hasTargets;
     private boolean hasPreviousPeriodData;
 
     // 2. Nutrition Trends (Daily time-series)

@@ -72,8 +72,8 @@ public class EmailService {
             message.setText(body);
             mailSender.send(message);
         } catch (MailException | IllegalArgumentException ex) {
-            // Log the link so local development keeps working when SMTP is not configured.
-            log.warn("Email '{}' to {} could not be sent ({}). Link: {}", subject, recipient, ex.getMessage(), link);
+            log.warn("Email '{}' to {} could not be sent ({}). Link token redacted from logs.",
+                subject, recipient, ex.getMessage());
             throw new EmailDeliveryException("Unable to deliver email", ex);
         }
     }

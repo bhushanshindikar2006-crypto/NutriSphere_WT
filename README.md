@@ -28,9 +28,9 @@
 
 ## 🏗️ Architecture & Technology Stack
 
-- **Backend**: Spring Boot 3.3.4, Java 17, Spring Security 6 (Stateless JWT), Spring Data JPA, Hibernate 6.5, Flyway Migration (`V19+`).
-- **Frontend**: React 19.2, Vite 8.3, React Router v7 (`react-router-dom` 7.x), TypeScript (`allowJs` hybrid migration), CSS Variables Design System (light/dark themes, responsive to 360px).
-- **Database**: MySQL 8.0 with relational integrity across 40 managed tables.
+- **Backend**: Spring Boot 3.3.4, Java 17, Spring Security 6 (Stateless JWT + TOTP 2FA), Spring Data JPA, Hibernate 6.5, Flyway Migrations (`V1`–`V24`).
+- **Frontend**: React 19.2.8, Vite 8.x, React Router v7 (`react-router-dom` 7.18.x), TypeScript (`allowJs` hybrid migration), CSS Variables Design System (light/dark themes, responsive to 360px).
+- **Database**: MySQL 8.0+ with relational integrity managed by Flyway schema migrations (`V1`–`V24`).
 
 ---
 

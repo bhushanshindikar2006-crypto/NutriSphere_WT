@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 
 
-export default function DietPlanClinicalModals({ handleResubmitPlan, generated, handleTrackMeal, handleSaveMealEdit, items, handleApprovePlan, replaceModalMeal, setReplaceModalMeal, replaceFoodName, setReplaceFoodName, replaceReason, setReplaceReason, editMealModal, setEditMealModal, editMealForm, setEditMealForm, savingMealEdit, approvalModalOpen, setApprovalModalOpen, approvalNotes, setApprovalNotes, approving, reviewLogs, auditModalOpen, setAuditModalOpen, resubmitModalOpen, setResubmitModalOpen, resubmitNotes, setResubmitNotes, resubmitting, cleanMealName }) {
+export default function DietPlanClinicalModals({ handleResubmitPlan, handleTrackMeal, handleSaveMealEdit, handleApprovePlan, replaceModalMeal, setReplaceModalMeal, replaceFoodName, setReplaceFoodName, replaceReason, setReplaceReason, editMealModal, setEditMealModal, editMealForm, setEditMealForm, savingMealEdit, approvalModalOpen, setApprovalModalOpen, approvalNotes, setApprovalNotes, approving, reviewLogs, auditModalOpen, setAuditModalOpen, resubmitModalOpen, setResubmitModalOpen, resubmitNotes, setResubmitNotes, resubmitting, cleanMealName }) {
   return (
     <>
       {/* ============================================================== */}

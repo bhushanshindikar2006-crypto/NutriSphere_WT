@@ -16,6 +16,7 @@ const HealthConditions = lazy(() => import("../pages/doctor/HealthConditions"));
 const MedicalHistory = lazy(() => import("../pages/doctor/MedicalHistory"));
 const Reports = lazy(() => import("../pages/doctor/Reports"));
 const Profile = lazy(() => import("../pages/doctor/Profile"));
+const ClinicalCareTeam = lazy(() => import("../pages/clinical/ClinicalCareTeam"));
 const Notifications = lazy(() => import("../pages/common/Notifications"));
 
 export default function DoctorRoutes() {
@@ -43,6 +44,7 @@ export default function DoctorRoutes() {
         <Route path="/add-laboratory" element={<Navigate to="../reports?tab=add-lab" replace />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/profile/edit" element={<Navigate to="../profile?edit=true" replace />} />
+        <Route path="/care-team" element={<ClinicalCareTeam />} />
         <Route path="/notifications" element={<Notifications />} />
         <Route path="*" element={<Navigate to="/doctor" replace />} />
       </Routes>

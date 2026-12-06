@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 
 
-export default function DietPlanActionModals({ todayStr, handleGenerate30DayPlan, handleSaveAddFood, foodName, targetCalories, profile, genModalOpen, setGenModalOpen, genStartDate, setGenStartDate, genMode, setGenMode, addFoodModalOpen, setAddFoodModalOpen, editingLogId, foodSearchQuery, setFoodSearchQuery, searchResults, setSearchResults, searchingFoods, setSelectedFoodItem, addFoodForm, setAddFoodForm, calcPreview, savingAddFood, SERVING_UNITS, MEAL_CATEGORIES }) {
+export default function DietPlanActionModals({ todayStr, handleGenerate30DayPlan, handleSaveAddFood, targetCalories, profile, genModalOpen, setGenModalOpen, genStartDate, setGenStartDate, genMode, setGenMode, addFoodModalOpen, setAddFoodModalOpen, editingLogId, foodSearchQuery, setFoodSearchQuery, searchResults, setSearchResults, searchingFoods, setSelectedFoodItem, addFoodForm, setAddFoodForm, calcPreview, savingAddFood, SERVING_UNITS, MEAL_CATEGORIES }) {
   return (
     <>
       {/* ============================================================== */}
@@ -86,10 +86,10 @@ export default function DietPlanActionModals({ todayStr, handleGenerate30DayPlan
                 <div style={{ fontWeight: 700, marginBottom: "0.3rem", color: "var(--text-main)" }}>
                   Verified Patient Context:
                 </div>
-                <div>• Dietary Preference: <strong>{profile?.dietaryPreference || "Vegetarian"}</strong></div>
-                <div>• Health Conditions: <strong>{profile?.diagnosedConditions || "General Wellness"}</strong></div>
+                <div>• Dietary Preference: <strong>{profile?.dietaryPreference || "Not specified"}</strong></div>
+                <div>• Health Conditions: <strong>{profile?.diagnosedConditions || "None reported"}</strong></div>
                 <div>• Allergies: <strong>{profile?.allergies || "None reported"}</strong></div>
-                <div>• Daily Energy Target: <strong style={{ color: "var(--primary)", fontWeight: 700 }}>{Math.round(targetCalories)} kcal</strong></div>
+                <div>• Daily Energy Target: <strong style={{ color: "var(--primary)", fontWeight: 700 }}>{targetCalories != null ? `${Math.round(targetCalories)} kcal` : "Not set"}</strong></div>
               </div>
 
               {/* Modal Actions */}

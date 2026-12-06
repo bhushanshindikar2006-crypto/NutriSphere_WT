@@ -55,6 +55,7 @@ public class DietitianService {
 
     public DietitianProfileResponse getDietitianById(Long dietitianUserId) {
         DietitianProfile p = dietitianRepository.findByUserId(dietitianUserId)
+            .filter(d -> d.getUser() == null || d.getUser().getStatus() == com.nutrisphere.common.enums.Status.ACTIVE)
             .orElseThrow(() -> new ResourceNotFoundException("Dietitian", dietitianUserId));
         return dietitianMapper.toResponse(p);
     }
@@ -77,11 +78,12 @@ public class DietitianService {
                 || p.getStatus() == com.nutrisphere.nutrition.dietplan.DietPlanStatus.UNDER_REVIEW
         ).count();
 
-        // Also count if plans are assigned directly to the patients
+        // Also count active plans directly assigned to cohort patients via indexed IN query
         if (activeCount == 0 && !patientIds.isEmpty()) {
-            activeCount = dietPlanRepository.findAll().stream()
-                .filter(p -> patientIds.contains(p.getPatientUserId()) && p.getStatus() == com.nutrisphere.nutrition.dietplan.DietPlanStatus.APPROVED)
-                .count();
+            activeCount = dietPlanRepository.findByPatientUserIdInAndStatusInOrderByCreatedAtDesc(
+                patientIds,
+                java.util.List.of(com.nutrisphere.nutrition.dietplan.DietPlanStatus.APPROVED)
+            ).size();
         }
 
         r.setActiveDietPlans((int) activeCount);
