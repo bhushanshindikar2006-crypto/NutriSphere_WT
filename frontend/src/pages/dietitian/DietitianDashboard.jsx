@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import api from "../../services/api";
-import { Users, FileText, Activity, Clock, CheckCircle2, Plus, ArrowRight, UserCheck } from "lucide-react";
+import careTeamService from "../../services/careTeamService";
+import { Users, FileText, Activity, Clock, CheckCircle2, Plus, ArrowRight, UserCheck, MessageSquare } from "lucide-react";
 import Loading from "../../components/common/Loading";
 import ErrorState from "../../components/common/ErrorState";
 import EmptyState from "../../components/common/EmptyState";
@@ -12,6 +13,7 @@ export default function DietitianDashboard() {
   const [stats, setStats] = useState(null);
   const [patients, setPatients] = useState([]);
   const [pendingPlans, setPendingPlans] = useState([]);
+  const [inbox, setInbox] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -21,14 +23,16 @@ export default function DietitianDashboard() {
     setError("");
     setActionError("");
     try {
-      const [statsRes, patientsRes, plansRes] = await Promise.allSettled([
+      const [statsRes, patientsRes, plansRes, inboxRes] = await Promise.allSettled([
         api.get("/dietitians/dashboard"),
         api.get("/dietitians/patients"),
-        api.get("/nutrition/diet-plans/pending")
+        api.get("/nutrition/diet-plans/pending"),
+        careTeamService.getInbox()
       ]);
       if (statsRes.status === "fulfilled" && statsRes.value.data?.success) setStats(statsRes.value.data.data);
       if (patientsRes.status === "fulfilled" && patientsRes.value.data?.success) setPatients(patientsRes.value.data.data || []);
       if (plansRes.status === "fulfilled" && plansRes.value.data?.success) setPendingPlans(plansRes.value.data.data || []);
+      if (inboxRes.status === "fulfilled") setInbox(Array.isArray(inboxRes.value) ? inboxRes.value : []);
       if (statsRes.status === "rejected" && patientsRes.status === "rejected") setError("Unable to load dietitian workspace.");
     } catch {
       setError("Unable to load dietitian workspace.");
@@ -74,6 +78,9 @@ export default function DietitianDashboard() {
           </p>
         </div>
         <div className="ns-action-row">
+          <Link to="/dietitian/care-team" className="btn btn-outline">
+            <MessageSquare size={17} /> Inbox ({inbox.reduce((s, c) => s + Number(c.unreadCount || 0), 0)} Unread)
+          </Link>
           <Link to="/dietitian/create-plan" className="btn btn-primary"><Plus size={17} /> Create Diet Plan</Link>
           <Link to="/dietitian/plans?tab=pending" className="btn btn-outline"><Clock size={17} /> Approvals ({pendingPlans.length})</Link>
         </div>
@@ -184,6 +191,34 @@ export default function DietitianDashboard() {
             </div>
           )}
         </div>
+      </div>
+
+      <div className="ns-card" data-testid="dietitian-patient-inbox">
+        <div className="ns-card-header">
+          <h3 className="ns-card-title"><MessageSquare size={18} style={{ verticalAlign: "middle", marginRight: 6 }} />Patient Messages / Inbox ({inbox.length})</h3>
+          <Link to="/dietitian/care-team" className="link">Open Care Team <ArrowRight size={14} /></Link>
+        </div>
+        {inbox.length === 0 ? (
+          <EmptyState title="No Patient Messages Yet" description="Direct messages from assigned patients appear here." />
+        ) : (
+          <div className="ns-dash-split">
+            {inbox.map((conv) => (
+              <div key={conv.patientUserId} className="ns-item-card">
+                <div className="ns-page-head">
+                  <strong>{conv.patientName || `Patient #${conv.patientUserId}`}</strong>
+                  <StatusBadge status={conv.unreadCount > 0 ? "PENDING" : "COMPLETED"} size="sm">
+                    {conv.unreadCount > 0 ? `${conv.unreadCount} Unread` : `${conv.totalMessages || 0} msgs`}
+                  </StatusBadge>
+                </div>
+                <p className="ns-page-sub">{conv.lastMessage || "No messages yet"}</p>
+                <div className="ns-page-head">
+                  <span className="ns-page-sub">{conv.lastSentAt ? new Date(conv.lastSentAt).toLocaleString() : ""}</span>
+                  <Link to={`/dietitian/care-team?patientId=${conv.patientUserId}`} className="btn btn-outline">Open Chat</Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

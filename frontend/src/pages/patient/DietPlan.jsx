@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sparkles, CheckCircle2, AlertTriangle, ShieldCheck, ShoppingCart, FileDown, Printer } from "lucide-react";
+import { Sparkles, CheckCircle2, AlertTriangle, ShieldCheck, ShoppingCart, FileDown, Printer, RefreshCw, Activity } from "lucide-react";
 import api from "../../services/api";
 import usePatientDietPlan from "../../hooks/usePatientDietPlan";
 import PlanStatusAndReviewSection from "../../components/patient/dietPlan/PlanStatusAndReviewSection";
@@ -10,16 +10,18 @@ import DietPlanActionModals from "../../components/patient/dietPlan/DietPlanActi
 import DietPlanClinicalModals from "../../components/patient/dietPlan/DietPlanClinicalModals";
 import GroceryListModal from "../../components/patient/dietPlan/GroceryListModal";
 import PlanValidationReportCard from "../../components/nutrition/PlanValidationReportCard";
+import UnifiedHealthAssessmentPanel from "../../components/clinical/UnifiedHealthAssessmentPanel";
 
 export default function DietPlan() {
   const { t } = useTranslation();
   const dp = usePatientDietPlan();
   const [groceryOpen, setGroceryOpen] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [showAssessment, setShowAssessment] = useState(false);
   const {
     selectedDate, todayStr, setGenStartDate, setGenModalOpen, generatingAi,
     isDietitian, isAdmin, activePlan, setApprovalModalOpen,
-    successBanner, pageError, setPageError
+    successBanner, pageError, setPageError, handleResumeGeneration, resumingGeneration
   } = dp;
   const canAccessApprovedOutputs = Boolean(
     activePlan?.id && (activePlan.status === "APPROVED" || isDietitian || isAdmin)
@@ -98,6 +100,15 @@ export default function DietPlan() {
           )}
 
           <button
+            type="button"
+            onClick={() => setShowAssessment((v) => !v)}
+            className="btn btn-outline"
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem" }}
+          >
+            <Activity size={15} /> {showAssessment ? "Hide Health Analysis" : "View Health Analysis"}
+          </button>
+
+          <button
             onClick={() => {
               setGenStartDate(selectedDate || todayStr);
               setGenModalOpen(true);
@@ -167,6 +178,72 @@ export default function DietPlan() {
         }}>
           <AlertTriangle size={18} color="#ef4444" />
           <span>{pageError}</span>
+        </div>
+      )}
+
+      {showAssessment && (
+        <div style={{ marginBottom: "1.25rem" }}>
+          <UnifiedHealthAssessmentPanel compact={true} />
+        </div>
+      )}
+
+      {activePlan && activePlan.status && activePlan.status !== "APPROVED" && (
+        <div
+          data-testid="pending-approval-preview-banner"
+          style={{
+            background: "rgba(14, 165, 233, 0.08)",
+            border: "1px solid rgba(14, 165, 233, 0.28)",
+            color: "#0369a1",
+            padding: "0.85rem 1.15rem",
+            borderRadius: "var(--radius-md)",
+            marginBottom: "1.1rem",
+            fontSize: "0.86rem",
+            fontWeight: 600,
+          }}
+        >
+          Pending Clinical Approval ({activePlan.status}) — Preview Only: Your full {activePlan.totalDays || 30}-day meals are ready to inspect below. Meal tracking, grocery list, and PDF export unlock once your Dietitian/Doctor approves the plan.
+        </div>
+      )}
+
+      {activePlan?.batchStatus && activePlan.batchStatus !== "COMPLETED" && (
+        <div
+          data-testid="ai-batch-progress-banner"
+          style={{
+            background: ["FAILED", "VALIDATION_FAILED"].includes(activePlan.batchStatus) ? "#fef2f2" : "#fffbeb",
+            border: `1px solid ${["FAILED", "VALIDATION_FAILED"].includes(activePlan.batchStatus) ? "#fecaca" : "#fde68a"}`,
+            color: ["FAILED", "VALIDATION_FAILED"].includes(activePlan.batchStatus) ? "#991b1b" : "#92400e",
+            padding: "0.9rem 1.15rem",
+            borderRadius: "var(--radius-md)",
+            marginBottom: "1.1rem",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "0.75rem",
+            fontSize: "0.85rem",
+          }}
+        >
+          <div>
+            <strong>
+              30-Day Generation Status: {activePlan.batchStatus} ({activePlan.daysGenerated || 0} / {activePlan.totalDays || 30} days generated
+              {activePlan.currentBatch ? ` • Batch ${activePlan.currentBatch}` : ""})
+            </strong>
+            {activePlan.lastGenerationError && (
+              <div style={{ marginTop: "0.2rem", fontSize: "0.8rem" }}>{activePlan.lastGenerationError}</div>
+            )}
+          </div>
+          {["PARTIALLY_GENERATED", "FAILED", "VALIDATION_FAILED"].includes(activePlan.batchStatus) && (
+            <button
+              type="button"
+              onClick={() => handleResumeGeneration(activePlan.id)}
+              disabled={resumingGeneration}
+              className="btn btn-primary btn-sm"
+              style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
+            >
+              <RefreshCw size={14} className={resumingGeneration ? "animate-spin" : ""} />
+              {resumingGeneration ? "Resuming..." : "Resume Missing Dates"}
+            </button>
+          )}
         </div>
       )}
 

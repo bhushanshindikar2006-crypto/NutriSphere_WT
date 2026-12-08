@@ -46,6 +46,13 @@ export default function DietPlanActionModals({ todayStr, handleGenerate30DayPlan
             </p>
 
             <div style={{ display: "grid", gap: "1rem" }}>
+              {/* Profile Readiness Warning if missing critical fields */}
+              {profile && profile.profileComplete === false && Array.isArray(profile.missingCriticalFields) && profile.missingCriticalFields.length > 0 && (
+                <div role="alert" style={{ background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "8px", padding: "0.75rem 0.9rem", color: "#991b1b", fontSize: "0.82rem" }}>
+                  <strong>Profile Incomplete — Generation Blocked:</strong> Missing {profile.missingCriticalFields.join(", ")}. Complete these fields in My Profile first.
+                </div>
+              )}
+
               {/* Generation Engine Mode */}
               <div>
                 <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, marginBottom: "0.35rem" }}>
@@ -57,9 +64,14 @@ export default function DietPlanActionModals({ todayStr, handleGenerate30DayPlan
                   value={genMode}
                   onChange={(e) => setGenMode(e.target.value)}
                 >
-                  <option value="AUTO">AI Engine (with automatic Rule-Based Catalog fallback)</option>
-                  <option value="RULE_BASED">Rule-Based ICMR-NIN Catalog Engine</option>
+                  <option value="AI">AI Personalized 30-Day Engine (3-Day Batched, OpenAI Key Required)</option>
+                  <option value="RULE_BASED">Rule-Based ICMR-NIN Clinical Catalog Engine</option>
                 </select>
+                <span style={{ fontSize: "0.74rem", color: "var(--text-muted)", marginTop: "0.25rem", display: "block" }}>
+                  {genMode === "AI"
+                    ? "Strictly invokes the configured AI provider across 10 incremental 3-day batches and saves partial days safely."
+                    : "Deterministically constructs 30 non-repeating days from verified ICMR-NIN Indian therapeutic meal templates."}
+                </span>
               </div>
 
               {/* Start Date Picker */}
@@ -89,7 +101,7 @@ export default function DietPlanActionModals({ todayStr, handleGenerate30DayPlan
                 <div>• Dietary Preference: <strong>{profile?.dietaryPreference || "Not specified"}</strong></div>
                 <div>• Health Conditions: <strong>{profile?.diagnosedConditions || "None reported"}</strong></div>
                 <div>• Allergies: <strong>{profile?.allergies || "None reported"}</strong></div>
-                <div>• Daily Energy Target: <strong style={{ color: "var(--primary)", fontWeight: 700 }}>{targetCalories != null ? `${Math.round(targetCalories)} kcal` : "Not set"}</strong></div>
+                <div>• Daily Energy Target: <strong style={{ color: "var(--primary)", fontWeight: 700 }}>{targetCalories != null ? `${Math.round(targetCalories)} kcal` : "Calculated automatically"}</strong></div>
               </div>
 
               {/* Modal Actions */}
@@ -104,11 +116,12 @@ export default function DietPlanActionModals({ todayStr, handleGenerate30DayPlan
                 <button
                   type="button"
                   onClick={handleGenerate30DayPlan}
+                  disabled={Boolean(profile && profile.profileComplete === false && profile.missingCriticalFields?.length > 0)}
                   className="btn btn-primary"
                   style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}
                 >
                   <Sparkles size={16} />
-                  {genMode === "RULE_BASED" ? "Generate Rule-Based Plan" : "Generate Validated Plan"}
+                  {genMode === "RULE_BASED" ? "Generate Rule-Based Plan" : "Generate 30-Day AI Plan"}
                 </button>
               </div>
             </div>

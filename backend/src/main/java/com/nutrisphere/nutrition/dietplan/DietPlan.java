@@ -111,4 +111,26 @@ public class DietPlan extends BaseEntity {
 
     @Column(name = "dietitian_notes", columnDefinition = "TEXT")
     private String dietitianNotes;
+
+    @Column(name = "days_generated", nullable = false)
+    @Builder.Default
+    private Integer daysGenerated = 0;
+
+    @Column(name = "total_days", nullable = false)
+    @Builder.Default
+    private Integer totalDays = 30;
+
+    @Column(name = "current_batch", nullable = false)
+    @Builder.Default
+    private Integer currentBatch = 0;
+
+    @Column(name = "last_generation_error", columnDefinition = "TEXT")
+    private String lastGenerationError;
+
+    @Column(name = "generation_mode", length = 30, nullable = false)
+    @Builder.Default
+    private String generationMode = "AI";
+
+    @Column(name = "assessment_id")
+    private Long assessmentId;
 }

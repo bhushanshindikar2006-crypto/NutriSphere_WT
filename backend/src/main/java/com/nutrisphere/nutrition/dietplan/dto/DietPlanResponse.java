@@ -46,6 +46,12 @@ public class DietPlanResponse {
     private String dietitianReviewStatus;
     private String dietitianNotes;
     private String reviewStatusMessage;
+    private Integer daysGenerated;
+    private Integer totalDays;
+    private Integer currentBatch;
+    private String lastGenerationError;
+    private String generationMode;
+    private Long assessmentId;
     private LocalDateTime createdAt;
     private List<DietPlanMealResponse> meals;
     private List<ClinicalReviewResponse> reviews;

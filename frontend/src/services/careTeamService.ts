@@ -18,6 +18,9 @@ export const markMessagesRead = (senderUserId: number | string) =>
 export const getUnreadCounts = () =>
   api.get("/care-team/messages/unread-counts").then((r) => r.data?.data || r.data);
 
+export const getInbox = () =>
+  api.get("/care-team/inbox").then((r) => r.data?.data || r.data);
+
 export const getAppointments = (status?: string) => {
   const url = status && status !== "ALL" ? `/care-team/appointments?status=${status}` : "/care-team/appointments";
   return api.get(url).then((r) => r.data?.data || r.data);
@@ -55,6 +58,7 @@ export default {
   sendMessage,
   markMessagesRead,
   getUnreadCounts,
+  getInbox,
   getAppointments,
   bookAppointment,
   cancelAppointment,

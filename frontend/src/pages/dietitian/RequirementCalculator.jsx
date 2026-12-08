@@ -330,13 +330,30 @@ export default function RequirementCalculator() {
               {serverCalc && (
                 <div style={{ background: "var(--ns-surface-alt)", border: "1px solid var(--border-color)", borderRadius: "8px", padding: "0.85rem", fontSize: "0.8rem", display: "grid", gap: "0.45rem" }}>
                   <div style={{ fontWeight: 700 }}>
-                    Reference: {serverCalc.referenceVersion || "ICMR-NIN 2020"} {serverCalc.referenceRowId ? `(${serverCalc.referenceRowId})` : ""}
+                    Formula &amp; Reference: {serverCalc.formulaUsed || serverCalc.referenceVersion || "Mifflin-St Jeor + ICMR-NIN 2020"}{" "}
+                    {serverCalc.referenceRowId ? `(${serverCalc.referenceRowId})` : ""}
                   </div>
+                  {serverCalc.inputSummary && (
+                    <div className="text-muted"><strong>Inputs Applied:</strong> {serverCalc.inputSummary}</div>
+                  )}
+                  {serverCalc.sodiumMgTarget != null && (
+                    <div><strong>Sodium Guideline:</strong> ≤{Math.round(serverCalc.sodiumMgTarget)} mg/day</div>
+                  )}
                   {serverCalc.clinicalRationale && <div className="text-muted">{serverCalc.clinicalRationale}</div>}
+                  {Array.isArray(serverCalc.clinicianModifications) && serverCalc.clinicianModifications.length > 0 && (
+                    <div style={{ color: "#0369a1", fontWeight: 600 }}>
+                      Condition &amp; Lab Modifications: {serverCalc.clinicianModifications.join(" • ")}
+                    </div>
+                  )}
                   {Array.isArray(serverCalc.clinicalAssumptions) && serverCalc.clinicalAssumptions.length > 0 && (
                     <ul style={{ margin: 0, paddingLeft: "1.1rem", color: "var(--text-muted)" }}>
                       {serverCalc.clinicalAssumptions.map((a, idx) => <li key={idx}>{a}</li>)}
                     </ul>
+                  )}
+                  {Array.isArray(serverCalc.missingCriticalInputs) && serverCalc.missingCriticalInputs.length > 0 && (
+                    <div style={{ color: "#dc2626", fontWeight: 600 }}>
+                      Missing Critical Inputs: {serverCalc.missingCriticalInputs.join(", ")}
+                    </div>
                   )}
                   {Array.isArray(serverCalc.dataGaps) && serverCalc.dataGaps.length > 0 && (
                     <div style={{ color: "#b45309", fontWeight: 600 }}>

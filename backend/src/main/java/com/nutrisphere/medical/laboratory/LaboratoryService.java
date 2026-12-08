@@ -64,6 +64,47 @@ public class LaboratoryService {
         return valueRepo.findByReportId(reportId);
     }
 
+    public LaboratoryValue getValueById(Long valueId) {
+        return valueRepo.findById(valueId)
+            .orElseThrow(() -> new ResourceNotFoundException("LaboratoryValue", valueId));
+    }
+
+    @Transactional
+    public LaboratoryValue correctValue(
+            Long valueId,
+            Long actorUserId,
+            com.nutrisphere.medical.laboratory.dto.ConfirmLabValuesRequest.ConfirmedValueItem correction) {
+        LaboratoryValue entity = getValueById(valueId);
+        if (entity.getOriginalExtractedValue() == null || entity.getOriginalExtractedValue().isBlank()) {
+            entity.setOriginalExtractedValue(entity.getValue());
+        }
+        if (correction.getParameterName() != null && !correction.getParameterName().isBlank()) {
+            entity.setParameterName(correction.getParameterName().trim());
+        }
+        if (correction.getValue() != null && !correction.getValue().isBlank()) {
+            entity.setValue(correction.getValue().trim());
+        }
+        if (correction.getUnit() != null) {
+            entity.setUnit(correction.getUnit().trim());
+        }
+        if (correction.getNormalRange() != null) {
+            entity.setNormalRange(correction.getNormalRange().trim());
+        }
+        entity.setConfirmed(true);
+        entity.setCorrectedByUserId(actorUserId);
+        entity.setCorrectedAt(java.time.LocalDateTime.now());
+
+        LabFindingDto finding = structuredLabAnalyzer.evaluateSingle(entity, null);
+        if (finding != null) {
+            entity.setNumericValue(finding.getMeasuredValue());
+            entity.setRefLow(finding.getRefLow());
+            entity.setRefHigh(finding.getRefHigh());
+            entity.setAbnormalityStatus(finding.getSeverity());
+            entity.setFlag(finding.getSeverity());
+        }
+        return valueRepo.save(entity);
+    }
+
     @Transactional
     public LaboratoryReport create(LaboratoryReport report) {
         if (report.getReportDate() == null) {
@@ -118,6 +159,14 @@ public class LaboratoryService {
     public List<LaboratoryValue> confirmExtractedValues(
             Long reportId,
             com.nutrisphere.medical.laboratory.dto.ConfirmLabValuesRequest request) {
+        return confirmExtractedValues(reportId, request, null);
+    }
+
+    @Transactional
+    public List<LaboratoryValue> confirmExtractedValues(
+            Long reportId,
+            com.nutrisphere.medical.laboratory.dto.ConfirmLabValuesRequest request,
+            Long actorUserId) {
         LaboratoryReport report = getById(reportId);
         List<LaboratoryValue> saved = new ArrayList<>();
         String method = request != null && request.getExtractionMethod() != null
@@ -134,9 +183,21 @@ public class LaboratoryService {
                 ? valueRepo.findById(item.getValueId()).orElse(new LaboratoryValue())
                 : new LaboratoryValue();
 
+            String trimmedVal = item.getValue().trim();
+            String orig = item.getOriginalExtractedValue() != null && !item.getOriginalExtractedValue().isBlank()
+                ? item.getOriginalExtractedValue().trim()
+                : (entity.getOriginalExtractedValue() != null ? entity.getOriginalExtractedValue() : entity.getValue());
+            if (orig != null && !orig.isBlank()) {
+                entity.setOriginalExtractedValue(orig);
+                if (!orig.equals(trimmedVal) && actorUserId != null) {
+                    entity.setCorrectedByUserId(actorUserId);
+                    entity.setCorrectedAt(java.time.LocalDateTime.now());
+                }
+            }
+
             entity.setReportId(reportId);
             entity.setParameterName(item.getParameterName().trim());
-            entity.setValue(item.getValue().trim());
+            entity.setValue(trimmedVal);
             entity.setUnit(item.getUnit() != null ? item.getUnit().trim() : "");
             entity.setNormalRange(item.getNormalRange() != null ? item.getNormalRange().trim() : "");
             entity.setFlag(item.getFlag());

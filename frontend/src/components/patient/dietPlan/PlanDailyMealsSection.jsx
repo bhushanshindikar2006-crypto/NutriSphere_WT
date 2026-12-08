@@ -71,9 +71,9 @@ export default function PlanDailyMealsSection({ toggleItemExpand, isDietitian, i
                   meal.mealName?.toLowerCase().includes(al)
                 );
 
-                const mealCalories = (meal.items && meal.items.length > 0)
+                const mealCalories = (meal.items && meal.items.length > 0 && meal.items.some(it => it.calories != null))
                   ? Math.round(meal.items.reduce((sum, it) => sum + (Number(it.calories) || 0), 0))
-                  : (meal.totalCalories != null ? Math.round(meal.totalCalories) : null);
+                  : (meal.estimatedCalories != null ? Math.round(meal.estimatedCalories) : (meal.totalCalories != null ? Math.round(meal.totalCalories) : null));
 
                 let statusText = "Unlogged";
                 let statusColor = "#64748b";
@@ -136,6 +136,12 @@ export default function PlanDailyMealsSection({ toggleItemExpand, isDietitian, i
                         <h3 style={{ fontSize: "1.1rem", fontWeight: 700, color: "var(--text-main)", margin: 0 }}>
                           {cleanMealName(meal.mealName)}
                         </h3>
+
+                        {meal.clinicalSuitabilityExplanation && (
+                          <div style={{ fontSize: "0.78rem", color: "#0369a1", background: "rgba(14, 165, 233, 0.07)", borderLeft: "3px solid var(--primary, #0284c7)", padding: "0.28rem 0.55rem", borderRadius: "4px", marginTop: "0.3rem" }}>
+                            {meal.clinicalSuitabilityExplanation}
+                          </div>
+                        )}
 
                         {allergenDetected && (
                           <div style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem", fontSize: "0.75rem", color: "#b91c1c", background: "#fef2f2", padding: "0.2rem 0.5rem", borderRadius: "4px", marginTop: "0.25rem" }}>
@@ -326,6 +332,11 @@ export default function PlanDailyMealsSection({ toggleItemExpand, isDietitian, i
                                           {item.foodName}
                                         </span>
                                       </button>
+                                      {item.unmatchedIngredient && (
+                                        <span style={{ display: "inline-block", fontSize: "0.68rem", fontWeight: 700, color: "#b45309", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "999px", padding: "0.08rem 0.45rem", marginTop: "0.2rem", marginLeft: "1.25rem" }}>
+                                          Unmatched Food DB Item — Clinician Review Required
+                                        </span>
+                                      )}
                                       {item.servingDescription && (
                                         <span style={{ display: "block", fontSize: "0.7rem", color: "var(--text-muted)", fontWeight: 400, marginTop: "0.15rem", paddingLeft: "1.25rem" }}>
                                           {item.servingDescription}

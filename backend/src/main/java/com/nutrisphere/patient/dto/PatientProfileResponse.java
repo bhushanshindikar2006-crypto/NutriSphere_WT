@@ -62,5 +62,15 @@ public class PatientProfileResponse {
     private String exerciseFrequencyDuration;
     private String smokingTobacco;
     private String alcoholConsumption;
+    private String diabetesType;
+    private String regionalFoodPreferences;
+    private String foodsLiked;
+    private String foodsDisliked;
+    private String sleepRoutine;
+    private String workSchedule;
+    private String cookingPreferences;
+    private boolean profileComplete;
+    private java.util.List<String> missingCriticalFields;
+    private java.util.List<String> missingRecommendedFields;
     private LocalDateTime createdAt;
 }

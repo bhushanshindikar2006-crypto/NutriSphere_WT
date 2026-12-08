@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import api from "../../services/api";
-import { Users, Stethoscope, Clock, ArrowRight, ShieldCheck, Utensils, UserCheck } from "lucide-react";
+import careTeamService from "../../services/careTeamService";
+import { Users, Stethoscope, Clock, ArrowRight, ShieldCheck, Utensils, UserCheck, MessageSquare } from "lucide-react";
 import Loading from "../../components/common/Loading";
 import ErrorState from "../../components/common/ErrorState";
 import EmptyState from "../../components/common/EmptyState";
@@ -12,6 +13,7 @@ export default function DoctorDashboard() {
   const [stats, setStats] = useState(null);
   const [patients, setPatients] = useState([]);
   const [pendingPlans, setPendingPlans] = useState([]);
+  const [inbox, setInbox] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -19,16 +21,20 @@ export default function DoctorDashboard() {
     setLoading(true);
     setError("");
     try {
-      const [statsRes, patientsRes, pendingRes] = await Promise.allSettled([
+      const [statsRes, patientsRes, pendingRes, inboxRes] = await Promise.allSettled([
         api.get("/doctors/dashboard"),
         api.get("/doctors/patients"),
-        api.get("/nutrition/diet-plans/doctor/pending")
+        api.get("/nutrition/diet-plans/doctor/pending"),
+        careTeamService.getInbox()
       ]);
       if (statsRes.status === "fulfilled" && statsRes.value.data?.success) setStats(statsRes.value.data.data);
       if (patientsRes.status === "fulfilled" && patientsRes.value.data?.success) setPatients(patientsRes.value.data.data || []);
       if (pendingRes.status === "fulfilled" && pendingRes.value.data) {
         const pList = pendingRes.value.data.data || pendingRes.value.data || [];
         setPendingPlans(Array.isArray(pList) ? pList : []);
+      }
+      if (inboxRes.status === "fulfilled") {
+        setInbox(Array.isArray(inboxRes.value) ? inboxRes.value : []);
       }
       if (statsRes.status === "rejected" && patientsRes.status === "rejected") {
         setError("Unable to load physician portal metrics.");
@@ -47,10 +53,12 @@ export default function DoctorDashboard() {
   if (loading) return <Loading message="Loading Physician Portal..." />;
   if (error) return <ErrorState title="Physician Portal Unavailable" message={error} onRetry={fetchDoctorData} />;
 
+  const totalUnread = inbox.reduce((sum, item) => sum + Number(item.unreadCount || 0), 0);
+
   const workloadChartData = [
     { name: "Assigned Patients", count: stats?.totalPatients ?? patients.length },
     { name: "Today's Consults", count: stats?.consultationsToday || 0 },
-    { name: "Medical Records", count: stats?.pendingReports || 0 },
+    { name: "Unread Messages", count: totalUnread },
     { name: "Pending Reviews", count: pendingPlans.length }
   ];
 
@@ -64,6 +72,9 @@ export default function DoctorDashboard() {
           </p>
         </div>
         <div className="ns-action-row">
+          <Link to="/doctor/care-team" className="btn btn-outline">
+            <MessageSquare size={17} /> Patient Inbox ({totalUnread > 0 ? `${totalUnread} Unread` : inbox.length})
+          </Link>
           <Link to="/doctor/consultations" className="btn btn-primary"><Stethoscope size={17} /> Consultations</Link>
           <Link to="/doctor/patients" className="btn btn-outline"><Users size={17} /> Patient Roster</Link>
         </div>
@@ -146,6 +157,69 @@ export default function DoctorDashboard() {
         </div>
       </div>
 
+      <div className="ns-card" data-testid="doctor-patient-inbox">
+        <div className="ns-card-header">
+          <h3 className="ns-card-title">
+            <MessageSquare size={18} style={{ verticalAlign: "middle", marginRight: 6 }} />
+            Patient Messages / Inbox ({inbox.length})
+          </h3>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
+            <StatusBadge status={totalUnread > 0 ? "PENDING" : "COMPLETED"} size="sm">
+              {totalUnread > 0 ? `${totalUnread} Unread` : "All Caught Up"}
+            </StatusBadge>
+            <Link to="/doctor/care-team" className="link">Open Care Team <ArrowRight size={14} /></Link>
+          </div>
+        </div>
+        {inbox.length === 0 ? (
+          <EmptyState
+            title="No Patient Messages Yet"
+            description="Messages sent by assigned patients will appear here with unread alerts."
+          />
+        ) : (
+          <div className="ns-dash-split">
+            {inbox.map((conv) => (
+              <div
+                key={conv.patientUserId}
+                className="ns-item-card"
+                style={{
+                  borderLeft: conv.unreadCount > 0 ? "4px solid var(--ns-primary)" : undefined,
+                  background: conv.unreadCount > 0 ? "rgba(14, 165, 233, 0.05)" : undefined
+                }}
+              >
+                <div className="ns-page-head">
+                  <div>
+                    <strong>{conv.patientName || `Patient #${conv.patientUserId}`}</strong>
+                    <div className="ns-page-sub">
+                      Patient #{conv.patientUserId}
+                      {conv.patientProfileId ? ` • Profile #${conv.patientProfileId}` : ""}
+                    </div>
+                  </div>
+                  {conv.unreadCount > 0 ? (
+                    <StatusBadge status="PENDING" size="sm">{conv.unreadCount} Unread</StatusBadge>
+                  ) : (
+                    <StatusBadge variant="info" size="sm">{conv.totalMessages || 0} msgs</StatusBadge>
+                  )}
+                </div>
+                <p style={{ margin: "0.35rem 0", fontSize: "0.86rem", color: "var(--ns-text)" }}>
+                  {conv.lastMessage || "No messages yet — open conversation to start messaging."}
+                </p>
+                <div className="ns-page-head" style={{ marginTop: "0.25rem" }}>
+                  <span className="ns-page-sub">
+                    {conv.lastSentAt ? new Date(conv.lastSentAt).toLocaleString() : "Assigned Patient"}
+                  </span>
+                  <Link
+                    to={`/doctor/care-team?patientId=${conv.patientUserId}`}
+                    className={conv.unreadCount > 0 ? "btn btn-primary" : "btn btn-outline"}
+                  >
+                    <MessageSquare size={14} /> {conv.unreadCount > 0 ? "Reply Now" : "Open Chat"}
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       <div className="ns-card">
         <div className="ns-card-header">
           <h3 className="ns-card-title"><UserCheck size={18} style={{ verticalAlign: "middle", marginRight: 6 }} />Clinical Patients ({patients.length})</h3>
@@ -164,6 +238,7 @@ export default function DoctorDashboard() {
                 <p className="ns-page-sub">{p.patientEmail || "Patient User"} • Assigned: {p.assignedDate || "Active"}</p>
                 <div className="ns-action-row">
                   <Link to={`/doctor/patients/${p.patientUserId || p.id}/diet-plan`} className="btn btn-outline">Diet Plan</Link>
+                  <Link to={`/doctor/care-team?patientId=${p.patientUserId || p.id}`} className="btn btn-outline">Message</Link>
                   <Link to={`/doctor/consultations?patientId=${p.patientUserId || p.id}`} className="btn btn-outline">Consult</Link>
                   <Link to={`/doctor/assign-dietitian?patientId=${p.patientUserId || p.id}`} className="btn btn-primary">Assign Dietitian</Link>
                 </div>

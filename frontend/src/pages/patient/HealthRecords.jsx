@@ -9,8 +9,9 @@ import ErrorState from "../../components/common/ErrorState";
 import ConditionsTab from "../../components/patient/healthRecords/ConditionsTab";
 import MedicalHistoryTab from "../../components/patient/healthRecords/MedicalHistoryTab";
 import LabReportsTab from "../../components/patient/healthRecords/LabReportsTab";
+import UnifiedHealthAssessmentPanel from "../../components/clinical/UnifiedHealthAssessmentPanel";
 
-const TABS = ["conditions", "history", "reports"];
+const TABS = ["analysis", "conditions", "history", "reports"];
 
 export default function HealthRecords() {
   const { t } = useTranslation();
@@ -119,6 +120,19 @@ export default function HealthRecords() {
       <div style={{ display: "flex", gap: "0.75rem", borderBottom: "1px solid var(--border-color)", marginBottom: "1.5rem", overflowX: "auto" }}>
         <button
           type="button"
+          onClick={() => setSearchParams({ tab: "analysis" })}
+          style={{
+            background: "transparent", border: "none", padding: "0.75rem 1.15rem", cursor: "pointer", fontWeight: 700, fontSize: "0.92rem",
+            color: activeTab === "analysis" ? "var(--primary)" : "var(--text-muted)",
+            borderBottom: activeTab === "analysis" ? "2px solid var(--primary)" : "2px solid transparent",
+            display: "flex", alignItems: "center", gap: "0.45rem"
+          }}
+        >
+          <Activity size={16} /> Health Analysis
+        </button>
+
+        <button
+          type="button"
           onClick={() => setSearchParams({ tab: "conditions" })}
           style={{
             background: "transparent", border: "none", padding: "0.75rem 1.15rem", cursor: "pointer", fontWeight: 700, fontSize: "0.92rem",
@@ -163,6 +177,7 @@ export default function HealthRecords() {
         <ErrorState title="Unable to Load Health Records" message={loadError} onRetry={fetchData} />
       ) : (
         <>
+          {activeTab === "analysis" && <UnifiedHealthAssessmentPanel />}
           {activeTab === "conditions" && (
             <ConditionsTab
               profile={profile}

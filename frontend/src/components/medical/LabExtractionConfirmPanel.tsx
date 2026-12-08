@@ -16,6 +16,7 @@ import laboratoryService, {
 
 interface EditableRow {
   rawLabel: string;
+  originalExtractedValue: string;
   parameterName: string;
   value: string;
   unit: string;
@@ -78,6 +79,7 @@ export default function LabExtractionConfirmPanel({
   const [reportDate, setReportDate] = useState(new Date().toISOString().split("T")[0]);
   const [notes, setNotes] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [queuedFiles, setQueuedFiles] = useState<File[]>([]);
   const [extracting, setExtracting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState<LabExtractionPreviewResponse | null>(null);
@@ -95,6 +97,7 @@ export default function LabExtractionConfirmPanel({
       setPreview(res);
       const mapped: EditableRow[] = (res.extractedValues || []).map((v: ExtractedLabValueDto) => ({
         rawLabel: v.rawLabel || v.canonicalName,
+        originalExtractedValue: v.needsManualEntry ? "" : v.measuredValueText || "",
         parameterName: v.canonicalName || v.rawLabel,
         value: v.needsManualEntry ? "" : v.measuredValueText || "",
         unit: v.normalizedUnit || v.rawUnit || "",
@@ -122,6 +125,7 @@ export default function LabExtractionConfirmPanel({
       ...prev,
       {
         rawLabel: "",
+        originalExtractedValue: "",
         parameterName: "",
         value: "",
         unit: "mg/dL",
@@ -180,6 +184,7 @@ export default function LabExtractionConfirmPanel({
         extractionMethod: preview?.extractionMethod || "MANUAL_CONFIRMED",
         values: validToSave.map((r) => ({
           rawLabel: r.rawLabel || r.parameterName,
+          originalExtractedValue: r.originalExtractedValue || r.value.trim(),
           parameterName: r.parameterName.trim(),
           value: r.value.trim(),
           unit: r.unit.trim(),
@@ -188,11 +193,16 @@ export default function LabExtractionConfirmPanel({
         })),
       });
 
+      const remaining = queuedFiles.slice(1);
+      setQueuedFiles(remaining);
       setSuccessMsg(
-        `Confirmed and saved ${validToSave.length} biomarker value${validToSave.length === 1 ? "" : "s"}. Blank/unconfirmed fields were excluded from calculations.`
+        `Confirmed and saved ${validToSave.length} biomarker value${validToSave.length === 1 ? "" : "s"}.${remaining.length > 0 ? ` Loading next queued file (${remaining[0].name})...` : " Blank/unconfirmed fields were excluded from calculations."}`
       );
       if (onConfirmed) {
         await onConfirmed();
+      }
+      if (remaining.length > 0) {
+        await handleExtractFile(remaining[0]);
       }
     } catch (err: any) {
       setErrorMsg(err?.response?.data?.message || "Failed to confirm and save laboratory values.");
@@ -272,11 +282,15 @@ export default function LabExtractionConfirmPanel({
           <input
             type="file"
             accept=".pdf,image/*"
+            multiple
             disabled={extracting}
             style={{ display: "none" }}
             onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) handleExtractFile(f);
+              const files = Array.from(e.target.files || []);
+              if (files.length > 0) {
+                setQueuedFiles(files);
+                handleExtractFile(files[0]);
+              }
             }}
           />
         </label>

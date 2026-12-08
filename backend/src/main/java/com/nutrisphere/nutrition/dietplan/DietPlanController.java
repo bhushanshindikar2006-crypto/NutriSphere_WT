@@ -41,12 +41,32 @@ public class DietPlanController {
     public ApiResponse<DietPlanResponse> generatePlan(
             @RequestParam(required = false) Long patientUserId,
             @RequestParam(defaultValue = "30") Integer durationDays,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(defaultValue = "false") boolean async) {
         Long targetPatientId = patientUserId != null ? patientUserId : securityUtils.getCurrentUserId();
         securityUtils.assertPatientAccess(targetPatientId);
         LocalDate start = startDate != null ? startDate : LocalDate.now();
         int days = durationDays != null && durationDays > 0 ? durationDays : 30;
-        return ApiResponse.success(dietPlanService.generatePlan(targetPatientId, securityUtils.getCurrentUserId(), days, start, true));
+        DietPlanResponse response = async
+            ? dietPlanService.startAsyncAiPlanGeneration(targetPatientId, securityUtils.getCurrentUserId(), days, start)
+            : dietPlanService.generateAiPlanStrict(targetPatientId, securityUtils.getCurrentUserId(), days, start);
+        return ApiResponse.success(response);
+    }
+
+    @PostMapping("/{id}/resume")
+    @PreAuthorize("hasAnyRole('PATIENT', 'DIETITIAN', 'DOCTOR', 'ADMIN')")
+    public ApiResponse<DietPlanResponse> resumeGeneration(@PathVariable Long id) {
+        DietPlanResponse existing = dietPlanService.getPlanById(id);
+        securityUtils.assertPatientAccess(existing.getPatientUserId());
+        return ApiResponse.success(dietPlanService.resumePlanGeneration(id, securityUtils.getCurrentUserId()));
+    }
+
+    @GetMapping("/{id}/generation-status")
+    @PreAuthorize("hasAnyRole('PATIENT', 'DIETITIAN', 'DOCTOR', 'ADMIN')")
+    public ApiResponse<Map<String, Object>> getGenerationStatus(@PathVariable Long id) {
+        DietPlanResponse existing = dietPlanService.getPlanById(id);
+        securityUtils.assertPatientAccess(existing.getPatientUserId());
+        return ApiResponse.success(dietPlanService.getGenerationStatus(id));
     }
 
     @PostMapping("/generate-rule-based")
@@ -77,25 +97,27 @@ public class DietPlanController {
     public ApiResponse<CalendarMonthResponse> getCalendar(
             @RequestParam(required = false) Long patientUserId,
             @RequestParam(required = false) Integer year,
-            @RequestParam(required = false) Integer month) {
+            @RequestParam(required = false) Integer month,
+            @RequestParam(required = false) Long planId,
+            @RequestParam(defaultValue = "false") boolean approvedOnly) {
         Long targetPatientId = patientUserId != null ? patientUserId : securityUtils.getCurrentUserId();
         securityUtils.assertPatientAccess(targetPatientId);
         LocalDate today = LocalDate.now();
         int y = year != null ? year : today.getYear();
         int m = month != null ? month : today.getMonthValue();
-        boolean approvedOnly = securityUtils.hasRole("PATIENT");
-        return ApiResponse.success(dietPlanService.getCalendarMonth(targetPatientId, y, m, approvedOnly));
+        return ApiResponse.success(dietPlanService.getCalendarMonth(targetPatientId, y, m, planId, approvedOnly));
     }
 
     @GetMapping("/date/{date}")
     @PreAuthorize("hasAnyRole('PATIENT', 'DIETITIAN', 'DOCTOR', 'ADMIN')")
     public ApiResponse<List<DietPlanMealResponse>> getMealsForDate(
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-            @RequestParam(required = false) Long patientUserId) {
+            @RequestParam(required = false) Long patientUserId,
+            @RequestParam(required = false) Long planId,
+            @RequestParam(defaultValue = "false") boolean approvedOnly) {
         Long targetPatientId = patientUserId != null ? patientUserId : securityUtils.getCurrentUserId();
         securityUtils.assertPatientAccess(targetPatientId);
-        boolean approvedOnly = securityUtils.hasRole("PATIENT");
-        return ApiResponse.success(dietPlanService.getMealsForDate(targetPatientId, date, approvedOnly));
+        return ApiResponse.success(dietPlanService.getMealsForDate(targetPatientId, date, planId, approvedOnly));
     }
 
     @GetMapping("/daily-review/{date}")

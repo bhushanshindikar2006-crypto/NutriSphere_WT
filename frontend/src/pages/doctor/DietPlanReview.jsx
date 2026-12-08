@@ -7,6 +7,7 @@ import PlanStatusAndTargetsCard from "../../components/clinical/dietPlanReview/P
 import CalendarAndDailySummary from "../../components/clinical/dietPlanReview/CalendarAndDailySummary";
 import PrescribedMealsList from "../../components/clinical/dietPlanReview/PrescribedMealsList";
 import ReviewActionModals from "../../components/clinical/dietPlanReview/ReviewActionModals";
+import UnifiedHealthAssessmentPanel from "../../components/clinical/UnifiedHealthAssessmentPanel";
 
 export default function DietPlanReview() {
   const { id: patientParamId, planId: directPlanId } = useParams();
@@ -171,6 +172,10 @@ export default function DietPlanReview() {
         patientAllergens={review.patientAllergens}
         labReports={review.labReports}
       />
+
+      {review.effectivePatientId && (
+        <UnifiedHealthAssessmentPanel patientUserId={review.effectivePatientId} />
+      )}
 
       <PlanStatusAndTargetsCard
         activePlan={review.activePlan}

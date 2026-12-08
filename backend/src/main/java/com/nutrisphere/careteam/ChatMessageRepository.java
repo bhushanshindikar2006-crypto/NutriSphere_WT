@@ -14,6 +14,8 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
 
     List<ChatMessage> findByPatientUserIdAndClinicianUserIdOrderByCreatedAtAsc(Long patientUserId, Long clinicianUserId);
 
+    List<ChatMessage> findByClinicianUserIdOrderByCreatedAtDesc(Long clinicianUserId);
+
     List<ChatMessage> findByPatientUserId(Long patientUserId);
 
     long countByRecipientUserIdAndReadFalse(Long recipientUserId);

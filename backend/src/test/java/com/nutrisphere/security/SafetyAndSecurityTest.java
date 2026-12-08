@@ -2,6 +2,7 @@ package com.nutrisphere.security;
 
 import com.nutrisphere.assignment.DietitianPatient;
 import com.nutrisphere.assignment.DietitianPatientRepository;
+import com.nutrisphere.common.enums.ActivityLevel;
 import com.nutrisphere.common.enums.Gender;
 import com.nutrisphere.medical.report.MedicalReportRepository;
 import com.nutrisphere.security.SecurityUtils;
@@ -146,9 +147,12 @@ public class SafetyAndSecurityTest {
         when(dietitianPatientRepo.findByPatientUserIdAndActiveTrue(10L)).thenReturn(Collections.emptyList());
 
         PatientProfile profile = PatientProfile.builder()
+            .dateOfBirth(LocalDate.of(1992, 4, 15))
             .weightKg(70.0)
             .heightCm(175.0)
             .gender(Gender.MALE)
+            .activityLevel(ActivityLevel.MODERATELY_ACTIVE)
+            .dietaryPreference("VEGETARIAN")
             .build();
         when(patientRepo.findByUserId(10L)).thenReturn(Optional.of(profile));
         when(planRepo.save(any(DietPlan.class))).thenAnswer(inv -> {
@@ -160,7 +164,7 @@ public class SafetyAndSecurityTest {
         DietPlanResponse res = dietPlanService.generateRuleBasedPlan(10L, 10L, 10);
 
         ArgumentCaptor<DietPlan> captor = ArgumentCaptor.forClass(DietPlan.class);
-        verify(planRepo).save(captor.capture());
+        verify(planRepo, atLeastOnce()).save(captor.capture());
         DietPlan plan = captor.getValue();
 
         assertNull(plan.getDietitianUserId(), "Unassigned plan must have null dietitianUserId (no fallback to dummy)");

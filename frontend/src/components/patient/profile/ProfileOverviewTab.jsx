@@ -10,8 +10,9 @@ import {
 } from "lucide-react";
 
 import FormField from "../../common/FormField";
+import { DIETARY_OPTIONS as DEFAULT_DIETARY_OPTIONS, ACTIVITY_OPTIONS as DEFAULT_ACTIVITY_OPTIONS } from "../../../hooks/usePatientProfile";
 
-export default function ProfileOverviewTab({ user, activeTab, isEditing, toggleEdit, handleSaveProfile, allergyList, intoleranceList, profileData, editFormData, setEditFormData, profileSaving, saveProfileError, DIETARY_OPTIONS, ACTIVITY_OPTIONS }) {
+export default function ProfileOverviewTab({ user, activeTab, isEditing, toggleEdit, handleSaveProfile, allergyList, intoleranceList, profileData, editFormData, setEditFormData, profileSaving, saveProfileError, DIETARY_OPTIONS = DEFAULT_DIETARY_OPTIONS, ACTIVITY_OPTIONS = DEFAULT_ACTIVITY_OPTIONS }) {
   return (
     <>
       {/* ============================================================ */}
@@ -50,6 +51,7 @@ export default function ProfileOverviewTab({ user, activeTab, isEditing, toggleE
                 <FormField label="Biological Gender" type="select" name="gender" value={editFormData.gender} onChange={(e) => setEditFormData({ ...editFormData, gender: e.target.value })} options={[{ value: "", label: "Select Gender" }, { value: "MALE", label: "Male" }, { value: "FEMALE", label: "Female" }, { value: "OTHER", label: "Other / Prefer not to say" }]} />
                 <FormField label="Blood Group" type="select" name="bloodType" value={editFormData.bloodType} onChange={(e) => setEditFormData({ ...editFormData, bloodType: e.target.value })} options={[{ value: "", label: "Select Blood Group" }, "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]} />
                 <FormField label="Contact Phone Number" type="tel" name="phoneNumber" value={editFormData.phoneNumber} onChange={(e) => setEditFormData({ ...editFormData, phoneNumber: e.target.value })} placeholder="+91 98765 43210" />
+                <FormField label="Location / City & Address" name="address" value={editFormData.address} onChange={(e) => setEditFormData({ ...editFormData, address: e.target.value })} placeholder="e.g. Bandra West, Mumbai, Maharashtra" />
                 <FormField label="Occupation" name="occupation" value={editFormData.occupation} onChange={(e) => setEditFormData({ ...editFormData, occupation: e.target.value })} placeholder="e.g. Software Engineer, Teacher" />
                 <FormField label="Emergency Contact Name" name="emergencyContactName" value={editFormData.emergencyContactName} onChange={(e) => setEditFormData({ ...editFormData, emergencyContactName: e.target.value })} placeholder="e.g. Priya Sharma (Spouse)" />
                 <FormField label="Emergency Contact Phone" type="tel" name="emergencyContactPhone" value={editFormData.emergencyContactPhone} onChange={(e) => setEditFormData({ ...editFormData, emergencyContactPhone: e.target.value })} placeholder="+91 98765 11111" />
@@ -82,6 +84,7 @@ export default function ProfileOverviewTab({ user, activeTab, isEditing, toggleE
               </div>
               <div style={{ display: "flex", flexDirection: "column", width: "100%" }}>
                 <FormField label="Diagnosed Medical Conditions" type="textarea" rows={2} name="diagnosedConditions" value={editFormData.diagnosedConditions} onChange={(e) => setEditFormData({ ...editFormData, diagnosedConditions: e.target.value })} placeholder="e.g. Type 2 Diabetes, Mild Hypertension" helperText="Separate multiple conditions with commas" />
+                <FormField label="Diabetes Type (if applicable)" type="select" name="diabetesType" value={editFormData.diabetesType} onChange={(e) => setEditFormData({ ...editFormData, diabetesType: e.target.value })} options={[{ value: "", label: "Not applicable / None" }, { value: "TYPE_1", label: "Type 1 Diabetes" }, { value: "TYPE_2", label: "Type 2 Diabetes" }, { value: "PREDIABETES", label: "Prediabetes / Insulin Resistance" }, { value: "GESTATIONAL", label: "Gestational Diabetes" }]} />
                 <FormField label="Current Clinical Symptoms" type="textarea" rows={2} name="currentSymptoms" value={editFormData.currentSymptoms} onChange={(e) => setEditFormData({ ...editFormData, currentSymptoms: e.target.value })} placeholder="e.g. Postprandial fatigue, occasional acid reflux" />
                 <FormField label="Past Surgeries & Procedures" type="textarea" rows={2} name="previousSurgeries" value={editFormData.previousSurgeries} onChange={(e) => setEditFormData({ ...editFormData, previousSurgeries: e.target.value })} placeholder="e.g. Appendectomy (2018)" />
                 <FormField label="Family Medical & Hereditary History" type="textarea" rows={2} name="familyMedicalHistory" value={editFormData.familyMedicalHistory} onChange={(e) => setEditFormData({ ...editFormData, familyMedicalHistory: e.target.value })} placeholder="e.g. Paternal Type 2 Diabetes, Maternal Hypertension" />
@@ -100,10 +103,16 @@ export default function ProfileOverviewTab({ user, activeTab, isEditing, toggleE
               </div>
               <div style={{ display: "flex", flexDirection: "column", width: "100%" }}>
                 <FormField label="Dietary Preference" type="select" name="dietaryPreference" value={editFormData.dietaryPreference} onChange={(e) => setEditFormData({ ...editFormData, dietaryPreference: e.target.value })} options={DIETARY_OPTIONS} />
+                <FormField label="Regional Cuisine Preferences" name="regionalFoodPreferences" value={editFormData.regionalFoodPreferences} onChange={(e) => setEditFormData({ ...editFormData, regionalFoodPreferences: e.target.value })} placeholder="e.g. Maharashtrian, South Indian, North Indian home style" />
                 <FormField label="Known Allergies (Food / Environmental)" name="allergies" value={editFormData.allergies} onChange={(e) => setEditFormData({ ...editFormData, allergies: e.target.value })} placeholder="e.g. Peanuts, Shellfish, Dairy / Lactose, Gluten" helperText="Crucial for clinical allergen safety engine filtering" />
+                <FormField label="Medical / Clinical Food Restrictions" name="dietaryRestrictions" value={editFormData.dietaryRestrictions} onChange={(e) => setEditFormData({ ...editFormData, dietaryRestrictions: e.target.value })} placeholder="e.g. Low sodium, no added sugar, renal potassium limit" />
                 <FormField label="Food Intolerances & Dislikes" type="textarea" rows={2} name="foodIntolerances" value={editFormData.foodIntolerances} onChange={(e) => setEditFormData({ ...editFormData, foodIntolerances: e.target.value })} placeholder="e.g. Bitter gourd, excessive oily gravies" />
+                <FormField label="Foods Liked" name="foodsLiked" value={editFormData.foodsLiked} onChange={(e) => setEditFormData({ ...editFormData, foodsLiked: e.target.value })} placeholder="e.g. Moong dal chilla, poha, curd rice, bhakri" />
+                <FormField label="Foods Disliked / Avoided" name="foodsDisliked" value={editFormData.foodsDisliked} onChange={(e) => setEditFormData({ ...editFormData, foodsDisliked: e.target.value })} placeholder="e.g. Bottle gourd, soya chunks" />
+                <FormField label="Cooking Preferences & Kitchen Setup" name="cookingPreferences" value={editFormData.cookingPreferences} onChange={(e) => setEditFormData({ ...editFormData, cookingPreferences: e.target.value })} placeholder="e.g. Quick 20-min home cooking, minimal oil, tiffin-friendly" />
                 <FormField label="Daily Water Intake (Liters)" type="number" step="0.1" name="currentWaterIntakeLiters" value={editFormData.currentWaterIntakeLiters} onChange={(e) => setEditFormData({ ...editFormData, currentWaterIntakeLiters: e.target.value })} placeholder="e.g. 2.5" />
                 <FormField label="Daily Meal Pattern & Frequency" name="mealsPerDay" value={editFormData.mealsPerDay} onChange={(e) => setEditFormData({ ...editFormData, mealsPerDay: e.target.value })} placeholder="e.g. 3 main meals + 2 snacks" />
+                <FormField label="Usual Daily Meal Timings" name="mealTimings" value={editFormData.mealTimings} onChange={(e) => setEditFormData({ ...editFormData, mealTimings: e.target.value })} placeholder="e.g. 8 AM Breakfast, 1:30 PM Lunch, 8 PM Dinner" />
                 <FormField label="Typical Daily Food Intake Description" type="textarea" rows={3} name="typicalFoodIntake" value={editFormData.typicalFoodIntake} onChange={(e) => setEditFormData({ ...editFormData, typicalFoodIntake: e.target.value })} placeholder="e.g. Oats with milk for breakfast, roti dal sabzi for lunch, khichdi for dinner" />
               </div>
             </div>
@@ -120,6 +129,8 @@ export default function ProfileOverviewTab({ user, activeTab, isEditing, toggleE
                 <FormField label="Physical Activity Level" type="select" name="activityLevel" value={editFormData.activityLevel} onChange={(e) => setEditFormData({ ...editFormData, activityLevel: e.target.value })} options={ACTIVITY_OPTIONS} helperText="Used for Harris-Benedict & Mifflin-St Jeor TDEE calculations" />
                 <FormField label="Primary Exercise Modality" name="exerciseType" value={editFormData.exerciseType} onChange={(e) => setEditFormData({ ...editFormData, exerciseType: e.target.value })} placeholder="e.g. Morning Brisk Walking & Hatha Yoga" />
                 <FormField label="Exercise Frequency & Duration" name="exerciseFrequencyDuration" value={editFormData.exerciseFrequencyDuration} onChange={(e) => setEditFormData({ ...editFormData, exerciseFrequencyDuration: e.target.value })} placeholder="e.g. 45 minutes, 5 days per week" />
+                <FormField label="Sleep Routine & Quality" name="sleepRoutine" value={editFormData.sleepRoutine} onChange={(e) => setEditFormData({ ...editFormData, sleepRoutine: e.target.value })} placeholder="e.g. 11:00 PM - 6:30 AM (7.5 hrs)" />
+                <FormField label="Work / College Schedule & Daily Routine" name="workSchedule" value={editFormData.workSchedule} onChange={(e) => setEditFormData({ ...editFormData, workSchedule: e.target.value })} placeholder="e.g. 9:30 AM - 6:30 PM office hours, packed lunch" />
                 <FormField label="Tobacco & Smoking Habits" name="smokingTobacco" value={editFormData.smokingTobacco} onChange={(e) => setEditFormData({ ...editFormData, smokingTobacco: e.target.value })} placeholder="e.g. Non-smoker" />
                 <FormField label="Alcohol Consumption" name="alcoholConsumption" value={editFormData.alcoholConsumption} onChange={(e) => setEditFormData({ ...editFormData, alcoholConsumption: e.target.value })} placeholder="e.g. Occasional social drinking / Non-drinker" />
               </div>
@@ -163,6 +174,22 @@ export default function ProfileOverviewTab({ user, activeTab, isEditing, toggleE
           flexDirection: "column",
           gap: "1.75rem"
         }}>
+          {profileData && profileData.profileComplete === false && (
+            <div role="alert" style={{
+              background: "#fffbeb",
+              border: "1px solid #fcd34d",
+              borderRadius: "14px",
+              padding: "1rem 1.25rem",
+              color: "#92400e",
+              display: "grid",
+              gap: "0.4rem"
+            }}>
+              <strong style={{ fontSize: "0.95rem" }}>Complete Critical Profile Fields Before AI Diet Plan Generation</strong>
+              <span style={{ fontSize: "0.86rem" }}>
+                Missing required fields: {(profileData.missingCriticalFields || []).join(", ")}.
+              </span>
+            </div>
+          )}
           {/* Section 1: Personal Information */}
           <div className="glass-panel" style={{
             background: "var(--ns-surface)",
@@ -211,6 +238,13 @@ export default function ProfileOverviewTab({ user, activeTab, isEditing, toggleE
                 <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Phone Number</span>
                 <strong style={{ fontSize: "1rem", color: "var(--ns-text)" }}>
                   {profileData?.phoneNumber || user?.phoneNumber || "Not provided"}
+                </strong>
+              </div>
+
+              <div style={{ background: "var(--ns-surface-alt)", padding: "1rem", borderRadius: "10px", border: "1px solid var(--ns-border-subtle)" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Location / Address</span>
+                <strong style={{ fontSize: "1rem", color: "var(--ns-text)" }}>
+                  {profileData?.address || "Not provided"}
                 </strong>
               </div>
 
@@ -313,6 +347,11 @@ export default function ProfileOverviewTab({ user, activeTab, isEditing, toggleE
                 <strong style={{ fontSize: "1rem", color: "var(--ns-text)" }}>
                   {profileData?.diagnosedConditions || profileData?.activeCondition || "No clinical conditions reported"}
                 </strong>
+                {profileData?.diabetesType && (
+                  <div style={{ fontSize: "0.85rem", color: "#0284c7", marginTop: "0.25rem" }}>
+                    Diabetes Type: {profileData.diabetesType}
+                  </div>
+                )}
               </div>
 
               <div style={{ background: "var(--ns-surface-alt)", padding: "1rem", borderRadius: "10px", border: "1px solid var(--ns-border-subtle)" }}>
@@ -381,6 +420,21 @@ export default function ProfileOverviewTab({ user, activeTab, isEditing, toggleE
                 }}>
                   {profileData?.dietaryPreference || "Not specified"}
                 </span>
+                {profileData?.regionalFoodPreferences && (
+                  <div style={{ fontSize: "0.86rem", color: "var(--ns-text-secondary)", marginTop: "0.45rem" }}>
+                    Regional Cuisine: <strong>{profileData.regionalFoodPreferences}</strong>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ background: "var(--ns-surface-alt)", padding: "1rem", borderRadius: "10px", border: "1px solid var(--ns-border-subtle)" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Foods Liked / Disliked &amp; Cooking Style</span>
+                <div style={{ fontSize: "0.9rem", color: "var(--ns-text-secondary)", display: "grid", gap: "0.25rem" }}>
+                  <div><strong>Liked:</strong> {profileData?.foodsLiked || "Not specified"}</div>
+                  <div><strong>Disliked:</strong> {profileData?.foodsDisliked || "Not specified"}</div>
+                  <div><strong>Cooking:</strong> {profileData?.cookingPreferences || "Not specified"}</div>
+                  <div><strong>Restrictions:</strong> {profileData?.dietaryRestrictions || "None specified"}</div>
+                </div>
               </div>
 
               <div style={{ background: "var(--ns-surface-alt)", padding: "1rem", borderRadius: "10px", border: "1px solid var(--ns-border-subtle)" }}>
@@ -506,6 +560,14 @@ export default function ProfileOverviewTab({ user, activeTab, isEditing, toggleE
                 <strong style={{ fontSize: "1rem", color: "var(--ns-text)" }}>
                   {profileData?.exerciseFrequencyDuration || "Not specified"}
                 </strong>
+              </div>
+
+              <div style={{ background: "var(--ns-surface-alt)", padding: "1rem", borderRadius: "10px", border: "1px solid var(--ns-border-subtle)" }}>
+                <span className="text-muted" style={{ fontSize: "0.8rem", display: "block", marginBottom: "0.25rem" }}>Sleep &amp; Work Schedule</span>
+                <div style={{ fontSize: "0.9rem", color: "var(--ns-text-secondary)", display: "grid", gap: "0.25rem" }}>
+                  <div><strong>Sleep:</strong> {profileData?.sleepRoutine || "Not specified"}</div>
+                  <div><strong>Schedule:</strong> {profileData?.workSchedule || "Not specified"}</div>
+                </div>
               </div>
 
               <div style={{ background: "var(--ns-surface-alt)", padding: "1rem", borderRadius: "10px", border: "1px solid var(--ns-border-subtle)" }}>

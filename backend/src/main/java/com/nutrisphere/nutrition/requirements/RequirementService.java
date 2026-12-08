@@ -86,13 +86,15 @@ public class RequirementService {
         PatientProfile profile = patientRepo != null ? patientRepo.findByUserId(patientUserId).orElse(null) : null;
         List<String> extraAssumptions = new ArrayList<>();
         List<String> extraGaps = new ArrayList<>();
+        List<String> missingCritical = new ArrayList<>();
 
         double weight;
         if (profile != null && profile.getWeightKg() != null && profile.getWeightKg() > 20) {
             weight = profile.getWeightKg();
         } else {
             weight = 65.0;
-            extraAssumptions.add("Missing profile weight: fallback assumption 65.0 kg applied pending clinical update.");
+            missingCritical.add("Weight (kg)");
+            extraAssumptions.add("Missing profile weight: provisional calculation benchmark 65.0 kg shown until profile completion.");
             extraGaps.add("Measured body weight is not recorded in patient profile.");
         }
 
@@ -101,7 +103,8 @@ public class RequirementService {
             height = profile.getHeightCm();
         } else {
             height = 165.0;
-            extraAssumptions.add("Missing profile height: fallback assumption 165.0 cm applied.");
+            missingCritical.add("Height (cm)");
+            extraAssumptions.add("Missing profile height: provisional calculation benchmark 165.0 cm shown until profile completion.");
             extraGaps.add("Measured height is not recorded in patient profile.");
         }
 
@@ -110,7 +113,8 @@ public class RequirementService {
             age = Math.max(1, Period.between(profile.getDateOfBirth(), LocalDate.now()).getYears());
         } else {
             age = 28;
-            extraAssumptions.add("Missing date of birth: default age 28 years assumed.");
+            missingCritical.add("Date of Birth");
+            extraAssumptions.add("Missing date of birth: provisional 28 years benchmark shown until profile completion.");
             extraGaps.add("Date of birth missing in patient profile.");
         }
 
@@ -119,7 +123,8 @@ public class RequirementService {
             gender = profile.getGender();
         } else {
             gender = Gender.FEMALE;
-            extraAssumptions.add("Missing biological sex: conservative baseline FEMALE assumed.");
+            missingCritical.add("Gender");
+            extraAssumptions.add("Missing biological sex: provisional baseline FEMALE benchmark shown until profile completion.");
         }
 
         ActivityLevel activity;
@@ -127,7 +132,8 @@ public class RequirementService {
             activity = profile.getActivityLevel();
         } else {
             activity = ActivityLevel.MODERATELY_ACTIVE;
-            extraAssumptions.add("Missing activity level: MODERATELY_ACTIVE (1.55x) assumed.");
+            missingCritical.add("Activity Level");
+            extraAssumptions.add("Missing activity level: provisional MODERATELY_ACTIVE (1.55x) benchmark shown.");
         }
 
         String goal = (profile != null && profile.getHealthGoals() != null && !profile.getHealthGoals().isBlank())
@@ -137,6 +143,9 @@ public class RequirementService {
         if (profile != null) {
             if (profile.getDiagnosedConditions() != null && !profile.getDiagnosedConditions().isBlank()) {
                 conditions.add(profile.getDiagnosedConditions());
+            }
+            if (profile.getDiabetesType() != null && !profile.getDiabetesType().isBlank()) {
+                conditions.add("Diabetes (" + profile.getDiabetesType() + ")");
             }
             if (profile.getBloodPressure() != null && !profile.getBloodPressure().isBlank()) {
                 String bp = profile.getBloodPressure().replaceAll("[^0-9/]", "");
@@ -218,6 +227,9 @@ public class RequirementService {
             response.setAbnormalFlags(mergedFlags);
         }
 
+        response.setCriticalInputsComplete(missingCritical.isEmpty());
+        response.setMissingCriticalInputs(missingCritical);
+
         repo.findFirstByPatientUserIdAndActiveTrue(patientUserId).ifPresent(saved -> {
             response.setId(saved.getId());
             if (saved.getCaloriesTarget() != null) response.setCaloriesTarget(saved.getCaloriesTarget());
@@ -226,7 +238,14 @@ public class RequirementService {
             if (saved.getFatGTarget() != null) response.setFatGTarget(saved.getFatGTarget());
             if (saved.getFiberGTarget() != null) response.setFiberGTarget(saved.getFiberGTarget());
             if (saved.getWaterMlTarget() != null) response.setWaterMlTarget(saved.getWaterMlTarget());
-            if (saved.getNotes() != null && !saved.getNotes().isBlank()) response.setNotes(saved.getNotes());
+            if (saved.getNotes() != null && !saved.getNotes().isBlank()) {
+                response.setNotes(saved.getNotes());
+                response.setClinicianModifications(saved.getNotes());
+                response.setAdjustedByClinician(true);
+            }
+            if (saved.getCalculationMethod() != null && !saved.getCalculationMethod().isBlank()) {
+                response.setCalculationMethod(saved.getCalculationMethod());
+            }
         });
 
         applyBreakdownTargets(response);

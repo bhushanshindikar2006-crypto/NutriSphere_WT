@@ -59,7 +59,7 @@ public class AIProviderClient {
             Map.of("role", "user", "content", userPrompt != null ? userPrompt : "")
         ));
         body.put("temperature", config.getTemperature());
-        body.put("max_tokens", config.getMaxTokens() > 0 ? config.getMaxTokens() : 4000);
+        body.put("max_tokens", Math.max(config.getMaxTokens(), 6000));
 
         if (requireJson) {
             if (jsonSchema != null && !jsonSchema.isEmpty()) {
@@ -73,9 +73,9 @@ public class AIProviderClient {
         }
 
         HttpClient nettyHttp = HttpClient.create()
-            .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 10_000)
-            .responseTimeout(Duration.ofSeconds(45))
-            .doOnConnected(conn -> conn.addHandlerLast(new ReadTimeoutHandler(45, TimeUnit.SECONDS)));
+            .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 15_000)
+            .responseTimeout(Duration.ofSeconds(90))
+            .doOnConnected(conn -> conn.addHandlerLast(new ReadTimeoutHandler(90, TimeUnit.SECONDS)));
 
         WebClient webClient = webClientBuilder
             .clone()
@@ -100,7 +100,7 @@ public class AIProviderClient {
                     .bodyValue(body)
                     .retrieve()
                     .bodyToMono(Map.class)
-                    .timeout(Duration.ofSeconds(45))
+                    .timeout(Duration.ofSeconds(90))
                     .block();
 
                 long elapsed = System.currentTimeMillis() - startTime;

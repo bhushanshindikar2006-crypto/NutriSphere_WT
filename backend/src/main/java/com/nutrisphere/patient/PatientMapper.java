@@ -61,6 +61,32 @@ public class PatientMapper {
         r.setExerciseFrequencyDuration(p.getExerciseFrequencyDuration());
         r.setSmokingTobacco(p.getSmokingTobacco());
         r.setAlcoholConsumption(p.getAlcoholConsumption());
+        r.setDiabetesType(p.getDiabetesType());
+        r.setRegionalFoodPreferences(p.getRegionalFoodPreferences());
+        r.setFoodsLiked(p.getFoodsLiked());
+        r.setFoodsDisliked(p.getFoodsDisliked());
+        r.setSleepRoutine(p.getSleepRoutine());
+        r.setWorkSchedule(p.getWorkSchedule());
+        r.setCookingPreferences(p.getCookingPreferences());
+
+        java.util.List<String> missingCritical = new java.util.ArrayList<>();
+        if (p.getUser() == null || p.getUser().getFullName() == null || p.getUser().getFullName().isBlank()) missingCritical.add("Full Name");
+        if (p.getDateOfBirth() == null) missingCritical.add("Date of Birth");
+        if (p.getGender() == null) missingCritical.add("Gender");
+        if (p.getHeightCm() == null || p.getHeightCm() <= 50.0) missingCritical.add("Height (cm)");
+        if (p.getWeightKg() == null || p.getWeightKg() <= 15.0) missingCritical.add("Weight (kg)");
+        if (p.getActivityLevel() == null) missingCritical.add("Activity Level");
+        if (p.getDietaryPreference() == null || p.getDietaryPreference().isBlank()) missingCritical.add("Dietary Preference (Veg/Non-Veg)");
+        r.setMissingCriticalFields(missingCritical);
+        r.setProfileComplete(missingCritical.isEmpty());
+
+        java.util.List<String> missingRecommended = new java.util.ArrayList<>();
+        if (p.getUser() == null || p.getUser().getPhoneNumber() == null || p.getUser().getPhoneNumber().isBlank()) missingRecommended.add("Contact Phone");
+        if (p.getAddress() == null || p.getAddress().isBlank()) missingRecommended.add("Location / Address");
+        if (p.getRegionalFoodPreferences() == null || p.getRegionalFoodPreferences().isBlank()) missingRecommended.add("Regional Food Preference");
+        if (p.getMealTimings() == null || p.getMealTimings().isBlank()) missingRecommended.add("Daily Meal Timings");
+        if (p.getSleepRoutine() == null || p.getSleepRoutine().isBlank()) missingRecommended.add("Sleep Routine");
+        r.setMissingRecommendedFields(missingRecommended);
 
         // Calculate BMR & TDEE (Mifflin-St Jeor formula) only if weight & height are present
         if (p.getWeightKg() != null && p.getHeightCm() != null && r.getAge() != null && p.getWeightKg() > 0 && p.getHeightCm() > 0) {

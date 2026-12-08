@@ -268,5 +268,59 @@ class CareTeamServiceTest {
         assertEquals("HIGH", res.getPriority());
         verify(notificationService).send(eq(10L), any(), anyString(), anyString(), eq("CLINICAL_INSTRUCTION"), eq(801L));
     }
+
+    @Test
+    void getClinicianInbox_ReturnsAssignedPatientsSortedByUnreadAndRecency() {
+        User secondPatient = User.builder()
+                .firstName("Meera")
+                .lastName("Patel")
+                .email("meera@patient.com")
+                .role(Role.PATIENT)
+                .build();
+        secondPatient.setId(11L);
+
+        when(userRepo.findById(20L)).thenReturn(Optional.of(doctorUser));
+        when(userRepo.findById(10L)).thenReturn(Optional.of(patientUser));
+        when(userRepo.findById(11L)).thenReturn(Optional.of(secondPatient));
+
+        when(doctorPatientRepo.findByDoctorUserIdAndActiveTrue(20L)).thenReturn(List.of(
+                DoctorPatient.builder().doctorUserId(20L).patientUserId(10L).active(true).build(),
+                DoctorPatient.builder().doctorUserId(20L).patientUserId(11L).active(true).build()
+        ));
+
+        ChatMessage unreadFromSecond = ChatMessage.builder()
+                .patientUserId(11L)
+                .clinicianUserId(20L)
+                .senderUserId(11L)
+                .recipientUserId(20L)
+                .clinicianRole(Role.DOCTOR)
+                .content("Doctor, my potassium report came back 5.4 mmol/L.")
+                .read(false)
+                .build();
+        unreadFromSecond.setCreatedAt(LocalDateTime.now().minusMinutes(5));
+
+        ChatMessage readFromFirst = ChatMessage.builder()
+                .patientUserId(10L)
+                .clinicianUserId(20L)
+                .senderUserId(20L)
+                .recipientUserId(10L)
+                .clinicianRole(Role.DOCTOR)
+                .content("Continue the low-sodium diet.")
+                .read(true)
+                .build();
+        readFromFirst.setCreatedAt(LocalDateTime.now().minusHours(2));
+
+        when(chatMessageRepo.findByClinicianUserIdOrderByCreatedAtDesc(20L))
+                .thenReturn(List.of(unreadFromSecond, readFromFirst));
+
+        List<ClinicianInboxConversationDto> inbox = service.getClinicianInbox(20L);
+
+        assertEquals(2, inbox.size());
+        assertEquals(11L, inbox.get(0).getPatientUserId());
+        assertEquals(1L, inbox.get(0).getUnreadCount());
+        assertTrue(inbox.get(0).getLastMessage().contains("potassium"));
+        assertEquals(10L, inbox.get(1).getPatientUserId());
+        assertEquals(0L, inbox.get(1).getUnreadCount());
+    }
 }
 

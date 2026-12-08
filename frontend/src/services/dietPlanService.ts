@@ -19,12 +19,25 @@ export const getDietPlanById = (id: number | string) =>
 export const createDietPlan = (data: Record<string, any>) => 
   api.post("/nutrition/diet-plans", data).then(r => (r.data.data as DietPlan | any));
 
-export const generateDietPlan = ({ patientUserId, durationDays = 30, startDate }: { patientUserId?: number | string; durationDays?: number; startDate?: string } = {}) => {
-  const params = new URLSearchParams({ durationDays: String(durationDays) });
+export const generateDietPlan = ({ patientUserId, durationDays = 30, startDate, async = false }: { patientUserId?: number | string; durationDays?: number; startDate?: string; async?: boolean } = {}) => {
+  const params = new URLSearchParams({ durationDays: String(durationDays), async: String(async) });
   if (patientUserId) params.set("patientUserId", String(patientUserId));
   if (startDate) params.set("startDate", startDate);
   return api.post(`/nutrition/diet-plans/generate?${params.toString()}`).then(r => (r.data.data as DietPlan | any));
 };
+
+export const generateAiDietPlan = ({ patientUserId, durationDays = 30, startDate, async = true }: { patientUserId?: number | string; durationDays?: number; startDate?: string; async?: boolean } = {}) => {
+  const params = new URLSearchParams({ durationDays: String(durationDays), async: String(async) });
+  if (patientUserId) params.set("patientUserId", String(patientUserId));
+  if (startDate) params.set("startDate", startDate);
+  return api.post(`/nutrition/diet-plans/generate-ai?${params.toString()}`).then(r => (r.data.data as DietPlan | any));
+};
+
+export const resumeDietPlanGeneration = (id: number | string) =>
+  api.post(`/nutrition/diet-plans/${id}/resume`).then(r => (r.data.data as DietPlan | any));
+
+export const getDietPlanGenerationStatus = (id: number | string) =>
+  api.get(`/nutrition/diet-plans/${id}/generation-status`).then(r => r.data?.data || r.data);
 
 export const generateRuleBasedDietPlan = ({ patientUserId, durationDays = 30, startDate }: { patientUserId?: number | string; durationDays?: number; startDate?: string } = {}) => {
   const params = new URLSearchParams({ durationDays: String(durationDays) });
@@ -57,6 +70,9 @@ export default {
   getDietPlanById,
   createDietPlan,
   generateDietPlan,
+  generateAiDietPlan,
+  resumeDietPlanGeneration,
+  getDietPlanGenerationStatus,
   generateRuleBasedDietPlan,
   approveDietPlan,
   addMealToPlan,

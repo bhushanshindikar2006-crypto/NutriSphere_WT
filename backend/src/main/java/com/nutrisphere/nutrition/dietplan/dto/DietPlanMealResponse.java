@@ -20,6 +20,8 @@ public class DietPlanMealResponse {
     private String deviationReason;
     private boolean reviewedByDietitian;
     private Integer sortOrder;
+    private Double estimatedCalories;
+    private String clinicalSuitabilityExplanation;
     private List<MealItemResponse> items;
     private Double totalCalories;
     private Double totalProteinG;

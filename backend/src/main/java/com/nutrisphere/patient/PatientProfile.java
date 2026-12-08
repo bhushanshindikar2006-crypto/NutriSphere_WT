@@ -124,4 +124,25 @@ public class PatientProfile extends BaseEntity {
 
     @Column(name = "alcohol_consumption", length = 100)
     private String alcoholConsumption;
+
+    @Column(name = "diabetes_type", length = 80)
+    private String diabetesType;
+
+    @Column(name = "regional_food_preferences", length = 255)
+    private String regionalFoodPreferences;
+
+    @Column(name = "foods_liked", length = 500)
+    private String foodsLiked;
+
+    @Column(name = "foods_disliked", length = 500)
+    private String foodsDisliked;
+
+    @Column(name = "sleep_routine", length = 255)
+    private String sleepRoutine;
+
+    @Column(name = "work_schedule", length = 255)
+    private String workSchedule;
+
+    @Column(name = "cooking_preferences", length = 255)
+    private String cookingPreferences;
 }

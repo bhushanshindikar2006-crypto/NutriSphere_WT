@@ -112,7 +112,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AIProviderException.class)
     @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
     public ErrorResponse handleAIProvider(AIProviderException e) {
-        return new ErrorResponse(503, "AI Service Unavailable", "AI decision-support service is temporarily unavailable");
+        String raw = e.getMessage();
+        String safe = (raw == null || raw.isBlank())
+            ? "AI decision-support service is temporarily unavailable"
+            : raw.replaceAll("sk-[A-Za-z0-9_-]{8,}", "***");
+        return new ErrorResponse(503, "AI Service Unavailable", safe);
     }
 
     @ExceptionHandler(EmailDeliveryException.class)

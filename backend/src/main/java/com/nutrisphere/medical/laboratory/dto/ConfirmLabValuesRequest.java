@@ -22,6 +22,7 @@ public class ConfirmLabValuesRequest {
     public static class ConfirmedValueItem {
         private Long valueId;
         private String rawLabel;
+        private String originalExtractedValue;
         private String parameterName;
         private String value;
         private String unit;

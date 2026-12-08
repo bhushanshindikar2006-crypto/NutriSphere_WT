@@ -151,14 +151,14 @@ export default function MainLayout() {
           { name: "Diet Plans", path: "/dietitian/plans", icon: <ClipboardList size={18} /> },
           { name: "Plan Approvals", path: "/dietitian/plans?tab=pending", icon: <ClipboardList size={18} /> },
           { name: "Adaptive Engine", path: "/dietitian/adaptive", icon: <Apple size={18} /> },
-          { name: "Care Team", path: "/dietitian/care-team", icon: <Users size={18} /> },
+          { name: "Messages & Care Team", path: "/dietitian/care-team", icon: <Users size={18} /> },
           { name: "Food Database", path: "/dietitian/food-database", icon: <Utensils size={18} /> },
         ];
       case "DOCTOR":
         return [
           { name: "Dashboard", path: "/doctor", icon: <LayoutDashboard size={18} /> },
           { name: "My Patients", path: "/doctor/patients", icon: <Users size={18} /> },
-          { name: "Care Team", path: "/doctor/care-team", icon: <Stethoscope size={18} /> },
+          { name: "Messages & Care Team", path: "/doctor/care-team", icon: <Stethoscope size={18} /> },
           { name: "Assign Dietitian", path: "/doctor/assign-dietitian", icon: <Users size={18} /> },
           { name: "Consultations", path: "/doctor/consultations", icon: <Stethoscope size={18} /> },
         ];

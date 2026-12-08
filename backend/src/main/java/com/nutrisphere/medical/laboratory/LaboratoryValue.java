@@ -21,4 +21,7 @@ public class LaboratoryValue extends BaseEntity {
     @Column(name = "extraction_method", length = 40) private String extractionMethod;
     @Column(name = "confidence_score") private Double confidenceScore;
     @Column(name = "raw_extracted_label", length = 255) private String rawExtractedLabel;
+    @Column(name = "original_extracted_value", length = 255) private String originalExtractedValue;
+    @Column(name = "corrected_by_user_id") private Long correctedByUserId;
+    @Column(name = "corrected_at") private java.time.LocalDateTime correctedAt;
 }

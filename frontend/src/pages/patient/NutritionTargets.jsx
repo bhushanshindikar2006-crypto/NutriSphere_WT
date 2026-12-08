@@ -139,10 +139,22 @@ export default function NutritionTargets() {
           <div style={{ background: "#fff", borderRadius: "16px", padding: "1.75rem", maxWidth: "480px", width: "100%", display: "grid", gap: "1rem" }}>
             <h3 style={{ margin: 0, fontSize: "1.2rem", fontWeight: 800 }}>Generate 30-Day Indian Diet Plan</h3>
             <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--ns-text-muted)", lineHeight: 1.5 }}>
-              We will request an AI-synthesized meal plan against your targets and lab safety rules. If AI is unavailable or fails post-generation clinical validation, certified rule-based Indian catalog meals are automatically substituted.
+              Synthesizes your complete patient profile, confirmed laboratory reports, allergies, and medical conditions into a 30-day nutrition plan.
             </p>
+            <div>
+              <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, marginBottom: "0.35rem" }}>Generation Method</label>
+              <select
+                className="input-field"
+                style={{ width: "100%" }}
+                value={state.planMode || "AI"}
+                onChange={(e) => state.setPlanMode?.(e.target.value)}
+              >
+                <option value="AI">AI Personalized 30-Day Engine (Requires OpenAI Key)</option>
+                <option value="RULE_BASED">Rule-Based ICMR-NIN Clinical Catalog Engine</option>
+              </select>
+            </div>
             <div style={{ background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "10px", padding: "0.85rem", fontSize: "0.82rem", color: "#92400e" }}>
-              <strong>Dietitian Approval Required:</strong> Generated plans always start in <em>Pending Review</em> until verified by your dietitian.
+              <strong>Clinical Review Required:</strong> Generated plans remain in <em>Pending Review</em> until approved by your Dietitian or Doctor.
             </div>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem" }}>
               <button type="button" disabled={state.generatingPlan} onClick={() => state.setShowPlanModal(false)} style={{ background: "var(--ns-bg-subtle)", color: "var(--ns-text-muted)", border: "none", borderRadius: "10px", padding: "0.65rem 1.2rem", fontWeight: 600, cursor: "pointer" }}>
@@ -150,7 +162,7 @@ export default function NutritionTargets() {
               </button>
               <button type="button" disabled={state.generatingPlan} onClick={state.handleGeneratePlan} style={{ background: "#0284c7", color: "#fff", border: "none", borderRadius: "10px", padding: "0.65rem 1.3rem", fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "0.45rem" }}>
                 <Sparkles size={16} />
-                {state.generatingPlan ? "Synthesizing Plan..." : "Generate My 30-Day Diet Plan"}
+                {state.generatingPlan ? "Starting Generation..." : "Generate My 30-Day Diet Plan"}
               </button>
             </div>
           </div>

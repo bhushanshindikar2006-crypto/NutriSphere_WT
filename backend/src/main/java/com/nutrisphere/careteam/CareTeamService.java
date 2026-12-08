@@ -46,6 +46,9 @@ public class CareTeamService {
     private final ConsultationRepository consultationRepo;
     private final NotificationService notificationService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.patient.PatientRepository patientRepo;
+
     /**
      * 1. Get care team overview for a patient.
      */
@@ -270,6 +273,89 @@ public class CareTeamService {
         Map<String, Object> map = new HashMap<>();
         map.put("totalUnread", totalUnread);
         return map;
+    }
+
+    /**
+     * 5b. Clinician Inbox: Assigned patients + conversation summaries ordered by unread & recency.
+     */
+    @Transactional(readOnly = true)
+    public List<ClinicianInboxConversationDto> getClinicianInbox(Long clinicianUserId) {
+        User clinician = userRepo.findById(clinicianUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", clinicianUserId));
+        if (clinician.getRole() != Role.DOCTOR && clinician.getRole() != Role.DIETITIAN) {
+            throw new ForbiddenException("Clinician inbox is only available to doctors and dietitians.");
+        }
+
+        Set<Long> patientIds = new LinkedHashSet<>();
+        if (clinician.getRole() == Role.DOCTOR) {
+            doctorPatientRepo.findByDoctorUserIdAndActiveTrue(clinicianUserId)
+                    .forEach(dp -> patientIds.add(dp.getPatientUserId()));
+        } else {
+            dietitianPatientRepo.findByDietitianUserIdAndActiveTrue(clinicianUserId)
+                    .forEach(dp -> patientIds.add(dp.getPatientUserId()));
+        }
+
+        List<ChatMessage> allMessages = chatMessageRepo.findByClinicianUserIdOrderByCreatedAtDesc(clinicianUserId);
+        Map<Long, List<ChatMessage>> msgsByPatient = new LinkedHashMap<>();
+        if (allMessages != null) {
+            for (ChatMessage m : allMessages) {
+                if (m.getPatientUserId() != null) {
+                    patientIds.add(m.getPatientUserId());
+                    msgsByPatient.computeIfAbsent(m.getPatientUserId(), k -> new ArrayList<>()).add(m);
+                }
+            }
+        }
+
+        List<ClinicianInboxConversationDto> inbox = new ArrayList<>();
+        for (Long pid : patientIds) {
+            User patient = userRepo.findById(pid).orElse(null);
+            if (patient == null) continue;
+            Long profileId = patientRepo != null
+                    ? patientRepo.findByUserId(pid).map(com.nutrisphere.patient.PatientProfile::getId).orElse(null)
+                    : null;
+
+            List<ChatMessage> thread = msgsByPatient.getOrDefault(pid, Collections.emptyList());
+            ChatMessage latest = thread.isEmpty() ? null : thread.get(0);
+            String latestSenderRole = null;
+            if (latest != null) {
+                if (Objects.equals(latest.getSenderUserId(), clinicianUserId)) {
+                    latestSenderRole = clinician.getRole().name();
+                } else {
+                    latestSenderRole = patient.getRole() != null ? patient.getRole().name() : "PATIENT";
+                }
+            }
+            long unreadCount = thread.stream()
+                    .filter(m -> !m.isRead() && Objects.equals(m.getRecipientUserId(), clinicianUserId))
+                    .count();
+
+            inbox.add(ClinicianInboxConversationDto.builder()
+                    .patientUserId(pid)
+                    .patientProfileId(profileId)
+                    .patientName(patient.getFullName())
+                    .patientEmail(patient.getEmail())
+                    .lastMessage(latest != null ? latest.getContent() : null)
+                    .lastMessageSenderId(latest != null ? latest.getSenderUserId() : null)
+                    .lastMessageSenderRole(latestSenderRole)
+                    .lastSentAt(latest != null ? latest.getCreatedAt() : null)
+                    .unreadCount(unreadCount)
+                    .totalMessages(thread.size())
+                    .build());
+        }
+
+        inbox.sort((a, b) -> {
+            int unreadCmp = Long.compare(b.getUnreadCount() > 0 ? 1 : 0, a.getUnreadCount() > 0 ? 1 : 0);
+            if (unreadCmp != 0) return unreadCmp;
+            if (b.getLastSentAt() != null && a.getLastSentAt() != null) {
+                return b.getLastSentAt().compareTo(a.getLastSentAt());
+            }
+            if (b.getLastSentAt() != null) return 1;
+            if (a.getLastSentAt() != null) return -1;
+            String nameA = a.getPatientName() != null ? a.getPatientName() : "";
+            String nameB = b.getPatientName() != null ? b.getPatientName() : "";
+            return nameA.compareToIgnoreCase(nameB);
+        });
+
+        return inbox;
     }
 
     /**

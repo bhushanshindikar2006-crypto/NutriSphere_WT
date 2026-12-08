@@ -76,6 +76,27 @@ export default function RequirementsOverviewTab({
         </div>
       </div>
 
+      {/* Formula & Input Transparency Strip */}
+      {(reqs?.formulaUsed || reqs?.inputSummary || (Array.isArray(reqs?.clinicianModifications) && reqs.clinicianModifications.length > 0)) && (
+        <div style={{ background: "#f8fafc", border: "1px solid var(--ns-border)", borderRadius: "12px", padding: "1rem 1.15rem", fontSize: "0.82rem", display: "grid", gap: "0.35rem" }}>
+          <div style={{ fontWeight: 700, color: "var(--ns-text)" }}>
+            Calculation Formula: {reqs.formulaUsed || "Mifflin-St Jeor + ICMR-NIN 2020"}
+            {reqs.adjustedByClinician ? " (Clinician Customized)" : ""}
+          </div>
+          {reqs.inputSummary && (
+            <div style={{ color: "var(--ns-text-muted)" }}><strong>Inputs:</strong> {reqs.inputSummary}</div>
+          )}
+          {reqs.sodiumMgTarget != null && (
+            <div style={{ color: "#0369a1" }}><strong>Sodium Ceiling:</strong> ≤{Math.round(reqs.sodiumMgTarget)} mg/day</div>
+          )}
+          {Array.isArray(reqs.clinicianModifications) && reqs.clinicianModifications.length > 0 && (
+            <div style={{ color: "#0369a1" }}>
+              <strong>Clinical Modifications:</strong> {reqs.clinicianModifications.join(" • ")}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Plan Post-Generation Report (Phase A integration) */}
       {activePlan?.validationReport && (
         <PlanValidationReportCard reportJson={activePlan.validationReport} generationSource={activePlan.generationSource} />

@@ -125,6 +125,13 @@ public class PatientService {
         if (req.getExerciseFrequencyDuration() != null) p.setExerciseFrequencyDuration(req.getExerciseFrequencyDuration());
         if (req.getSmokingTobacco() != null) p.setSmokingTobacco(req.getSmokingTobacco());
         if (req.getAlcoholConsumption() != null) p.setAlcoholConsumption(req.getAlcoholConsumption());
+        if (req.getDiabetesType() != null) p.setDiabetesType(req.getDiabetesType());
+        if (req.getRegionalFoodPreferences() != null) p.setRegionalFoodPreferences(req.getRegionalFoodPreferences());
+        if (req.getFoodsLiked() != null) p.setFoodsLiked(req.getFoodsLiked());
+        if (req.getFoodsDisliked() != null) p.setFoodsDisliked(req.getFoodsDisliked());
+        if (req.getSleepRoutine() != null) p.setSleepRoutine(req.getSleepRoutine());
+        if (req.getWorkSchedule() != null) p.setWorkSchedule(req.getWorkSchedule());
+        if (req.getCookingPreferences() != null) p.setCookingPreferences(req.getCookingPreferences());
 
         // Calculate targets from the patient's recorded anthropometrics only (no assumed defaults)
         boolean hasAnthropometrics = p.getWeightKg() != null && p.getHeightCm() != null && p.getDateOfBirth() != null;

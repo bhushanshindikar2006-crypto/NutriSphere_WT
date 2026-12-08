@@ -36,8 +36,21 @@ public class AIMealGenerationService {
         private List<String> allergies;
         private String foodIntolerancesDislikes;
         private List<String> healthConditions;
+        private String diabetesType;
         private List<String> labDeficiencies;
         private String currentMedications;
+        private String pastSurgeries;
+        private String familyMedicalHistory;
+        private String regionalFoodPreferences;
+        private String foodsLiked;
+        private String foodsDisliked;
+        private String mealTimings;
+        private String mealsPerDay;
+        private String sleepRoutine;
+        private String workSchedule;
+        private String cookingPreferences;
+        private String typicalFoodIntake;
+        private String clinicalConstraintsSummary;
         private String activityLevel;
         private String healthGoal;
         private double targetCalories;
@@ -78,7 +91,17 @@ public class AIMealGenerationService {
         private String mealName;
         private String scheduledTime;
         private String cookingInstructions;
+        private Double estimatedCalories;
+        private String clinicalSuitabilityExplanation;
         private List<GeneratedItem> items;
+
+        public GeneratedMeal(String mealType, String mealName, String scheduledTime, String cookingInstructions, List<GeneratedItem> items) {
+            this.mealType = mealType;
+            this.mealName = mealName;
+            this.scheduledTime = scheduledTime;
+            this.cookingInstructions = cookingInstructions;
+            this.items = items;
+        }
 
         public String getMealName() {
             if (mealName == null) return null;
@@ -117,8 +140,8 @@ public class AIMealGenerationService {
         log.info("Generating AI meal plan for {} target dates starting {}", 
             allDates.size(), allDates.isEmpty() ? "N/A" : allDates.get(0));
 
-        if (allDates.size() > 6) {
-            int batchSize = 6;
+        if (allDates.size() > 3) {
+            int batchSize = 3;
             List<GeneratedDay> accumulatedDays = new ArrayList<>();
             List<String> runningHistory = new ArrayList<>(
                 context.getRecentMealNamesHistory() != null ? context.getRecentMealNamesHistory() : Collections.emptyList()
@@ -129,31 +152,9 @@ public class AIMealGenerationService {
                 int end = Math.min(i + batchSize, allDates.size());
                 List<LocalDate> batchDates = allDates.subList(i, end);
 
-                PatientMealContext batchCtx = PatientMealContext.builder()
-                    .patientId(context.getPatientId())
-                    .age(context.getAge())
-                    .gender(context.getGender())
-                    .weightKg(context.getWeightKg())
-                    .heightCm(context.getHeightCm())
-                    .bmi(context.getBmi())
-                    .dietaryPreference(context.getDietaryPreference())
-                    .allergies(context.getAllergies())
-                    .foodIntolerancesDislikes(context.getFoodIntolerancesDislikes())
-                    .healthConditions(context.getHealthConditions())
-                    .labDeficiencies(context.getLabDeficiencies())
-                    .currentMedications(context.getCurrentMedications())
-                    .activityLevel(context.getActivityLevel())
-                    .healthGoal(context.getHealthGoal())
-                    .targetCalories(context.getTargetCalories())
-                    .targetProteinG(context.getTargetProteinG())
-                    .targetCarbsG(context.getTargetCarbsG())
-                    .targetFatG(context.getTargetFatG())
-                    .targetFiberG(context.getTargetFiberG())
-                    .targetDates(batchDates)
-                    .recentMealNamesHistory(runningHistory)
-                    .build();
+                PatientMealContext batchCtx = copyContextWithDates(context, batchDates, runningHistory);
 
-                GeneratedPlanPayload batchResult = executeSingleBatch(batchCtx);
+                GeneratedPlanPayload batchResult = generateSingleBatch(batchCtx);
                 if (batchResult != null && batchResult.getDays() != null) {
                     accumulatedDays.addAll(batchResult.getDays());
                     if (batchResult.getClinicalRationale() != null && !batchResult.getClinicalRationale().isBlank()) {
@@ -172,11 +173,51 @@ public class AIMealGenerationService {
             }
             return new GeneratedPlanPayload(primaryRationale, accumulatedDays);
         } else {
-            return executeSingleBatch(context);
+            return generateSingleBatch(context);
         }
     }
 
-    private GeneratedPlanPayload executeSingleBatch(PatientMealContext context) {
+    public PatientMealContext copyContextWithDates(PatientMealContext context, List<LocalDate> dates, List<String> runningHistory) {
+        return PatientMealContext.builder()
+            .patientId(context.getPatientId())
+            .age(context.getAge())
+            .gender(context.getGender())
+            .weightKg(context.getWeightKg())
+            .heightCm(context.getHeightCm())
+            .bmi(context.getBmi())
+            .dietaryPreference(context.getDietaryPreference())
+            .allergies(context.getAllergies())
+            .foodIntolerancesDislikes(context.getFoodIntolerancesDislikes())
+            .healthConditions(context.getHealthConditions())
+            .diabetesType(context.getDiabetesType())
+            .labDeficiencies(context.getLabDeficiencies())
+            .currentMedications(context.getCurrentMedications())
+            .pastSurgeries(context.getPastSurgeries())
+            .familyMedicalHistory(context.getFamilyMedicalHistory())
+            .regionalFoodPreferences(context.getRegionalFoodPreferences())
+            .foodsLiked(context.getFoodsLiked())
+            .foodsDisliked(context.getFoodsDisliked())
+            .mealTimings(context.getMealTimings())
+            .mealsPerDay(context.getMealsPerDay())
+            .sleepRoutine(context.getSleepRoutine())
+            .workSchedule(context.getWorkSchedule())
+            .cookingPreferences(context.getCookingPreferences())
+            .typicalFoodIntake(context.getTypicalFoodIntake())
+            .clinicalConstraintsSummary(context.getClinicalConstraintsSummary())
+            .activityLevel(context.getActivityLevel())
+            .healthGoal(context.getHealthGoal())
+            .targetCalories(context.getTargetCalories())
+            .targetProteinG(context.getTargetProteinG())
+            .targetCarbsG(context.getTargetCarbsG())
+            .targetFatG(context.getTargetFatG())
+            .targetFiberG(context.getTargetFiberG())
+            .targetDates(dates)
+            .recentMealNamesHistory(runningHistory)
+            .validationFeedback(context.getValidationFeedback())
+            .build();
+    }
+
+    public GeneratedPlanPayload generateSingleBatch(PatientMealContext context) {
         String systemPrompt = buildSystemPrompt();
         String userPrompt = buildUserPrompt(context);
 
@@ -248,7 +289,29 @@ public class AIMealGenerationService {
         sb.append("- Allergies (HARD BLOCK): ").append(ctx.getAllergies() != null && !ctx.getAllergies().isEmpty() ? String.join(", ", ctx.getAllergies()) : "None reported").append("\n");
         sb.append("- Food Intolerances / Dislikes: ").append(ctx.getFoodIntolerancesDislikes() != null && !ctx.getFoodIntolerancesDislikes().isBlank() ? ctx.getFoodIntolerancesDislikes() : "None").append("\n");
         sb.append("- Diagnosed Health Conditions: ").append(ctx.getHealthConditions() != null && !ctx.getHealthConditions().isEmpty() ? String.join(", ", ctx.getHealthConditions()) : "None").append("\n");
-        sb.append("- Active Blood Laboratory Deficiencies: ").append(ctx.getLabDeficiencies() != null && !ctx.getLabDeficiencies().isEmpty() ? String.join(", ", ctx.getLabDeficiencies()) : "None").append("\n");
+        if (ctx.getDiabetesType() != null && !ctx.getDiabetesType().isBlank()) {
+            sb.append("- Diabetes Type: ").append(ctx.getDiabetesType()).append("\n");
+        }
+        sb.append("- Confirmed Blood Laboratory Findings / Deficiencies: ").append(ctx.getLabDeficiencies() != null && !ctx.getLabDeficiencies().isEmpty() ? String.join(", ", ctx.getLabDeficiencies()) : "None").append("\n");
+        sb.append("- Current Medications: ").append(ctx.getCurrentMedications() != null && !ctx.getCurrentMedications().isBlank() ? ctx.getCurrentMedications() : "None").append("\n");
+        if (ctx.getRegionalFoodPreferences() != null && !ctx.getRegionalFoodPreferences().isBlank()) {
+            sb.append("- Regional Cuisine Preferences: ").append(ctx.getRegionalFoodPreferences()).append("\n");
+        }
+        if (ctx.getFoodsLiked() != null && !ctx.getFoodsLiked().isBlank()) {
+            sb.append("- Foods Liked: ").append(ctx.getFoodsLiked()).append("\n");
+        }
+        if (ctx.getFoodsDisliked() != null && !ctx.getFoodsDisliked().isBlank()) {
+            sb.append("- Foods Disliked (Avoid): ").append(ctx.getFoodsDisliked()).append("\n");
+        }
+        if (ctx.getMealTimings() != null && !ctx.getMealTimings().isBlank()) {
+            sb.append("- Daily Meal Timings & Schedule: ").append(ctx.getMealTimings()).append(" | ").append(ctx.getWorkSchedule() != null ? ctx.getWorkSchedule() : "").append("\n");
+        }
+        if (ctx.getCookingPreferences() != null && !ctx.getCookingPreferences().isBlank()) {
+            sb.append("- Cooking Preferences: ").append(ctx.getCookingPreferences()).append("\n");
+        }
+        if (ctx.getClinicalConstraintsSummary() != null && !ctx.getClinicalConstraintsSummary().isBlank()) {
+            sb.append("- Clinical Constraints (Unified Assessment): ").append(ctx.getClinicalConstraintsSummary()).append("\n");
+        }
         sb.append("- Physical Activity: ").append(ctx.getActivityLevel()).append(" | Health Goal: ").append(ctx.getHealthGoal()).append("\n");
         sb.append("\nDAILY NUTRITIONAL TARGETS:\n");
         sb.append("- Daily Energy: ").append(Math.round(ctx.getTargetCalories())).append(" kcal\n");
@@ -257,7 +320,7 @@ public class AIMealGenerationService {
         if (ctx.getRecentMealNamesHistory() != null && !ctx.getRecentMealNamesHistory().isEmpty()) {
             sb.append("\nPREVIOUSLY SCHEDULED DISHES (DO NOT REPEAT THESE TO ENSURE COMPLETE 30-DAY VARIETY):\n");
             int size = ctx.getRecentMealNamesHistory().size();
-            int start = Math.max(0, size - 50);
+            int start = Math.max(0, size - 70);
             for (int i = start; i < size; i++) {
                 sb.append("  * ").append(ctx.getRecentMealNamesHistory().get(i)).append("\n");
             }
@@ -303,6 +366,8 @@ public class AIMealGenerationService {
                                             "mealName", Map.of("type", "string"),
                                             "scheduledTime", Map.of("type", "string"),
                                             "cookingInstructions", Map.of("type", "string"),
+                                            "estimatedCalories", Map.of("type", "number"),
+                                            "clinicalSuitabilityExplanation", Map.of("type", "string"),
                                             "items", Map.of(
                                                 "type", "array",
                                                 "items", Map.of(
@@ -331,7 +396,7 @@ public class AIMealGenerationService {
                                                 )
                                             )
                                         ),
-                                        "required", List.of("mealType", "mealName", "scheduledTime", "cookingInstructions", "items"),
+                                        "required", List.of("mealType", "mealName", "scheduledTime", "cookingInstructions", "estimatedCalories", "clinicalSuitabilityExplanation", "items"),
                                         "additionalProperties", false
                                     )
                                 )

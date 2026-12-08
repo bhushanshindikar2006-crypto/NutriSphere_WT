@@ -170,187 +170,204 @@ public class DietPlanService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.nutrisphere.privacy.PrivacyConsentService privacyConsentService;
 
-    // =========================================================================
-    // 1. VALIDATED DATE-BASED MEAL PLAN GENERATION (AI WITH RULE-BASED FALLBACK)
-    // =========================================================================
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.clinical.assessment.UnifiedHealthAssessmentService unifiedAssessmentService;
 
-    @Transactional
-    public DietPlanResponse generateAiPlan(Long patientUserId, Long requesterUserId) {
-        return generatePlan(patientUserId, requesterUserId, 30, LocalDate.now(), true);
-    }
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.transaction.PlatformTransactionManager transactionManager;
 
-    @Transactional
-    public DietPlanResponse generateAiPlan(Long patientUserId, Long requesterUserId, int durationDays) {
-        return generatePlan(patientUserId, requesterUserId, durationDays, LocalDate.now(), true);
-    }
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DietPlanAsyncRunner asyncRunner;
 
-    @Transactional
-    public DietPlanResponse generateAiPlan(Long patientUserId, Long requesterUserId, int durationDays, LocalDate startDate) {
-        return generatePlan(patientUserId, requesterUserId, durationDays, startDate, true);
-    }
-
-    @Transactional
-    public DietPlanResponse generatePlan(Long patientUserId, Long requesterUserId, int durationDays, LocalDate startDate, boolean preferAi) {
-        int actualDuration = (durationDays > 0 && durationDays <= 90) ? durationDays : 30;
-        LocalDate planStart = (startDate != null) ? startDate : LocalDate.now();
-        LocalDate planEnd = planStart.plusDays(actualDuration - 1);
-
-        log.info("Initiating {} diet plan generation for patient ID {} for {} days starting {}",
-            preferAi ? "AI-preferred" : "rule-based", patientUserId, actualDuration, planStart);
-
-        PatientProfile profile = patientRepo.findByUserId(patientUserId).orElse(null);
-
-        // Gather biometrics
-        double weight = (profile != null && profile.getWeightKg() != null && profile.getWeightKg() > 20.0)
-            ? profile.getWeightKg() : 65.0;
-        double height = (profile != null && profile.getHeightCm() != null && profile.getHeightCm() > 50.0)
-            ? profile.getHeightCm() : 165.0;
-        int age = 30;
-        if (profile != null && profile.getDateOfBirth() != null) {
-            age = java.time.Period.between(profile.getDateOfBirth(), LocalDate.now()).getYears();
+    private <T> T inTx(java.util.function.Supplier<T> work) {
+        if (transactionManager == null) {
+            return work.get();
         }
-        Gender gender = (profile != null && profile.getGender() != null) ? profile.getGender() : Gender.FEMALE;
-        ActivityLevel activity = (profile != null && profile.getActivityLevel() != null) ? profile.getActivityLevel() : ActivityLevel.LIGHTLY_ACTIVE;
-        String healthGoal = (profile != null && profile.getHealthGoals() != null && !profile.getHealthGoals().isBlank())
-            ? profile.getHealthGoals() : "MAINTENANCE";
-        double bmi = (height > 0) ? (weight / Math.pow(height / 100.0, 2)) : 22.0;
+        return new org.springframework.transaction.support.TransactionTemplate(transactionManager)
+            .execute(status -> work.get());
+    }
 
-        // Scan laboratory deficiencies
-        List<String> detectedDeficiencies = new ArrayList<>();
-        var reports = labReportRepo.findByPatientUserIdOrderByReportDateDesc(patientUserId);
-        if (reports != null) {
-            for (var rep : reports) {
-                var values = labValueRepo.findByReportId(rep.getId());
-                if (values == null) continue;
-                for (var v : values) {
-                    if (!v.isConfirmed() || v.getParameterName() == null) continue;
-                    String pName = v.getParameterName().toLowerCase();
-                    Double num = parseDoubleSafe(v.getValue());
-                    if (num != null) {
-                        if ((pName.contains("vitamin d") || pName.contains("25-oh") || pName.contains("d3")) && num < 30.0) {
-                            detectedDeficiencies.add("Vitamin D3 Insufficiency (" + num + " ng/mL)");
-                        } else if ((pName.contains("b12") || pName.contains("cobalamin")) && num < 250.0) {
-                            detectedDeficiencies.add("Vitamin B12 Deficiency (" + num + " pg/mL)");
-                        } else if ((pName.contains("ferritin") || pName.contains("iron") || pName.contains("hemoglobin")) && num < (pName.contains("hemoglobin") ? 12.0 : 30.0)) {
-                            detectedDeficiencies.add("Iron / Ferritin Deficiency (" + num + ")");
-                        } else if ((pName.contains("glucose") || pName.contains("sugar") || pName.contains("hba1c")) && (pName.contains("hba1c") ? num >= 5.7 : num > 100.0)) {
-                            detectedDeficiencies.add("Elevated Glycemic Marker (" + v.getParameterName() + ": " + num + ")");
-                        } else if ((pName.contains("cholesterol") || pName.contains("ldl")) && num > 100.0) {
-                            detectedDeficiencies.add("Elevated LDL / Lipids (" + num + " mg/dL)");
-                        }
+    private void inTxVoid(Runnable work) {
+        inTx(() -> { work.run(); return null; });
+    }
+
+    // =========================================================================
+    // 1. VALIDATED 30-DAY AI & RULE-BASED MEAL PLAN GENERATION
+    // =========================================================================
+
+    public DietPlanResponse generateAiPlan(Long patientUserId, Long requesterUserId) {
+        return generateAiPlanStrict(patientUserId, requesterUserId, 30, LocalDate.now());
+    }
+
+    public DietPlanResponse generateAiPlan(Long patientUserId, Long requesterUserId, int durationDays) {
+        return generateAiPlanStrict(patientUserId, requesterUserId, durationDays, LocalDate.now());
+    }
+
+    public DietPlanResponse generateAiPlan(Long patientUserId, Long requesterUserId, int durationDays, LocalDate startDate) {
+        return generateAiPlanStrict(patientUserId, requesterUserId, durationDays, startDate);
+    }
+
+    public DietPlanResponse generateAiPlanStrict(Long patientUserId, Long requesterUserId, int durationDays, LocalDate startDate) {
+        PreparedPlanContext ctx = prepareAndValidateContext(patientUserId, requesterUserId, durationDays, startDate, true);
+        if (aiMealService == null || aiConfig == null || !aiConfig.isConfiguredAndEnabled()) {
+            String reason = (aiConfig != null && aiConfig.getUnavailableReason() != null)
+                ? aiConfig.getUnavailableReason()
+                : "AI provider is not configured";
+            throw new AIProviderException("AI 30-day diet plan generation requires a configured AI provider ("
+                + reason + "). Configure OPENAI_API_KEY in the backend environment or explicitly choose Rule-Based Clinical Catalog generation.");
+        }
+        if (privacyConsentService != null) {
+            privacyConsentService.assertAiProcessingAllowed(patientUserId);
+        }
+
+        DietPlan plan = inTx(() -> createPlanShell(ctx, GenerationSource.AI, "AI", "IN_PROGRESS"));
+        executeBatchedStrictAi(plan.getId(), ctx.targetDates(), ctx);
+        DietPlan updated = planRepo.findById(plan.getId()).orElse(plan);
+        if (updated.getDaysGenerated() != null && updated.getDaysGenerated() == 0
+                && "FAILED".equals(updated.getBatchStatus())) {
+            throw new AIProviderException(updated.getLastGenerationError() != null
+                ? updated.getLastGenerationError()
+                : "AI meal plan generation failed before producing any valid day.");
+        }
+        return inTx(() -> toResponse(planRepo.findById(plan.getId()).orElse(updated)));
+    }
+
+    public DietPlanResponse startAsyncAiPlanGeneration(Long patientUserId, Long requesterUserId, int durationDays, LocalDate startDate) {
+        PreparedPlanContext ctx = prepareAndValidateContext(patientUserId, requesterUserId, durationDays, startDate, true);
+        if (aiMealService == null || aiConfig == null || !aiConfig.isConfiguredAndEnabled()) {
+            String reason = (aiConfig != null && aiConfig.getUnavailableReason() != null)
+                ? aiConfig.getUnavailableReason()
+                : "AI provider is not configured";
+            throw new AIProviderException("AI 30-day diet plan generation requires a configured AI provider ("
+                + reason + "). Configure OPENAI_API_KEY in the backend environment or explicitly choose Rule-Based Clinical Catalog generation.");
+        }
+        if (privacyConsentService != null) {
+            privacyConsentService.assertAiProcessingAllowed(patientUserId);
+        }
+
+        DietPlan plan = inTx(() -> createPlanShell(ctx, GenerationSource.AI, "AI", "PENDING"));
+        final Long planId = plan.getId();
+        Runnable bgTask = () -> {
+            try {
+                inTxVoid(() -> planRepo.findById(planId).ifPresent(p -> {
+                    p.setBatchStatus("IN_PROGRESS");
+                    planRepo.save(p);
+                }));
+                executeBatchedStrictAi(planId, ctx.targetDates(), ctx);
+            } catch (Exception ex) {
+                log.error("Async AI generation failed unexpectedly for plan {}: {}", planId, ex.getMessage(), ex);
+                inTxVoid(() -> planRepo.findById(planId).ifPresent(p -> {
+                    if ("PENDING".equals(p.getBatchStatus()) || "IN_PROGRESS".equals(p.getBatchStatus())) {
+                        p.setBatchStatus(p.getDaysGenerated() != null && p.getDaysGenerated() > 0 ? "PARTIALLY_GENERATED" : "FAILED");
+                        p.setLastGenerationError(truncateStr(ex.getMessage(), 1000));
+                        planRepo.save(p);
                     }
-                }
+                }));
+            }
+        };
+        if (asyncRunner != null) {
+            asyncRunner.runAsync(bgTask);
+        } else {
+            bgTask.run();
+        }
+        return inTx(() -> toResponse(plan));
+    }
+
+    public DietPlanResponse resumePlanGeneration(Long planId, Long requesterUserId) {
+        DietPlan plan = planRepo.findById(planId)
+            .orElseThrow(() -> new ResourceNotFoundException("Diet plan not found with ID: " + planId));
+        if (plan.getStatus() == DietPlanStatus.APPROVED) {
+            throw new BadRequestException("Cannot resume or alter an already APPROVED diet plan. Create a new version instead.");
+        }
+        if (requesterUserId != null && !requesterUserId.equals(plan.getPatientUserId())
+                && !requesterUserId.equals(plan.getDietitianUserId())
+                && !requesterUserId.equals(plan.getDoctorUserId())) {
+            User requester = userRepo.findById(requesterUserId).orElse(null);
+            boolean privileged = requester != null && (requester.getRole() == Role.ADMIN || requester.getRole() == Role.DOCTOR || requester.getRole() == Role.DIETITIAN);
+            if (!privileged) {
+                throw new ForbiddenException("Not authorized to resume generation for this diet plan.");
             }
         }
-
-        // Profile + stored medical conditions
-        List<String> conditionsList = new ArrayList<>();
-        String condStr = profile != null ? (profile.getDiagnosedConditions() != null ? profile.getDiagnosedConditions() : "") : "";
-        if (!condStr.isBlank()) conditionsList.add(condStr);
-        if (profile != null && profile.getBloodPressure() != null && !profile.getBloodPressure().isBlank()) {
-            conditionsList.add("Blood Pressure: " + profile.getBloodPressure());
+        if (aiMealService == null || aiConfig == null || !aiConfig.isConfiguredAndEnabled()) {
+            throw new AIProviderException("AI plan generation cannot resume without a configured OPENAI_API_KEY.");
         }
-        if (conditionRepo != null) {
-            try {
-                var storedConds = conditionRepo.findByPatientUserIdAndActiveTrue(patientUserId);
-                if (storedConds != null) {
-                    storedConds.forEach(c -> {
-                        if (c.getConditionName() != null && !c.getConditionName().isBlank()) {
-                            conditionsList.add(c.getConditionName());
-                        }
-                    });
-                }
-            } catch (Exception ignored) {}
+        if (privacyConsentService != null) {
+            privacyConsentService.assertAiProcessingAllowed(plan.getPatientUserId());
         }
 
-        // Calculate numerical nutritional requirements deterministically (Mifflin-St Jeor / ICMR-NIN)
-        com.nutrisphere.nutrition.requirements.dto.RequirementCalculationRequest calcReq =
-            com.nutrisphere.nutrition.requirements.dto.RequirementCalculationRequest.builder()
-                .patientUserId(patientUserId)
-                .weightKg(weight)
-                .heightCm(height)
-                .ageYears(age)
-                .gender(gender)
-                .activityLevel(activity)
-                .goal(healthGoal)
-                .formula("MIFFLIN_ST_JEOR")
-                .conditions(conditionsList)
-                .deficiencies(detectedDeficiencies)
-                .build();
+        LocalDate pStart = plan.getStartDate() != null ? plan.getStartDate() : LocalDate.now();
+        int total = plan.getTotalDays() != null && plan.getTotalDays() > 0 ? plan.getTotalDays() : 30;
+        LocalDate pEnd = plan.getEndDate() != null ? plan.getEndDate() : pStart.plusDays(total - 1);
 
-        com.nutrisphere.nutrition.requirements.RequirementCalculator calc = (requirementCalculator != null)
-            ? requirementCalculator : new com.nutrisphere.nutrition.requirements.RequirementCalculator();
-        com.nutrisphere.nutrition.requirements.dto.RequirementResponse reqResp = calc.calculate(calcReq);
+        Set<LocalDate> existingDates = mealRepo.findByDietPlanIdOrderByPlanDateAscSortOrderAsc(plan.getId()).stream()
+            .map(DietPlanMeal::getPlanDate)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
 
-        double targetCalories = reqResp.getCaloriesTarget();
-        double targetProtein = reqResp.getProteinGTarget();
-        double targetCarbs = reqResp.getCarbsGTarget();
-        double targetFat = reqResp.getFatGTarget();
-        double targetFiber = reqResp.getFiberGTarget();
-        double targetWaterMl = reqResp.getWaterMlTarget();
-        String rationale = reqResp.getClinicalRationale();
-
-        // Assigned Dietitian check
-        Long assignedDietitianId = null;
-        if (dietitianPatientRepo != null) {
-            try {
-                var assignments = dietitianPatientRepo.findByPatientUserIdAndActiveTrue(patientUserId);
-                if (assignments != null && !assignments.isEmpty()) {
-                    assignedDietitianId = assignments.get(0).getDietitianUserId();
-                }
-            } catch (Exception ignored) {}
+        List<LocalDate> missingDates = new ArrayList<>();
+        LocalDate cur = pStart;
+        while (!cur.isAfter(pEnd)) {
+            if (!existingDates.contains(cur)) {
+                missingDates.add(cur);
+            }
+            cur = cur.plusDays(1);
         }
 
-        // Parse patient allergies
-        String allergiesStr = profile != null ? profile.getAllergies() : null;
-        AllergenSafetyService.AllergyParseResult allergyParse = allergenSafetyService.parsePatientAllergies(allergiesStr);
-        List<String> allergyTokens = new ArrayList<>(allergyParse.getAllergenIds());
-
-        // Gather recent meal history to prevent repetitive generation
-        List<String> recentMeals = new ArrayList<>();
-        try {
-            planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.APPROVED)
-                .ifPresent(p -> {
-                    mealRepo.findByDietPlanIdOrderBySortOrder(p.getId()).stream()
-                        .map(DietPlanMeal::getMealName)
-                        .filter(Objects::nonNull)
-                        .distinct()
-                        .limit(20)
-                        .forEach(recentMeals::add);
-                });
-        } catch (Exception ignored) {}
-
-        // Build list of target dates
-        List<LocalDate> targetDates = new ArrayList<>();
-        for (int i = 0; i < actualDuration; i++) {
-            targetDates.add(planStart.plusDays(i));
+        if (missingDates.isEmpty()) {
+            inTxVoid(() -> planRepo.findById(planId).ifPresent(p -> {
+                p.setDaysGenerated(existingDates.size());
+                p.setBatchStatus("COMPLETED");
+                p.setFailedDates(null);
+                p.setLastGenerationError(null);
+                planRepo.save(p);
+            }));
+            return getPlanById(planId);
         }
 
-        AIMealGenerationService.PatientMealContext aiContext = AIMealGenerationService.PatientMealContext.builder()
-            .patientId(patientUserId)
-            .age(age)
-            .gender(gender.name())
-            .weightKg(weight)
-            .heightCm(height)
-            .bmi(bmi)
-            .dietaryPreference(profile != null && profile.getDietaryPreference() != null ? profile.getDietaryPreference() : "VEGETARIAN")
-            .allergies(allergyTokens)
-            .foodIntolerancesDislikes(profile != null ? profile.getFoodIntolerances() : null)
-            .healthConditions(conditionsList)
-            .labDeficiencies(detectedDeficiencies)
-            .currentMedications(profile != null ? profile.getCurrentMedications() : null)
-            .activityLevel(activity.name())
-            .healthGoal(healthGoal)
-            .targetCalories(targetCalories)
-            .targetProteinG(targetProtein)
-            .targetCarbsG(targetCarbs)
-            .targetFatG(targetFat)
-            .targetFiberG(targetFiber)
-            .targetDates(targetDates)
-            .recentMealNamesHistory(recentMeals)
-            .build();
+        PreparedPlanContext ctx = prepareAndValidateContext(plan.getPatientUserId(), requesterUserId, total, pStart, false);
+        // Seed non-repetition history from already saved meals in this plan
+        List<String> existingMealNames = mealRepo.findByDietPlanIdOrderByPlanDateAscSortOrderAsc(planId).stream()
+            .map(DietPlanMeal::getMealName)
+            .filter(Objects::nonNull)
+            .distinct()
+            .collect(Collectors.toCollection(ArrayList::new));
+        ctx.aiContext().setRecentMealNamesHistory(existingMealNames);
 
-        // Attempt AI if requested, enabled, and configured; otherwise fall back cleanly to rule-based catalog
+        inTxVoid(() -> planRepo.findById(planId).ifPresent(p -> {
+            p.setBatchStatus("IN_PROGRESS");
+            planRepo.save(p);
+        }));
+
+        executeBatchedStrictAi(planId, missingDates, ctx);
+        return getPlanById(planId);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> getGenerationStatus(Long planId) {
+        DietPlan p = planRepo.findById(planId)
+            .orElseThrow(() -> new ResourceNotFoundException("Diet plan not found with ID: " + planId));
+        Map<String, Object> status = new LinkedHashMap<>();
+        status.put("planId", p.getId());
+        status.put("batchStatus", p.getBatchStatus());
+        status.put("daysGenerated", p.getDaysGenerated() != null ? p.getDaysGenerated() : 0);
+        status.put("totalDays", p.getTotalDays() != null ? p.getTotalDays() : 30);
+        status.put("currentBatch", p.getCurrentBatch() != null ? p.getCurrentBatch() : 0);
+        status.put("generationSource", p.getGenerationSource() != null ? p.getGenerationSource().name() : "RULE_BASED");
+        status.put("generationMode", p.getGenerationMode());
+        status.put("failedDates", p.getFailedDates());
+        status.put("lastGenerationError", p.getLastGenerationError());
+        status.put("planStatus", p.getStatus() != null ? p.getStatus().name() : null);
+        return status;
+    }
+
+    public DietPlanResponse generatePlan(Long patientUserId, Long requesterUserId, int durationDays, LocalDate startDate, boolean preferAi) {
+        PreparedPlanContext ctx = prepareAndValidateContext(patientUserId, requesterUserId, durationDays, startDate, false);
+        int actualDuration = ctx.actualDuration();
+        AIMealGenerationService.PatientMealContext aiContext = ctx.aiContext();
+        AllergenSafetyService.AllergyParseResult allergyParse = ctx.allergyParse();
+        List<LocalDate> targetDates = ctx.targetDates();
+
+        // Legacy fallback-capable path used explicitly by rule-based generator & reliability unit tests
         boolean aiActive = preferAi && aiMealService != null && aiConfig != null && aiConfig.isConfiguredAndEnabled();
         String fallbackReason = null;
         if (aiActive && privacyConsentService != null) {
@@ -385,124 +402,525 @@ public class DietPlanService {
             rawPayload = ruleBasedGenerator.generatePlan(aiContext, validationProps.getNoRepeatWindowDays());
         }
 
-        // Post-generation validation & per-day repair (up to 3 AI retries, then rule-based replacement)
         ValidatedPlanResult validated = validateAndRepairPlan(rawPayload, aiContext, targetDates, aiActive, fallbackReason, allergyParse);
-
         GenerationSource finalSource = validated.finalSource();
-        String modelName = finalSource == GenerationSource.AI
-            ? (aiConfig.getModel() != null ? aiConfig.getModel() : "gpt-4o-mini")
-            : "icmr-nin-catalog-v1";
-        String providerName = finalSource == GenerationSource.AI
-            ? (aiConfig.getProvider() != null ? aiConfig.getProvider() : "openai")
-            : "rule-based-catalog";
 
-        String validationReportJson = null;
+        return inTx(() -> {
+            DietPlan plan = createPlanShell(ctx, finalSource, preferAi ? finalSource.name() : "RULE_BASED", "COMPLETED");
+            String validationReportJson = null;
+            try {
+                validationReportJson = objectMapper.writeValueAsString(validated.report());
+            } catch (Exception e) {
+                log.warn("Failed to serialize validation report: {}", e.getMessage());
+            }
+            plan.setValidationReport(validationReportJson);
+            plan.setNotes(validated.payload().getClinicalRationale());
+            plan = planRepo.save(plan);
+
+            saveValidatedMeals(plan, validated.payload(), targetDates, validated.daySources());
+            int savedDays = (int) mealRepo.findByDietPlanIdOrderByPlanDateAscSortOrderAsc(plan.getId()).stream()
+                .map(DietPlanMeal::getPlanDate).filter(Objects::nonNull).distinct().count();
+            plan.setDaysGenerated(savedDays > 0 ? savedDays : actualDuration);
+            planRepo.save(plan);
+
+            recordInitialAuditAndNotify(plan, requesterUserId, validated.report().getOverallStatus(), actualDuration);
+            return toResponse(plan);
+        });
+    }
+
+    private record PreparedPlanContext(
+        Long patientUserId,
+        Long requesterUserId,
+        int actualDuration,
+        LocalDate planStart,
+        LocalDate planEnd,
+        List<LocalDate> targetDates,
+        AIMealGenerationService.PatientMealContext aiContext,
+        AllergenSafetyService.AllergyParseResult allergyParse,
+        Long assignedDietitianId,
+        Long assignedDoctorId,
+        Long assessmentId,
+        String clinicalRationale
+    ) {}
+
+    private PreparedPlanContext prepareAndValidateContext(Long patientUserId, Long requesterUserId, int durationDays, LocalDate startDate, boolean triggerAssessment) {
+        int actualDuration = (durationDays > 0 && durationDays <= 90) ? durationDays : 30;
+        LocalDate planStart = (startDate != null) ? startDate : LocalDate.now();
+        LocalDate planEnd = planStart.plusDays(actualDuration - 1);
+
+        PatientProfile profile = patientRepo.findByUserId(patientUserId).orElse(null);
+        List<String> missingFields = collectMissingCriticalFields(profile);
+        if (!missingFields.isEmpty()) {
+            throw new BadRequestException("Cannot generate personalized diet plan because critical patient profile fields are missing: "
+                + String.join(", ", missingFields) + ". Please complete these details in My Profile first.");
+        }
+
+        double weight = profile.getWeightKg();
+        double height = profile.getHeightCm();
+        int age = Math.max(1, java.time.Period.between(profile.getDateOfBirth(), LocalDate.now()).getYears());
+        Gender gender = profile.getGender();
+        ActivityLevel activity = profile.getActivityLevel();
+        String healthGoal = (profile.getHealthGoals() != null && !profile.getHealthGoals().isBlank())
+            ? profile.getHealthGoals() : "MAINTENANCE";
+        double bmi = weight / Math.pow(height / 100.0, 2);
+
+        Long assessmentId = null;
+        if (triggerAssessment && unifiedAssessmentService != null) {
+            try {
+                var assessment = unifiedAssessmentService.generateAndSaveAssessment(patientUserId, requesterUserId);
+                assessmentId = assessment.getAssessmentId();
+            } catch (Exception ex) {
+                log.warn("Unified assessment snapshot save skipped before plan generation: {}", ex.getMessage());
+            }
+        }
+
+        List<String> detectedDeficiencies = new ArrayList<>();
+        var reports = labReportRepo.findByPatientUserIdOrderByReportDateDesc(patientUserId);
+        if (reports != null) {
+            for (var rep : reports) {
+                var values = labValueRepo.findByReportId(rep.getId());
+                if (values == null) continue;
+                for (var v : values) {
+                    if (!v.isConfirmed() || v.getParameterName() == null) continue;
+                    String pName = v.getParameterName().toLowerCase();
+                    Double num = parseDoubleSafe(v.getValue());
+                    if (num != null) {
+                        if ((pName.contains("vitamin d") || pName.contains("25-oh") || pName.contains("d3")) && num < 30.0) {
+                            detectedDeficiencies.add("Vitamin D3 Insufficiency (" + num + " ng/mL)");
+                        } else if ((pName.contains("b12") || pName.contains("cobalamin")) && num < 250.0) {
+                            detectedDeficiencies.add("Vitamin B12 Deficiency (" + num + " pg/mL)");
+                        } else if ((pName.contains("ferritin") || pName.contains("iron") || pName.contains("hemoglobin") || pName.contains("haemoglobin")) && num < (pName.contains("hemoglobin") ? 12.0 : 30.0)) {
+                            detectedDeficiencies.add("Iron / Ferritin Deficiency (" + num + ")");
+                        } else if ((pName.contains("glucose") || pName.contains("sugar") || pName.contains("hba1c")) && (pName.contains("hba1c") ? num >= 5.7 : num > 100.0)) {
+                            detectedDeficiencies.add("Elevated Glycemic Marker (" + v.getParameterName() + ": " + num + ")");
+                        } else if ((pName.contains("cholesterol") || pName.contains("ldl")) && num > 100.0) {
+                            detectedDeficiencies.add("Elevated LDL / Lipids (" + num + " mg/dL)");
+                        } else if ((pName.contains("creatinine") || pName.contains("egfr") || pName.contains("urea")) && ((pName.contains("egfr") && num < 60.0) || (pName.contains("creatinine") && num > 1.3))) {
+                            detectedDeficiencies.add("Renal Function Marker Outside Range (" + v.getParameterName() + ": " + num + ")");
+                        }
+                    }
+                }
+            }
+        }
+
+        List<String> conditionsList = new ArrayList<>();
+        if (profile.getDiagnosedConditions() != null && !profile.getDiagnosedConditions().isBlank()) {
+            conditionsList.add(profile.getDiagnosedConditions());
+        }
+        if (profile.getDiabetesType() != null && !profile.getDiabetesType().isBlank()) {
+            conditionsList.add("Diabetes Type: " + profile.getDiabetesType());
+        }
+        if (profile.getBloodPressure() != null && !profile.getBloodPressure().isBlank()) {
+            conditionsList.add("Blood Pressure: " + profile.getBloodPressure());
+        }
+        if (conditionRepo != null) {
+            try {
+                var storedConds = conditionRepo.findByPatientUserIdAndActiveTrue(patientUserId);
+                if (storedConds != null) {
+                    storedConds.forEach(c -> {
+                        if (c.getConditionName() != null && !c.getConditionName().isBlank()) {
+                            conditionsList.add(c.getConditionName());
+                        }
+                    });
+                }
+            } catch (Exception ignored) {}
+        }
+
+        var calcReq = com.nutrisphere.nutrition.requirements.dto.RequirementCalculationRequest.builder()
+            .patientUserId(patientUserId)
+            .weightKg(weight)
+            .heightCm(height)
+            .ageYears(age)
+            .gender(gender)
+            .activityLevel(activity)
+            .goal(healthGoal)
+            .formula("MIFFLIN_ST_JEOR")
+            .conditions(conditionsList)
+            .deficiencies(detectedDeficiencies)
+            .build();
+        var calc = (requirementCalculator != null) ? requirementCalculator : new com.nutrisphere.nutrition.requirements.RequirementCalculator();
+        var reqResp = calc.calculate(calcReq);
+        // Apply clinician requirement overrides if saved
+        if (requirementRepo != null) {
+            requirementRepo.findFirstByPatientUserIdAndActiveTrue(patientUserId).ifPresent(saved -> {
+                if (saved.getCaloriesTarget() != null) reqResp.setCaloriesTarget(saved.getCaloriesTarget());
+                if (saved.getProteinGTarget() != null) reqResp.setProteinGTarget(saved.getProteinGTarget());
+                if (saved.getCarbsGTarget() != null) reqResp.setCarbsGTarget(saved.getCarbsGTarget());
+                if (saved.getFatGTarget() != null) reqResp.setFatGTarget(saved.getFatGTarget());
+                if (saved.getFiberGTarget() != null) reqResp.setFiberGTarget(saved.getFiberGTarget());
+                if (saved.getWaterMlTarget() != null) reqResp.setWaterMlTarget(saved.getWaterMlTarget());
+            });
+        }
+
+        Long assignedDietitianId = dietitianPatientRepo != null
+            ? dietitianPatientRepo.findByPatientUserIdAndActiveTrue(patientUserId).stream()
+                .map(com.nutrisphere.assignment.DietitianPatient::getDietitianUserId).findFirst().orElse(null)
+            : null;
+        Long assignedDoctorId = doctorPatientRepo != null
+            ? doctorPatientRepo.findByPatientUserIdAndActiveTrue(patientUserId).stream()
+                .map(com.nutrisphere.assignment.DoctorPatient::getDoctorUserId).findFirst().orElse(null)
+            : null;
+
+        AllergenSafetyService.AllergyParseResult allergyParse = allergenSafetyService.parsePatientAllergies(profile.getAllergies());
+        List<String> allergyTokens = new ArrayList<>(allergyParse.getAllergenIds());
+
+        List<String> recentMeals = new ArrayList<>();
         try {
-            validationReportJson = objectMapper.writeValueAsString(validated.report());
-        } catch (Exception e) {
-            log.warn("Failed to serialize validation report: {}", e.getMessage());
+            planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.APPROVED)
+                .ifPresent(p -> mealRepo.findByDietPlanIdOrderBySortOrder(p.getId()).stream()
+                    .map(DietPlanMeal::getMealName).filter(Objects::nonNull).distinct().limit(25).forEach(recentMeals::add));
+        } catch (Exception ignored) {}
+
+        List<LocalDate> targetDates = new ArrayList<>();
+        for (int i = 0; i < actualDuration; i++) {
+            targetDates.add(planStart.plusDays(i));
         }
 
-        // Check assigned doctor as well
-        Long assignedDoctorId = null;
-        if (doctorPatientRepo != null) {
-            assignedDoctorId = doctorPatientRepo.findByPatientUserIdAndActiveTrue(patientUserId)
-                .stream().map(com.nutrisphere.assignment.DoctorPatient::getDoctorUserId)
-                .findFirst().orElse(null);
-        }
+        String constraintsSummary = profile.getDietaryRestrictions() != null ? profile.getDietaryRestrictions() : "";
+        AIMealGenerationService.PatientMealContext aiContext = AIMealGenerationService.PatientMealContext.builder()
+            .patientId(patientUserId)
+            .age(age)
+            .gender(gender.name())
+            .weightKg(weight)
+            .heightCm(height)
+            .bmi(bmi)
+            .dietaryPreference(profile.getDietaryPreference())
+            .allergies(allergyTokens)
+            .foodIntolerancesDislikes(profile.getFoodIntolerances())
+            .healthConditions(conditionsList)
+            .diabetesType(profile.getDiabetesType())
+            .labDeficiencies(detectedDeficiencies)
+            .currentMedications(profile.getCurrentMedications())
+            .pastSurgeries(profile.getPreviousSurgeries())
+            .familyMedicalHistory(profile.getFamilyMedicalHistory())
+            .regionalFoodPreferences(profile.getRegionalFoodPreferences())
+            .foodsLiked(profile.getFoodsLiked())
+            .foodsDisliked(profile.getFoodsDisliked())
+            .mealTimings(profile.getMealTimings())
+            .mealsPerDay(profile.getMealsPerDay())
+            .sleepRoutine(profile.getSleepRoutine())
+            .workSchedule(profile.getWorkSchedule())
+            .cookingPreferences(profile.getCookingPreferences())
+            .typicalFoodIntake(profile.getTypicalFoodIntake())
+            .clinicalConstraintsSummary(constraintsSummary)
+            .activityLevel(activity.name())
+            .healthGoal(healthGoal)
+            .targetCalories(reqResp.getCaloriesTarget())
+            .targetProteinG(reqResp.getProteinGTarget())
+            .targetCarbsG(reqResp.getCarbsGTarget())
+            .targetFatG(reqResp.getFatGTarget())
+            .targetFiberG(reqResp.getFiberGTarget())
+            .targetDates(targetDates)
+            .recentMealNamesHistory(recentMeals)
+            .build();
 
-        // Archive prior unapproved pending plans for this patient
+        return new PreparedPlanContext(patientUserId, requesterUserId, actualDuration, planStart, planEnd,
+            targetDates, aiContext, allergyParse, assignedDietitianId, assignedDoctorId, assessmentId, reqResp.getClinicalRationale());
+    }
+
+    private List<String> collectMissingCriticalFields(PatientProfile profile) {
+        List<String> missing = new ArrayList<>();
+        if (profile == null) {
+            missing.add("Complete Patient Profile");
+            return missing;
+        }
+        if (profile.getDateOfBirth() == null) missing.add("Date of Birth");
+        if (profile.getGender() == null) missing.add("Gender");
+        if (profile.getHeightCm() == null || profile.getHeightCm() <= 50.0) missing.add("Height (cm)");
+        if (profile.getWeightKg() == null || profile.getWeightKg() <= 15.0) missing.add("Weight (kg)");
+        if (profile.getActivityLevel() == null) missing.add("Physical Activity Level");
+        if (profile.getDietaryPreference() == null || profile.getDietaryPreference().isBlank()) missing.add("Dietary Preference");
+        return missing;
+    }
+
+    private DietPlan createPlanShell(PreparedPlanContext ctx, GenerationSource source, String mode, String batchStatus) {
         List<DietPlanStatus> priorUnapproved = List.of(
             DietPlanStatus.PENDING_REVIEW, DietPlanStatus.SUBMITTED,
             DietPlanStatus.UNDER_REVIEW, DietPlanStatus.CHANGES_REQUESTED
         );
-        planRepo.findByPatientUserIdAndStatusIn(patientUserId, priorUnapproved).forEach(oldPlan -> {
+        planRepo.findByPatientUserIdAndStatusIn(ctx.patientUserId(), priorUnapproved).forEach(oldPlan -> {
             oldPlan.setStatus(DietPlanStatus.ARCHIVED);
             planRepo.save(oldPlan);
         });
 
-        String sourceLabel = finalSource == GenerationSource.AI ? "AI-Generated" : "Rule-Based";
-        String descEngine = finalSource == GenerationSource.AI
+        String modelName = source == GenerationSource.AI
+            ? (aiConfig.getModel() != null ? aiConfig.getModel() : "gpt-4o-mini")
+            : "icmr-nin-catalog-v1";
+        String providerName = source == GenerationSource.AI
+            ? (aiConfig.getProvider() != null ? aiConfig.getProvider() : "openai")
+            : "rule-based-catalog";
+        String sourceLabel = source == GenerationSource.AI ? "AI-Generated" : "Rule-Based";
+        String descEngine = source == GenerationSource.AI
             ? providerName + " (" + modelName + ")"
             : "ICMR-NIN Rule-Based Catalog Engine (" + modelName + ")";
 
-        DietPlan plan = DietPlan.builder()
-            .patientUserId(patientUserId)
-            .dietitianUserId(assignedDietitianId)
-            .doctorUserId(assignedDoctorId)
-            .title(sourceLabel + " " + actualDuration + "-Day Diet Calendar (" + healthGoal + ")")
-            .description("Personalized " + actualDuration + "-day clinical Indian nutrition protocol generated via " + descEngine + ". " + rationale)
-            .startDate(planStart)
-            .endDate(planEnd)
-            .targetCalories(targetCalories)
-            .targetProteinG(targetProtein)
-            .targetCarbsG(targetCarbs)
-            .targetFatG(targetFat)
-            .targetFiberG(targetFiber)
-            .targetWaterMl(targetWaterMl)
-            .notes(validated.payload().getClinicalRationale())
+        return planRepo.save(DietPlan.builder()
+            .patientUserId(ctx.patientUserId())
+            .dietitianUserId(ctx.assignedDietitianId())
+            .doctorUserId(ctx.assignedDoctorId())
+            .title(sourceLabel + " " + ctx.actualDuration() + "-Day Diet Calendar (" + ctx.aiContext().getHealthGoal() + ")")
+            .description("Personalized " + ctx.actualDuration() + "-day clinical Indian nutrition protocol generated via " + descEngine + ". " + ctx.clinicalRationale())
+            .startDate(ctx.planStart())
+            .endDate(ctx.planEnd())
+            .targetCalories(ctx.aiContext().getTargetCalories())
+            .targetProteinG(ctx.aiContext().getTargetProteinG())
+            .targetCarbsG(ctx.aiContext().getTargetCarbsG())
+            .targetFatG(ctx.aiContext().getTargetFatG())
+            .targetFiberG(ctx.aiContext().getTargetFiberG())
+            .targetWaterMl(Math.max(2000.0, Math.round(ctx.aiContext().getWeightKg() * 35.0)))
             .generationModel(modelName)
             .generationProvider(providerName)
-            .generationSource(finalSource)
-            .validationReport(validationReportJson)
+            .generationSource(source)
+            .generationMode(mode)
+            .assessmentId(ctx.assessmentId())
             .version(1)
-            .batchStatus("COMPLETED")
+            .totalDays(ctx.actualDuration())
+            .daysGenerated(0)
+            .currentBatch(0)
+            .batchStatus(batchStatus)
             .status(DietPlanStatus.PENDING_REVIEW)
-            .doctorReviewStatus(assignedDoctorId != null ? "PENDING" : null)
-            .dietitianReviewStatus(assignedDietitianId != null ? "PENDING" : null)
-            .approvedAt(null)
-            .approvedBy(null)
-            .build();
-        plan = planRepo.save(plan);
+            .doctorReviewStatus(ctx.assignedDoctorId() != null ? "PENDING" : null)
+            .dietitianReviewStatus(ctx.assignedDietitianId() != null ? "PENDING" : null)
+            .build());
+    }
 
-        // Record status history audit row
+    private void executeBatchedStrictAi(Long planId, List<LocalDate> datesToGenerate, PreparedPlanContext ctx) {
+        int batchSize = 3;
+        int windowSize = Math.max(1, validationProps.getNoRepeatWindowDays());
+        int maxRetries = Math.max(1, validationProps.getMaxRegenerationAttempts());
+
+        List<String> runningHistory = new ArrayList<>(
+            ctx.aiContext().getRecentMealNamesHistory() != null ? ctx.aiContext().getRecentMealNamesHistory() : List.of()
+        );
+        Deque<Set<String>> recentWindow = new ArrayDeque<>();
+        List<Map<String, String>> failedEntries = new ArrayList<>();
+        List<PlanValidationReport.DayValidationResult> dayReports = new ArrayList<>();
+        int passedDays = 0;
+        int aiRegenDays = 0;
+        int warningDays = 0;
+        boolean sawProviderError = false;
+        boolean sawValidationError = false;
+        String lastErr = null;
+        String clinicalRationale = ctx.clinicalRationale();
+
+        int totalBatches = (int) Math.ceil(datesToGenerate.size() / (double) batchSize);
+        for (int b = 0; b < totalBatches; b++) {
+            final int batchNumber = b + 1;
+            int from = b * batchSize;
+            int to = Math.min(from + batchSize, datesToGenerate.size());
+            List<LocalDate> batchDates = datesToGenerate.subList(from, to);
+
+            inTxVoid(() -> planRepo.findById(planId).ifPresent(p -> {
+                p.setCurrentBatch(batchNumber);
+                planRepo.save(p);
+            }));
+
+            AIMealGenerationService.GeneratedPlanPayload batchPayload;
+            try {
+                var batchCtx = aiMealService.copyContextWithDates(ctx.aiContext(), batchDates, runningHistory);
+                batchPayload = aiMealService.generateSingleBatch(batchCtx);
+                if (batchPayload.getClinicalRationale() != null && !batchPayload.getClinicalRationale().isBlank()) {
+                    clinicalRationale = batchPayload.getClinicalRationale();
+                }
+            } catch (Exception ex) {
+                sawProviderError = true;
+                lastErr = "Batch " + batchNumber + " (" + batchDates.get(0) + "): " + ex.getMessage();
+                log.warn("Strict AI batch {} failed for plan {}: {}", batchNumber, planId, ex.getMessage());
+                for (LocalDate fd : batchDates) {
+                    failedEntries.add(Map.of("date", fd.toString(), "reason", truncateStr(ex.getMessage(), 220)));
+                }
+                continue;
+            }
+
+            Map<String, AIMealGenerationService.GeneratedDay> dayMap = indexPayloadDays(batchPayload);
+            for (int j = 0; j < batchDates.size(); j++) {
+                LocalDate date = batchDates.get(j);
+                String dateKey = date.toString();
+                Set<String> recentDishSet = flattenRecentSet(recentWindow);
+
+                AIMealGenerationService.GeneratedDay candidate = dayMap.get(dateKey);
+                if (candidate == null && batchPayload.getDays() != null && j < batchPayload.getDays().size()) {
+                    candidate = batchPayload.getDays().get(j);
+                }
+
+                var outcome = postValidator.validateDay(candidate, ctx.aiContext(), recentDishSet, ctx.allergyParse());
+                int retryCount = 0;
+                List<String> violationsResolved = new ArrayList<>();
+                String dayStatus = "PASSED";
+
+                if (!outcome.isValid()) {
+                    violationsResolved.addAll(outcome.getViolations());
+                    for (int attempt = 1; attempt <= maxRetries; attempt++) {
+                        retryCount = attempt;
+                        try {
+                            var retryCtx = aiMealService.copyContextWithDates(ctx.aiContext(), List.of(date), new ArrayList<>(recentDishSet));
+                            retryCtx.setValidationFeedback(outcome.getViolations());
+                            var retryPayload = aiMealService.generateSingleBatch(retryCtx);
+                            var retriedDay = (retryPayload != null && retryPayload.getDays() != null && !retryPayload.getDays().isEmpty())
+                                ? retryPayload.getDays().get(0) : null;
+                            outcome = postValidator.validateDay(retriedDay, ctx.aiContext(), recentDishSet, ctx.allergyParse());
+                            if (retriedDay != null) candidate = retriedDay;
+                            if (outcome.isValid()) {
+                                dayStatus = "PASSED_AFTER_RETRY";
+                                aiRegenDays++;
+                                break;
+                            } else {
+                                outcome.getViolations().forEach(v -> { if (!violationsResolved.contains(v)) violationsResolved.add(v); });
+                            }
+                        } catch (Exception retryEx) {
+                            sawProviderError = true;
+                            lastErr = retryEx.getMessage();
+                            violationsResolved.add("AI_RETRY_ERROR: " + retryEx.getMessage());
+                        }
+                    }
+                } else {
+                    passedDays++;
+                }
+
+                if (!outcome.isValid()) {
+                    sawValidationError = true;
+                    String failReason = String.join("; ", outcome.getViolations());
+                    lastErr = "Date " + dateKey + " validation failed: " + failReason;
+                    failedEntries.add(Map.of("date", dateKey, "reason", truncateStr(failReason, 220)));
+                    dayReports.add(PlanValidationReport.DayValidationResult.builder()
+                        .date(dateKey).daySource("AI").status("VALIDATION_FAILED").regenerationAttempts(retryCount)
+                        .actualCalories(outcome.getActualCalories()).targetCalories(ctx.aiContext().getTargetCalories())
+                        .violationsResolved(violationsResolved).residualWarnings(outcome.getViolations()).build());
+                    continue; // Strictly DO NOT save failed day or substitute hardcoded rule-based meals!
+                }
+
+                final AIMealGenerationService.GeneratedDay validDay = candidate;
+                validDay.setDate(dateKey);
+                if (!outcome.getWarnings().isEmpty() && "PASSED".equals(dayStatus)) {
+                    dayStatus = "PASSED_WITH_WARNINGS";
+                    warningDays++;
+                }
+
+                // Commit this single validated day cleanly in its own transaction
+                inTxVoid(() -> {
+                    DietPlan curPlan = planRepo.findById(planId).orElseThrow();
+                    saveValidatedMeals(curPlan,
+                        new AIMealGenerationService.GeneratedPlanPayload(null, List.of(validDay)),
+                        List.of(date), Map.of(dateKey, "AI"));
+                    int distinctSaved = (int) mealRepo.findByDietPlanIdOrderByPlanDateAscSortOrderAsc(planId).stream()
+                        .map(DietPlanMeal::getPlanDate).filter(Objects::nonNull).distinct().count();
+                    curPlan.setDaysGenerated(distinctSaved);
+                    planRepo.save(curPlan);
+                });
+
+                if (validDay.getMeals() != null) {
+                    validDay.getMeals().stream().map(AIMealGenerationService.GeneratedMeal::getMealName)
+                        .filter(Objects::nonNull).forEach(runningHistory::add);
+                }
+                recentWindow.addLast(outcome.getMainDishNamesLower() != null ? outcome.getMainDishNamesLower() : Set.of());
+                while (recentWindow.size() > windowSize) recentWindow.removeFirst();
+
+                dayReports.add(PlanValidationReport.DayValidationResult.builder()
+                    .date(dateKey).daySource("AI").status(dayStatus).regenerationAttempts(retryCount)
+                    .actualCalories(outcome.getActualCalories()).targetCalories(ctx.aiContext().getTargetCalories())
+                    .actualProteinG(outcome.getActualProteinG()).targetProteinG(ctx.aiContext().getTargetProteinG())
+                    .actualCarbsG(outcome.getActualCarbsG()).targetCarbsG(ctx.aiContext().getTargetCarbsG())
+                    .actualFatG(outcome.getActualFatG()).targetFatG(ctx.aiContext().getTargetFatG())
+                    .actualFiberG(outcome.getActualFiberG()).actualSodiumMg(outcome.getActualSodiumMg())
+                    .violationsResolved(violationsResolved).residualWarnings(outcome.getWarnings()).build());
+            }
+        }
+
+        final String finalRationale = clinicalRationale;
+        final String finalErr = lastErr;
+        final boolean onlyValidationErr = sawValidationError && !sawProviderError;
+        final int fPassed = passedDays, fRegen = aiRegenDays, fWarn = warningDays;
+        inTxVoid(() -> {
+            DietPlan finalPlan = planRepo.findById(planId).orElseThrow();
+            int distinctSaved = (int) mealRepo.findByDietPlanIdOrderByPlanDateAscSortOrderAsc(planId).stream()
+                .map(DietPlanMeal::getPlanDate).filter(Objects::nonNull).distinct().count();
+            int total = finalPlan.getTotalDays() != null ? finalPlan.getTotalDays() : ctx.actualDuration();
+            boolean complete = distinctSaved >= total && failedEntries.isEmpty();
+
+            String bStatus = complete ? "COMPLETED"
+                : (distinctSaved > 0 ? "PARTIALLY_GENERATED" : (onlyValidationErr ? "VALIDATION_FAILED" : "FAILED"));
+
+            finalPlan.setDaysGenerated(distinctSaved);
+            finalPlan.setBatchStatus(bStatus);
+            finalPlan.setNotes(finalRationale);
+            finalPlan.setLastGenerationError(complete ? null : truncateStr(finalErr, 1000));
+            try {
+                finalPlan.setFailedDates(failedEntries.isEmpty() ? null : objectMapper.writeValueAsString(failedEntries));
+            } catch (Exception ignored) {}
+
+            PlanValidationReport report = PlanValidationReport.builder()
+                .overallStatus(complete ? (fWarn > 0 ? "WARNINGS" : "PASSED") : bStatus)
+                .primarySource("AI")
+                .totalDays(total)
+                .passedDays(fPassed)
+                .aiRegeneratedDays(fRegen)
+                .ruleBasedFallbackDays(0)
+                .warningDays(fWarn)
+                .calorieTolerancePct(validationProps.getCalorieTolerancePct())
+                .proteinTolerancePct(validationProps.getProteinTolerancePct())
+                .carbsTolerancePct(validationProps.getCarbsTolerancePct())
+                .fatTolerancePct(validationProps.getFatTolerancePct())
+                .noRepeatWindowDays(windowSize)
+                .detectedConditions(postValidator.detectConditionNames(ctx.aiContext()))
+                .enforcedAllergens(ctx.aiContext().getAllergies() != null ? ctx.aiContext().getAllergies() : List.of())
+                .globalWarnings(failedEntries.isEmpty() ? List.of() : List.of(failedEntries.size() + " date(s) failed generation/validation and require Resume."))
+                .dayReports(dayReports)
+                .build();
+            try {
+                finalPlan.setValidationReport(objectMapper.writeValueAsString(report));
+            } catch (Exception ignored) {}
+
+            planRepo.save(finalPlan);
+            if (complete) {
+                recordInitialAuditAndNotify(finalPlan, ctx.requesterUserId(), report.getOverallStatus(), total);
+            }
+        });
+    }
+
+    private void recordInitialAuditAndNotify(DietPlan plan, Long requesterUserId, String validationOverall, int actualDuration) {
         statusHistoryRepo.save(DietPlanStatusHistory.builder()
             .dietPlanId(plan.getId())
             .planVersion(1)
             .fromStatus(null)
             .toStatus(DietPlanStatus.PENDING_REVIEW)
-            .changedByUserId(requesterUserId != null ? requesterUserId : patientUserId)
-            .action(finalSource == GenerationSource.AI ? "AI_GENERATED" : "RULE_BASED_GENERATED")
-            .notes("Plan generated via " + descEngine + " in Pending Review status awaiting clinical approval")
+            .changedByUserId(requesterUserId != null ? requesterUserId : plan.getPatientUserId())
+            .action(plan.getGenerationSource() == GenerationSource.AI ? "AI_GENERATED" : "RULE_BASED_GENERATED")
+            .notes("Plan generated via " + plan.getGenerationProvider() + " (" + plan.getGenerationModel() + ") in Pending Review status")
             .build());
 
         if (dietPlanReviewRepo != null) {
             dietPlanReviewRepo.save(DietPlanReview.builder()
                 .dietPlanId(plan.getId())
                 .planVersion(1)
-                .patientUserId(patientUserId)
-                .reviewerUserId(requesterUserId != null ? requesterUserId : patientUserId)
+                .patientUserId(plan.getPatientUserId())
+                .reviewerUserId(requesterUserId != null ? requesterUserId : plan.getPatientUserId())
                 .reviewerRole("SYSTEM")
-                .reviewerName(finalSource == GenerationSource.AI ? providerName.toUpperCase() + " AI Engine" : "ICMR-NIN Rule-Based Catalog Engine")
+                .reviewerName(plan.getGenerationSource() == GenerationSource.AI ? "AI Nutrition Engine" : "ICMR-NIN Rule-Based Catalog Engine")
                 .reviewStatus("PENDING_REVIEW")
-                .comments("Complete " + actualDuration + "-day clinical diet plan generated (" + finalSource + "). Validation status: "
-                    + validated.report().getOverallStatus() + ". Awaiting clinical review and authorization.")
+                .comments("Complete " + actualDuration + "-day clinical diet plan generated (" + plan.getGenerationSource() + "). Validation status: "
+                    + validationOverall + ". Awaiting clinical review and authorization.")
                 .build());
         }
 
-        // Save validated meals and resolve nutrition against ICMR-NIN food composition database
-        saveValidatedMeals(plan, validated.payload(), targetDates, validated.daySources());
-
-        // Notify Dietitian and Doctor
         String notifBody = "A personalized " + actualDuration + "-day clinical diet calendar ("
-            + (finalSource == GenerationSource.AI ? "AI-generated" : "rule-based catalog")
+            + (plan.getGenerationSource() == GenerationSource.AI ? "AI-generated" : "rule-based catalog")
             + ") was generated for your patient and is awaiting your review and approval.";
-        if (assignedDietitianId != null) {
+        if (plan.getDietitianUserId() != null) {
             try {
-                notifService.send(assignedDietitianId, NotificationType.DIET_PLAN_UPDATED,
+                notifService.send(plan.getDietitianUserId(), NotificationType.DIET_PLAN_UPDATED,
                     "New " + actualDuration + "-Day Diet Plan Awaiting Review", notifBody);
             } catch (Exception ignored) {}
         }
-        if (assignedDoctorId != null) {
+        if (plan.getDoctorUserId() != null) {
             try {
-                notifService.send(assignedDoctorId, NotificationType.DIET_PLAN_UPDATED,
+                notifService.send(plan.getDoctorUserId(), NotificationType.DIET_PLAN_UPDATED,
                     "New " + actualDuration + "-Day Diet Plan Awaiting Review", notifBody);
             } catch (Exception ignored) {}
         }
-
-        // Patient profile targets are synchronized upon clinical approval in approvePlan().
-        return toResponse(plan);
     }
+
+    @SuppressWarnings("unused")
+    private DietPlanResponse unusedPlaceholderMarker() { return null; }
 
     private record ValidatedPlanResult(
         AIMealGenerationService.GeneratedPlanPayload payload,
@@ -763,6 +1181,9 @@ public class DietPlanService {
             }
 
             if (day != null && day.getMeals() != null) {
+                if (!mealRepo.findByDietPlanIdAndPlanDateOrderBySortOrder(plan.getId(), date).isEmpty()) {
+                    continue; // Duplicate prevention: do not overwrite already-saved date
+                }
                 List<AIMealGenerationService.GeneratedMeal> sortedMeals = new ArrayList<>(day.getMeals());
                 sortedMeals.sort(Comparator.comparingInt(m -> MEAL_TYPE_ORDER.getOrDefault(m.getMealType(), 99)));
                 String sourceForDay = daySources != null ? daySources.getOrDefault(dateKey, "RULE_BASED") : "RULE_BASED";
@@ -782,6 +1203,8 @@ public class DietPlanService {
                         .mealName(safeDishName)
                         .scheduledTime(m.getScheduledTime())
                         .cookingInstructions(m.getCookingInstructions())
+                        .estimatedCalories(m.getEstimatedCalories())
+                        .clinicalSuitabilityExplanation(truncateStr(m.getClinicalSuitabilityExplanation(), 490))
                         .notes(day.getRegionalTheme() != null ? "Theme: " + day.getRegionalTheme() + " [" + sourceForDay + "]" : null)
                         .trackingStatus("PENDING")
                         .eaten(false)
@@ -821,7 +1244,8 @@ public class DietPlanService {
                                 sod = nutrientProfile.getSodiumMg();
                                 unmatched = false;
                             } else {
-                                double[] catalogMacros = "RULE_BASED".equals(sourceForDay) || nutrientProfile == null
+                                // Only resolve curated catalog items when daySource == RULE_BASED; never invent AI macros
+                                double[] catalogMacros = "RULE_BASED".equals(sourceForDay)
                                     ? ruleBasedGenerator.resolveCatalogOrDbMacros(it.getFoodName(), qty)
                                     : null;
                                 if (catalogMacros != null) {
@@ -832,14 +1256,6 @@ public class DietPlanService {
                                     fib = catalogMacros[4];
                                     sod = catalogMacros[5];
                                     unmatched = false;
-                                } else if (nutrientProfile != null) {
-                                    cals = nutrientProfile.getCalories();
-                                    prot = nutrientProfile.getProteinG();
-                                    carbs = nutrientProfile.getCarbsG();
-                                    fat = nutrientProfile.getFatG();
-                                    fib = nutrientProfile.getFiberG();
-                                    sod = nutrientProfile.getSodiumMg();
-                                    unmatched = true;
                                 } else {
                                     unmatched = true;
                                 }
@@ -1053,15 +1469,19 @@ public class DietPlanService {
     }
 
     public CalendarMonthResponse getCalendarMonth(Long patientUserId, int year, int month, boolean approvedOnly) {
+        return getCalendarMonth(patientUserId, year, month, null, approvedOnly);
+    }
+
+    public CalendarMonthResponse getCalendarMonth(Long patientUserId, int year, int month, Long planId, boolean approvedOnly) {
         LocalDate startOfMonth = LocalDate.of(year, month, 1);
         LocalDate endOfMonth = startOfMonth.plusMonths(1).minusDays(1);
 
-        Optional<DietPlan> optPlan = planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.APPROVED);
-        if (!approvedOnly && optPlan.isEmpty()) {
-            optPlan = planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.UNDER_REVIEW)
-                .or(() -> planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.PENDING_REVIEW))
-                .or(() -> planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.SUBMITTED))
-                .or(() -> planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.CHANGES_REQUESTED));
+        Optional<DietPlan> optPlan;
+        if (planId != null) {
+            optPlan = planRepo.findById(planId).filter(p -> Objects.equals(p.getPatientUserId(), patientUserId));
+        } else {
+            DietPlan latest = resolveDisplayPlanEntity(patientUserId, approvedOnly);
+            optPlan = Optional.ofNullable(latest);
         }
 
         List<CalendarMonthResponse.CalendarDaySummary> days = new ArrayList<>();
@@ -1199,12 +1619,15 @@ public class DietPlanService {
     }
 
     public List<DietPlanMealResponse> getMealsForDate(Long patientUserId, LocalDate date, boolean approvedOnly) {
-        Optional<DietPlan> optPlan = planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.APPROVED);
-        if (!approvedOnly && optPlan.isEmpty()) {
-            optPlan = planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.UNDER_REVIEW)
-                .or(() -> planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.PENDING_REVIEW))
-                .or(() -> planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.SUBMITTED))
-                .or(() -> planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.CHANGES_REQUESTED));
+        return getMealsForDate(patientUserId, date, null, approvedOnly);
+    }
+
+    public List<DietPlanMealResponse> getMealsForDate(Long patientUserId, LocalDate date, Long planId, boolean approvedOnly) {
+        Optional<DietPlan> optPlan;
+        if (planId != null) {
+            optPlan = planRepo.findById(planId).filter(p -> Objects.equals(p.getPatientUserId(), patientUserId));
+        } else {
+            optPlan = Optional.ofNullable(resolveDisplayPlanEntity(patientUserId, approvedOnly));
         }
         if (optPlan.isEmpty()) {
             return Collections.emptyList();
@@ -2156,14 +2579,33 @@ public class DietPlanService {
             .stream().map(this::toResponse).collect(Collectors.toList());
     }
 
+    private DietPlan resolveDisplayPlanEntity(Long patientUserId, boolean strictApprovedOnly) {
+        Optional<DietPlan> approved = planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.APPROVED);
+        if (strictApprovedOnly) {
+            return approved.orElse(null);
+        }
+        List<DietPlan> pendingCandidates = planRepo.findByPatientUserIdAndStatusInOrderByCreatedAtDesc(
+            patientUserId,
+            List.of(DietPlanStatus.PENDING_REVIEW, DietPlanStatus.UNDER_REVIEW, DietPlanStatus.CHANGES_REQUESTED, DietPlanStatus.SUBMITTED));
+        DietPlan newestPending = pendingCandidates.isEmpty() ? null : pendingCandidates.get(0);
+        if (approved.isPresent()) {
+            DietPlan app = approved.get();
+            boolean approvedExpired = app.getEndDate() != null && app.getEndDate().isBefore(LocalDate.now());
+            if (approvedExpired && newestPending != null) {
+                return newestPending;
+            }
+            if (newestPending != null && app.getCreatedAt() != null && newestPending.getCreatedAt() != null
+                    && newestPending.getCreatedAt().isAfter(app.getCreatedAt())) {
+                return newestPending;
+            }
+            return app;
+        }
+        return newestPending;
+    }
+
     public DietPlanResponse getActiveOrLatestPlanForPatient(Long patientUserId) {
-        return planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.APPROVED)
-            .or(() -> planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.UNDER_REVIEW))
-            .or(() -> planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.PENDING_REVIEW))
-            .or(() -> planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.CHANGES_REQUESTED))
-            .or(() -> planRepo.findFirstByPatientUserIdAndStatusOrderByCreatedAtDesc(patientUserId, DietPlanStatus.SUBMITTED))
-            .map(this::toResponse)
-            .orElse(null);
+        DietPlan resolved = resolveDisplayPlanEntity(patientUserId, false);
+        return resolved != null ? toResponse(resolved) : null;
     }
 
     public List<DietPlanResponse> getPendingPlansForDietitian(Long dietitianUserId) {
@@ -2410,6 +2852,12 @@ public class DietPlanService {
         }
         r.setVersion(p.getVersion());
         r.setBatchStatus(p.getBatchStatus());
+        r.setDaysGenerated(p.getDaysGenerated() != null ? p.getDaysGenerated() : 0);
+        r.setTotalDays(p.getTotalDays() != null ? p.getTotalDays() : 30);
+        r.setCurrentBatch(p.getCurrentBatch() != null ? p.getCurrentBatch() : 0);
+        r.setLastGenerationError(p.getLastGenerationError());
+        r.setGenerationMode(p.getGenerationMode());
+        r.setAssessmentId(p.getAssessmentId());
         r.setFailedDates(p.getFailedDates());
         r.setApprovedAt(p.getApprovedAt());
         r.setApprovedBy(p.getApprovedBy());
@@ -2522,6 +2970,8 @@ public class DietPlanService {
         r.setReviewedByDietitian(m.isReviewedByDietitian());
         r.setNotes(m.getNotes());
         r.setSortOrder(m.getSortOrder());
+        r.setEstimatedCalories(m.getEstimatedCalories());
+        r.setClinicalSuitabilityExplanation(m.getClinicalSuitabilityExplanation());
 
         var items = (mealItems != null ? mealItems : Collections.<MealItem>emptyList()).stream().map(i -> {
             MealItemResponse ir = new MealItemResponse();

@@ -82,6 +82,12 @@ public class PrivacyConsentService {
     private com.nutrisphere.assignment.DoctorPatientRepository doctorPatientRepo;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.nutrisphere.assignment.DietitianPatientRepository dietitianPatientRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.clinical.assessment.PatientHealthAssessmentRepository unifiedAssessmentRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.nutrition.dietplan.DietPlanMealRepository dietPlanMealRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nutrisphere.nutrition.dietplan.MealItemRepository mealItemRepo;
 
     public UserConsent getOrCreateConsent(Long userId) {
         return consentRepo.findByUserId(userId).orElseGet(() ->
@@ -241,9 +247,39 @@ public class PrivacyConsentService {
         if (consultationRepo != null) {
             consultationRepo.deleteAll(consultationRepo.findByPatientUserIdOrderByConsultationDateDesc(userId));
         }
-        dietPlanRepo.deleteAll(dietPlanRepo.findByPatientUserIdOrderByCreatedAtDesc(userId));
+        if (deviationRepo != null) {
+            deviationRepo.deleteAll(deviationRepo.findByPatientUserIdOrderByDeviationDateDesc(userId));
+        }
+        if (realityScoreRepo != null) {
+            realityScoreRepo.deleteAll(realityScoreRepo.findByPatientUserIdOrderByCreatedAtDesc(userId));
+        }
+        if (adaptiveRepo != null) {
+            adaptiveRepo.deleteAll(adaptiveRepo.findByPatientUserIdOrderByCreatedAtDesc(userId));
+        }
+        var plansToErase = dietPlanRepo.findByPatientUserIdOrderByCreatedAtDesc(userId);
+        for (var plan : plansToErase) {
+            if (dietPlanMealRepo != null) {
+                var planMeals = dietPlanMealRepo.findByDietPlanIdOrderByPlanDateAscSortOrderAsc(plan.getId());
+                if (!planMeals.isEmpty()) {
+                    if (mealItemRepo != null) {
+                        var mealIds = planMeals.stream().map(com.nutrisphere.nutrition.dietplan.DietPlanMeal::getId).toList();
+                        var items = mealItemRepo.findByDietPlanMealIdIn(mealIds);
+                        if (!items.isEmpty()) {
+                            mealItemRepo.deleteAllInBatch(items);
+                        }
+                    }
+                    dietPlanMealRepo.deleteAllInBatch(planMeals);
+                }
+            }
+        }
+        if (!plansToErase.isEmpty()) {
+            dietPlanRepo.deleteAllInBatch(plansToErase);
+        }
         if (assessmentRepo != null) {
             assessmentRepo.deleteAll(assessmentRepo.findByPatientUserIdOrderByAssessmentDateDesc(userId));
+        }
+        if (unifiedAssessmentRepo != null) {
+            unifiedAssessmentRepo.deleteAll(unifiedAssessmentRepo.findByPatientUserIdOrderByCreatedAtDesc(userId));
         }
         if (requirementRepo != null) {
             requirementRepo.deleteAll(requirementRepo.findByPatientUserIdOrderByCreatedAtDesc(userId));
@@ -254,20 +290,11 @@ public class PrivacyConsentService {
         if (patientConditionRepo != null) {
             patientConditionRepo.deleteAll(patientConditionRepo.findByPatientUserId(userId));
         }
-        if (realityScoreRepo != null) {
-            realityScoreRepo.deleteAll(realityScoreRepo.findByPatientUserIdOrderByCreatedAtDesc(userId));
-        }
-        if (adaptiveRepo != null) {
-            adaptiveRepo.deleteAll(adaptiveRepo.findByPatientUserIdOrderByCreatedAtDesc(userId));
-        }
         if (barrierRepo != null) {
             barrierRepo.deleteAll(barrierRepo.findByPatientUserIdOrderByBarrierDateDesc(userId));
         }
         if (homeFoodRepo != null) {
             homeFoodRepo.deleteAll(homeFoodRepo.findByPatientUserIdAndAvailableTrue(userId));
-        }
-        if (deviationRepo != null) {
-            deviationRepo.deleteAll(deviationRepo.findByPatientUserIdOrderByDeviationDateDesc(userId));
         }
         if (hotelOrderRepo != null) {
             for (var order : hotelOrderRepo.findByPatientUserIdOrderByCreatedAtDesc(userId)) {

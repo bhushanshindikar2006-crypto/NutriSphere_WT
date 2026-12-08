@@ -54,4 +54,10 @@ public class DietPlanMeal extends BaseEntity {
 
     @Column(name = "sort_order")
     private Integer sortOrder;
+
+    @Column(name = "estimated_calories")
+    private Double estimatedCalories;
+
+    @Column(name = "clinical_suitability_explanation", length = 500)
+    private String clinicalSuitabilityExplanation;
 }

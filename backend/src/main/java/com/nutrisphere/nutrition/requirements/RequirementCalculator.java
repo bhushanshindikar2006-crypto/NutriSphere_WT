@@ -263,6 +263,12 @@ public class RequirementCalculator {
         resp.setDataGaps(dataGaps);
         resp.setAbnormalFlags(abnormalFlags);
         resp.setClinicalAssumptions(clinicalAssumptions);
+        resp.setFormulaUsed((useHarrisBenedict ? "Harris-Benedict" : "Mifflin-St Jeor") + " BMR + Activity TDEE + " + icmrReferenceService.getVersion());
+        resp.setInputSummary(String.format("Age=%dyr, Sex=%s, Weight=%.1fkg, Height=%.1fcm, Activity=%s, Goal=%s",
+            age, req.getGender(), weight, height, req.getActivityLevel(), goal));
+        resp.setSodiumMgTarget(sodium);
+        resp.setCriticalInputsComplete(true);
+        resp.setMissingCriticalInputs(List.of());
         resp.setRequiresDietitianApproval(true);
         return resp;
     }

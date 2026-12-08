@@ -74,5 +74,12 @@ public class RequirementResponse {
     private List<String> dataGaps;
     private List<String> abnormalFlags;
     private List<String> clinicalAssumptions;
+    private String formulaUsed;
+    private String inputSummary;
+    private String clinicianModifications;
+    private boolean adjustedByClinician;
+    private Double sodiumMgTarget;
+    private boolean criticalInputsComplete;
+    private List<String> missingCriticalInputs;
     private boolean requiresDietitianApproval;
 }

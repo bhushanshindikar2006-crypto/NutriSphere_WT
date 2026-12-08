@@ -68,6 +68,7 @@ export const confirmLabValues = (
     values: Array<{
       valueId?: number;
       rawLabel?: string;
+      originalExtractedValue?: string;
       parameterName: string;
       value: string;
       unit: string;
@@ -77,6 +78,11 @@ export const confirmLabValues = (
     }>;
   }
 ) => api.post(`/medical/laboratory/${reportId}/confirm-values`, payload).then(r => r.data.data);
+
+export const correctLabValue = (
+  valueId: number | string,
+  correction: { parameterName?: string; value: string; unit?: string; normalRange?: string }
+) => api.put(`/medical/laboratory/values/${valueId}`, correction).then(r => r.data.data);
 
 export const getVocabulary = () =>
   api.get< { data: string[] } >("/medical/laboratory/vocabulary").then(r => r.data.data);
@@ -96,6 +102,7 @@ export default {
   deleteReport,
   extractLabReport,
   confirmLabValues,
+  correctLabValue,
   getVocabulary,
   getLongitudinal,
   getMyLongitudinal,

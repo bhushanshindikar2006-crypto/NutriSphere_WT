@@ -61,6 +61,7 @@ test.describe("NutriSphere Non-Mocked Live Stack E2E (React + Vite -> Spring Boo
   test("Full real patient flow: register -> email verify -> wrong & valid login -> nutrition targets & diet plan empty states -> water log persistence -> settings preferences -> DPDP export & erasure", async ({
     page,
   }) => {
+    test.setTimeout(90_000);
     const suffix = Date.now();
     const testEmail = `e2e-live-${suffix}@nutrisphere.test`;
     const testPassword = `LivePass!${suffix % 10000}`;
@@ -110,13 +111,57 @@ test.describe("NutriSphere Non-Mocked Live Stack E2E (React + Vite -> Spring Boo
     await expect(page).toHaveURL(/\/patient/);
     await expect(page.getByRole("heading", { name: /Your Clinical Nutrition Command Center/i })).toBeVisible();
 
-    // 4. Nutrition Targets & Diet Plan render honest real-DB states (zero fake plans/targets)
+    // 4. Nutrition Targets & Profile Completeness Gate -> Unified Health Analysis -> Real 30-Day Plan Persistence
     await page.goto("/patient/nutrition-targets");
     await expect(page.getByRole("heading", { name: /Nutrition Targets/i })).toBeVisible();
 
+    await page.goto("/patient/profile");
+    await expect(page.getByRole("heading", { name: /E2E LivePatient/i }).first()).toBeVisible();
+    await expect(page.getByText(/Complete Critical Profile Fields Before AI Diet Plan Generation/i)).toBeVisible();
+    await page.getByRole("button", { name: /Edit Profile/i }).first().click();
+    await page.locator('input[name="dateOfBirth"]').fill("1993-05-12");
+    await page.locator('select[name="gender"]').selectOption("FEMALE");
+    await page.locator('input[name="heightCm"]').fill("164");
+    await page.locator('input[name="weightKg"]').fill("62");
+    await page.locator('select[name="activityLevel"]').selectOption("MODERATELY_ACTIVE");
+    await page.locator('select[name="dietaryPreference"]').selectOption("VEGETARIAN");
+    await page.locator('select[name="diabetesType"]').selectOption("TYPE_2");
+    await page.locator('input[name="regionalFoodPreferences"]').fill("Maharashtrian");
+    const [profileSaveRes] = await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/api/patients/profile") && r.request().method() === "PUT"),
+      page.getByRole("button", { name: /Save Profile Changes/i }).click(),
+    ]);
+    expect(profileSaveRes.status()).toBe(200);
+    await expect(page.getByText(/Complete Critical Profile Fields Before AI Diet Plan Generation/i)).toHaveCount(0);
+
+    // Unified Health Analysis tab renders real calculated requirements & formula transparency
+    await page.goto("/patient/health-records?tab=analysis");
+    await expect(page.getByTestId("unified-health-assessment-panel")).toBeVisible();
+    await expect(page.getByText(/Mifflin-St Jeor/i).first()).toBeVisible();
+
+    // Diet Plan: Strict AI fails honestly (503) when OPENAI_API_KEY is unset; Explicit Rule-Based 30-day catalog persists across reload
     await page.goto("/patient/diet-plan");
     await expect(page.getByRole("heading", { name: /Nutrition Plan/i })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Generate My 30-Day Diet Plan/i }).first()).toBeVisible();
+    await page.getByRole("button", { name: /Generate My 30-Day Diet Plan/i }).first().click();
+    const [strictAiRes] = await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/api/nutrition/diet-plans/generate-ai") && r.request().method() === "POST"),
+      page.getByRole("button", { name: /Generate 30-Day AI Plan/i }).click(),
+    ]);
+    expect(strictAiRes.status()).toBe(503);
+    await expect(page.getByText(/Plan Generation Error:/i)).toBeVisible();
+
+    await page.getByRole("button", { name: /Generate My 30-Day Diet Plan/i }).first().click();
+    await page.locator("select").filter({ hasText: /Rule-Based ICMR-NIN/i }).first().selectOption("RULE_BASED");
+    const [rbPlanRes] = await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/api/nutrition/diet-plans/generate-rule-based") && r.request().method() === "POST"),
+      page.getByRole("button", { name: /Generate Rule-Based Plan/i }).click(),
+    ]);
+    expect(rbPlanRes.status()).toBe(200);
+    await expect(page.getByTestId("pending-approval-preview-banner")).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByTestId("pending-approval-preview-banner")).toBeVisible();
+    await expect(page.getByText(/kcal/i).first()).toBeVisible();
 
     // 5. Real Hydration Logging & Reload Persistence against MySQL
     await page.goto("/patient/water-logging");

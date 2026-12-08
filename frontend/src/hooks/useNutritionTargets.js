@@ -43,6 +43,7 @@ export default function useNutritionTargets() {
   const [error, setError] = useState(null);
   const [actionError, setActionError] = useState("");
   const [generatingPlan, setGeneratingPlan] = useState(false);
+  const [planMode, setPlanMode] = useState("AI");
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [planSuccessMsg, setPlanSuccessMsg] = useState(null);
 
@@ -199,18 +200,27 @@ export default function useNutritionTargets() {
   const handleGeneratePlan = async () => {
     setGeneratingPlan(true);
     setPlanSuccessMsg(null);
+    setActionError("");
     try {
-      const res = await api.post(`/nutrition/diet-plans/generate?durationDays=30`);
+      const endpoint = planMode === "RULE_BASED"
+        ? "/nutrition/diet-plans/generate-rule-based?durationDays=30"
+        : "/nutrition/diet-plans/generate-ai?durationDays=30&async=true";
+      const res = await api.post(endpoint);
       const generated = res.data?.data || res.data;
-      const sourceLabel = generated?.generationSource === "AI" ? "AI" : "Rule-Based Catalog";
+      const sourceLabel = generated?.generationSource === "AI" ? "AI Personalized Engine" : "Rule-Based ICMR-NIN Catalog";
       setShowPlanModal(false);
-      setPlanSuccessMsg(`Personalized 30-day Indian diet plan generated via ${sourceLabel}! It is pending certified dietitian review.`);
+      setPlanSuccessMsg(
+        planMode === "AI"
+          ? `Started 30-day AI diet plan generation (${generated?.daysGenerated || 0}/${generated?.totalDays || 30} days)... Redirecting to your calendar.`
+          : `Personalized 30-day Indian diet plan generated via ${sourceLabel}! It is pending certified clinician review.`
+      );
       setTimeout(() => {
         navigate("/patient/diet-plan");
-      }, 2000);
+      }, 1500);
     } catch (err) {
       console.error("Plan generation failed:", err);
-      setActionError(err.response?.data?.message || "Failed to generate plan. Please try again or consult your care team.");
+      setShowPlanModal(false);
+      setActionError(err.response?.data?.message || "Failed to generate plan. Complete your profile or verify AI configuration.");
     } finally {
       setGeneratingPlan(false);
     }
@@ -609,7 +619,7 @@ export default function useNutritionTargets() {
 
   return {
     reqs, activePlan, loading, error, actionError, setActionError, loadAllData,
-    generatingPlan, showPlanModal, setShowPlanModal, planSuccessMsg, handleGeneratePlan,
+    generatingPlan, planMode, setPlanMode, showPlanModal, setShowPlanModal, planSuccessMsg, handleGeneratePlan,
     actuals, macronutrientsList, vitaminsList, mineralsList, macroSummary, validationSummary,
     age, setAge, gender, setGender, heightCm, setHeightCm, weightKg, setWeightKg,
     activityLevel, setActivityLevel, healthGoal, setHealthGoal,

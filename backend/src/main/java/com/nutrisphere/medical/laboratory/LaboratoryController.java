@@ -170,7 +170,21 @@ public class LaboratoryController {
         LaboratoryReport report = labService.getById(id);
         securityUtils.assertPatientAccess(report.getPatientUserId());
         assertConsentIfNeeded(report.getPatientUserId());
-        return ApiResponse.success("Confirmed laboratory values saved", labService.confirmExtractedValues(id, request));
+        return ApiResponse.success("Confirmed laboratory values saved",
+            labService.confirmExtractedValues(id, request, securityUtils.getCurrentUserId()));
+    }
+
+    @PutMapping("/values/{valueId}")
+    @PreAuthorize("hasAnyRole('PATIENT','DOCTOR','DIETITIAN','ADMIN')")
+    public ApiResponse<LaboratoryValue> correctValue(
+            @PathVariable Long valueId,
+            @RequestBody ConfirmLabValuesRequest.ConfirmedValueItem correction) {
+        LaboratoryValue val = labService.getValueById(valueId);
+        LaboratoryReport report = labService.getById(val.getReportId());
+        securityUtils.assertPatientAccess(report.getPatientUserId());
+        assertConsentIfNeeded(report.getPatientUserId());
+        return ApiResponse.success("Laboratory value updated cleanly",
+            labService.correctValue(valueId, securityUtils.getCurrentUserId(), correction));
     }
 
     @PutMapping("/{id}")

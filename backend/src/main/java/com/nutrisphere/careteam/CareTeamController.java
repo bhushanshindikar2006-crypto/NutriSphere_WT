@@ -84,6 +84,13 @@ public class CareTeamController {
         return ApiResponse.success(careTeamService.getUnreadCounts(currentUserId));
     }
 
+    @GetMapping("/inbox")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'DIETITIAN')")
+    public ApiResponse<List<ClinicianInboxConversationDto>> getClinicianInbox() {
+        Long currentUserId = securityUtils.getCurrentUserId();
+        return ApiResponse.success(careTeamService.getClinicianInbox(currentUserId));
+    }
+
     /**
      * 6. Appointments: Get list
      */

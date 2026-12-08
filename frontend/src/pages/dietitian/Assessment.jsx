@@ -3,18 +3,37 @@ import { useNavigate } from "react-router-dom";
 import { Plus, Calendar } from "lucide-react";
 import { formatDate } from "../../utils/dateUtils";
 import api from "../../services/api";
+import UnifiedHealthAssessmentPanel from "../../components/clinical/UnifiedHealthAssessmentPanel";
 
 export default function Assessment() {
   const navigate = useNavigate();
   const [assessments, setAssessments] = useState([]);
+  const [patients, setPatients] = useState([]);
+  const [selectedPatientId, setSelectedPatientId] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     const fetchAssessments = async () => {
       try {
-        const res = await api.get("/dietitians/assessments");
-        setAssessments(res.data?.data || res.data || []);
+        const [assRes, patRes] = await Promise.allSettled([
+          api.get("/dietitians/assessments"),
+          api.get("/dietitians/patients"),
+        ]);
+        if (assRes.status === "fulfilled") {
+          setAssessments(assRes.value.data?.data || assRes.value.data || []);
+        } else {
+          setAssessments([]);
+          setError(assRes.reason?.response?.data?.message || "Unable to load nutritional assessments.");
+        }
+        if (patRes.status === "fulfilled") {
+          const pList = patRes.value.data?.data || patRes.value.data || [];
+          const arr = Array.isArray(pList) ? pList : [];
+          setPatients(arr);
+          if (arr.length > 0) {
+            setSelectedPatientId(String(arr[0].patientUserId || arr[0].userId || arr[0].id || ""));
+          }
+        }
       } catch (err) {
         setAssessments([]);
         setError(err.response?.data?.message || "Unable to load nutritional assessments.");
@@ -46,6 +65,31 @@ export default function Assessment() {
       {error && (
         <div role="alert" style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", color: "#dc2626", padding: "0.75rem 1rem", borderRadius: "8px", fontSize: "0.875rem" }}>
           {error}
+        </div>
+      )}
+
+      {patients.length > 0 && (
+        <div style={{ display: "grid", gap: "0.75rem" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+            <strong style={{ fontSize: "0.92rem" }}>Unified 3-Source Patient Health Assessment</strong>
+            <select
+              className="input-field"
+              value={selectedPatientId}
+              onChange={(e) => setSelectedPatientId(e.target.value)}
+              style={{ minWidth: "230px" }}
+              aria-label="Select Patient for Unified Assessment"
+            >
+              {patients.map((p) => {
+                const pid = p.patientUserId || p.userId || p.id;
+                return (
+                  <option key={pid} value={pid}>
+                    {p.patientName || p.fullName || `Patient #${pid}`}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+          {selectedPatientId && <UnifiedHealthAssessmentPanel patientUserId={selectedPatientId} />}
         </div>
       )}
 

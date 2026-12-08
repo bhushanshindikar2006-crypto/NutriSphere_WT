@@ -36,6 +36,7 @@ export default function usePatientDietPlan() {
     }));
   }, []);
   const [generatingAi, setGeneratingAi] = useState(false);
+  const [resumingGeneration, setResumingGeneration] = useState(false);
   const [regeneratingDate, setRegeneratingDate] = useState(false);
   const [trackingLoading, setTrackingLoading] = useState({});
   const [pageError, setPageError] = useState("");
@@ -44,7 +45,7 @@ export default function usePatientDietPlan() {
   // Modals State
   const [genModalOpen, setGenModalOpen] = useState(false);
   const [genStartDate, setGenStartDate] = useState(todayStr);
-  const [genMode, setGenMode] = useState("AUTO"); // "AUTO" (AI with rule-based fallback) or "RULE_BASED"
+  const [genMode, setGenMode] = useState("AI"); // "AI" (strict 30-day batched AI) or "RULE_BASED"
 
   const [replaceModalMeal, setReplaceModalMeal] = useState(null);
   const [replaceFoodName, setReplaceFoodName] = useState("");
@@ -315,43 +316,131 @@ export default function usePatientDietPlan() {
     setSelectedDate(todayStr);
   };
 
-  // Generate 30-Day Plan (AI with automatic fallback OR explicit rule-based catalog)
+  // Poll async AI generation progress until terminal state
+  const pollGenerationStatus = useCallback(async (planId, targetDateStr) => {
+    const [startY, startM] = (targetDateStr || todayStr).split("-").map(Number);
+    for (let attempt = 0; attempt < 90; attempt++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      try {
+        const res = await api.get(`/nutrition/diet-plans/${planId}/generation-status`);
+        const st = res.data?.data || res.data;
+        if (!st) break;
+
+        setActivePlan((prev) =>
+          prev && Number(prev.id) === Number(planId)
+            ? {
+                ...prev,
+                batchStatus: st.batchStatus,
+                daysGenerated: st.daysGenerated,
+                totalDays: st.totalDays,
+                currentBatch: st.currentBatch,
+                failedDates: st.failedDates,
+                lastGenerationError: st.lastGenerationError,
+              }
+            : prev
+        );
+
+        await fetchCalendarData(startY, startM);
+        await fetchMealsForDate(targetDateStr || todayStr);
+
+        if (!["PENDING", "IN_PROGRESS"].includes(st.batchStatus)) {
+          try {
+            const fullRes = await api.get(`/nutrition/diet-plans/${planId}`);
+            const fullPlan = fullRes.data?.data || fullRes.data;
+            if (fullPlan) setActivePlan(fullPlan);
+          } catch (_e) { /* keep polled state */ }
+          return st;
+        }
+      } catch (_err) {
+        break;
+      }
+    }
+    return null;
+  }, [fetchCalendarData, fetchMealsForDate, todayStr]);
+
+  // Resume Missing Dates on Partial/Failed AI Plan
+  const handleResumeGeneration = async (planIdParam = null) => {
+    const targetId = planIdParam || activePlan?.id;
+    if (!targetId) return;
+    setResumingGeneration(true);
+    setPageError("");
+    setSuccessBanner("");
+    try {
+      const res = await api.post(`/nutrition/diet-plans/${targetId}/resume`);
+      const updated = res.data?.data || res.data;
+      if (updated) {
+        setActivePlan(updated);
+        const startAnchor = updated.startDate || selectedDate || todayStr;
+        const [sy, sm] = startAnchor.split("-").map(Number);
+        setViewYear(sy);
+        setViewMonth(sm);
+        await fetchCalendarData(sy, sm);
+        await fetchMealsForDate(selectedDate || startAnchor);
+        if (updated.batchStatus === "COMPLETED") {
+          setSuccessBanner(`Resumed and completed all ${updated.daysGenerated || 30}/${updated.totalDays || 30} days.`);
+        } else {
+          setPageError(updated.lastGenerationError || `Resume finished with status ${updated.batchStatus} (${updated.daysGenerated || 0}/${updated.totalDays || 30} days).`);
+        }
+      }
+    } catch (err) {
+      setPageError(err.response?.data?.message || "Failed to resume missing dates.");
+    } finally {
+      setResumingGeneration(false);
+    }
+  };
+
+  // Generate 30-Day Plan (Strict batched AI OR Explicit Rule-Based Catalog)
   const handleGenerate30DayPlan = async () => {
+    if (profile && profile.profileComplete === false && Array.isArray(profile.missingCriticalFields) && profile.missingCriticalFields.length > 0) {
+      setPageError(`Complete your profile before generating a personalized plan. Missing: ${profile.missingCriticalFields.join(", ")}.`);
+      setGenModalOpen(false);
+      return;
+    }
+
     setGeneratingAi(true);
     setGenModalOpen(false);
     setSuccessBanner("");
     setPageError("");
 
     try {
-      const endpoint = genMode === "RULE_BASED"
-        ? `/nutrition/diet-plans/generate-rule-based?durationDays=30&startDate=${genStartDate}`
-        : `/nutrition/diet-plans/generate?durationDays=30&startDate=${genStartDate}`;
+      const isAiMode = genMode !== "RULE_BASED";
+      const endpoint = isAiMode
+        ? `/nutrition/diet-plans/generate-ai?durationDays=30&startDate=${genStartDate}&async=true`
+        : `/nutrition/diet-plans/generate-rule-based?durationDays=30&startDate=${genStartDate}`;
       const res = await api.post(endpoint);
       const generated = res.data?.data || res.data;
       if (generated) {
         setActivePlan(generated);
-        const sourceLabel = generated.generationSource === "AI" ? "AI" : "Rule-Based Catalog";
-        let fallbackNote = "";
-        if (generated.generationSource === "RULE_BASED" && genMode === "AUTO" && generated.validationReport) {
-          try {
-            const parsed = JSON.parse(generated.validationReport);
-            if (parsed.fallbackReason) fallbackNote = ` (Fallback reason: ${parsed.fallbackReason})`;
-          } catch (_e) { /* ignore */ }
-        }
-        setSuccessBanner(
-          `Generated 30-day Indian diet calendar via ${sourceLabel} starting ${genStartDate}${fallbackNote}. Pending dietitian review.`
-        );
         const [startY, startM] = genStartDate.split("-").map(Number);
         setViewYear(startY);
         setViewMonth(startM);
         setSelectedDate(genStartDate);
-        await fetchCalendarData(startY, startM);
-        await fetchMealsForDate(genStartDate);
+
+        if (isAiMode && ["PENDING", "IN_PROGRESS"].includes(generated.batchStatus)) {
+          setSuccessBanner(`AI 30-day batched generation started (${generated.daysGenerated || 0}/${generated.totalDays || 30} days)...`);
+          const finalSt = await pollGenerationStatus(generated.id, genStartDate);
+          if (finalSt?.batchStatus === "COMPLETED") {
+            setSuccessBanner(`Generated complete ${finalSt.daysGenerated}/${finalSt.totalDays} AI-personalized 30-day calendar starting ${genStartDate}. Pending clinical approval.`);
+          } else if (finalSt) {
+            setSuccessBanner("");
+            setPageError(
+              finalSt.lastGenerationError ||
+              `AI generation ended with status ${finalSt.batchStatus} (${finalSt.daysGenerated || 0}/${finalSt.totalDays || 30} days saved). Click "Resume Missing Dates" to complete remaining days.`
+            );
+          }
+        } else {
+          const sourceLabel = generated.generationSource === "AI" ? "AI Personalized Engine" : "ICMR-NIN Rule-Based Catalog";
+          setSuccessBanner(
+            `Generated 30-day Indian diet calendar via ${sourceLabel} starting ${genStartDate}. Pending clinical review.`
+          );
+          await fetchCalendarData(startY, startM);
+          await fetchMealsForDate(genStartDate);
+        }
       }
     } catch (err) {
       console.error("Plan Generation failed", err);
       const msg = err.response?.data?.message || err.message || "Failed to generate diet plan.";
-      setPageError(`Plan Generation Error: ${msg}.`);
+      setPageError(`Plan Generation Error: ${msg}`);
     } finally {
       setGeneratingAi(false);
     }
@@ -761,7 +850,7 @@ export default function usePatientDietPlan() {
   }, [selectedDate]);
 
   return {
-    todayStr, toggleItemExpand, currentUser, isDietitian, isAdmin, patientAllergens, fetchCalendarData, fetchPlanMeta, fetchMealsForDate, fetchProfile, handleResubmitPlan, handlePrevMonth, handleNextMonth, handleJumpToToday, handleGenerate30DayPlan, handleRegenerateDate, handleTrackMeal, handleSaveMealEdit, handleSaveAddFood, handleDeleteFoodLog, handleOpenEditFoodLog, handleApprovePlan, calendarGrid, targetCalories, targetProtein, targetCarbs, targetFat, targetFiber, targetWaterMl, plannedNutrition, actualNutrition, formattedSelectedDate, selectedDate, setSelectedDate, viewYear, setViewYear, viewMonth, setViewMonth, calendarMonth, setCalendarMonth, dateMeals, setDateMeals, dateFoodLogs, setDateFoodLogs, activePlan, setActivePlan, profile, setProfile, nutritionReqs, setNutritionReqs, loadingMonth, setLoadingMonth, loadingDateMeals, setLoadingDateMeals, dailyReview, setDailyReview, showDailyHistory, setShowDailyHistory, expandedItems, setExpandedItems, generatingAi, setGeneratingAi, regeneratingDate, setRegeneratingDate, trackingLoading, setTrackingLoading, pageError, setPageError, successBanner, setSuccessBanner, genModalOpen, setGenModalOpen, genStartDate, setGenStartDate, genMode, setGenMode, replaceModalMeal, setReplaceModalMeal, replaceFoodName, setReplaceFoodName, replaceReason, setReplaceReason, editMealModal, setEditMealModal, editMealForm, setEditMealForm, savingMealEdit, setSavingMealEdit, addFoodModalOpen, setAddFoodModalOpen, editingLogId, setEditingLogId, foodSearchQuery, setFoodSearchQuery, searchResults, setSearchResults, searchingFoods, setSearchingFoods, selectedFoodItem, setSelectedFoodItem, addFoodForm, setAddFoodForm, calcPreview, setCalcPreview, savingAddFood, setSavingAddFood, approvalModalOpen, setApprovalModalOpen, approvalNotes, setApprovalNotes, approving, setApproving, setPlanVersions, reviewLogs, setReviewLogs, auditModalOpen, setAuditModalOpen, resubmitModalOpen, setResubmitModalOpen, resubmitNotes, setResubmitNotes, resubmitting, setResubmitting,
+    todayStr, toggleItemExpand, currentUser, isDietitian, isAdmin, patientAllergens, fetchCalendarData, fetchPlanMeta, fetchMealsForDate, fetchProfile, handleResubmitPlan, handlePrevMonth, handleNextMonth, handleJumpToToday, handleGenerate30DayPlan, handleResumeGeneration, handleRegenerateDate, handleTrackMeal, handleSaveMealEdit, handleSaveAddFood, handleDeleteFoodLog, handleOpenEditFoodLog, handleApprovePlan, calendarGrid, targetCalories, targetProtein, targetCarbs, targetFat, targetFiber, targetWaterMl, plannedNutrition, actualNutrition, formattedSelectedDate, selectedDate, setSelectedDate, viewYear, setViewYear, viewMonth, setViewMonth, calendarMonth, setCalendarMonth, dateMeals, setDateMeals, dateFoodLogs, setDateFoodLogs, activePlan, setActivePlan, profile, setProfile, nutritionReqs, setNutritionReqs, loadingMonth, setLoadingMonth, loadingDateMeals, setLoadingDateMeals, dailyReview, setDailyReview, showDailyHistory, setShowDailyHistory, expandedItems, setExpandedItems, generatingAi, setGeneratingAi, resumingGeneration, regeneratingDate, setRegeneratingDate, trackingLoading, setTrackingLoading, pageError, setPageError, successBanner, setSuccessBanner, genModalOpen, setGenModalOpen, genStartDate, setGenStartDate, genMode, setGenMode, replaceModalMeal, setReplaceModalMeal, replaceFoodName, setReplaceFoodName, replaceReason, setReplaceReason, editMealModal, setEditMealModal, editMealForm, setEditMealForm, savingMealEdit, setSavingMealEdit, addFoodModalOpen, setAddFoodModalOpen, editingLogId, setEditingLogId, foodSearchQuery, setFoodSearchQuery, searchResults, setSearchResults, searchingFoods, setSearchingFoods, selectedFoodItem, setSelectedFoodItem, addFoodForm, setAddFoodForm, calcPreview, setCalcPreview, savingAddFood, setSavingAddFood, approvalModalOpen, setApprovalModalOpen, approvalNotes, setApprovalNotes, approving, setApproving, setPlanVersions, reviewLogs, setReviewLogs, auditModalOpen, setAuditModalOpen, resubmitModalOpen, setResubmitModalOpen, resubmitNotes, setResubmitNotes, resubmitting, setResubmitting,
     MONTH_NAMES, WEEKDAY_NAMES, SERVING_UNITS, MEAL_CATEGORIES,
     formatMealType, cleanMealName, formatScheduledTime, formatReviewDateTime, formatDateDisplay, formatClinicianDisplay
   };

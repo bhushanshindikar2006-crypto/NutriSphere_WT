@@ -273,4 +273,121 @@ test.describe("NutriSphere Multi-Role Clinical E2E Journeys", () => {
     await page.goto("/doctor/reports");
     await expect(page.getByText(/Verified Patient 101 Lipid Report/i)).toBeVisible();
   });
+
+  test("Doctor dashboard inbox surfaces patient unread messages and opens patientId thread cleanly", async ({ page }) => {
+    const doctorJwt = buildMockJwt({ role: "DOCTOR", userId: 404, sub: "doctor@nutrisphere.local" });
+    await page.addInitScript((token) => {
+      localStorage.setItem("accessToken", token);
+      localStorage.setItem("user", JSON.stringify({ accessToken: token, userId: 404, role: "DOCTOR", firstName: "Rajesh" }));
+    }, doctorJwt);
+
+    await page.route("**/api/**", async (route) => {
+      const url = route.request().url();
+      const method = route.request().method();
+      if (url.endsWith("/doctors/dashboard")) {
+        return route.fulfill({ json: { success: true, data: { doctorName: "Rajesh Rao", totalPatients: 2, consultationsToday: 1, pendingReports: 0 } } });
+      }
+      if (url.endsWith("/doctors/patients")) {
+        return route.fulfill({
+          json: {
+            success: true,
+            data: [
+              { id: 1, patientUserId: 101, patientName: "Aarav Patil", patientEmail: "aarav@test.local", assignedDate: "2026-12-01" },
+              { id: 2, patientUserId: 102, patientName: "Meera Joshi", patientEmail: "meera@test.local", assignedDate: "2026-12-02" },
+            ],
+          },
+        });
+      }
+      if (url.includes("/care-team/inbox")) {
+        return route.fulfill({
+          json: {
+            success: true,
+            data: [
+              {
+                patientUserId: 102,
+                patientProfileId: 22,
+                patientName: "Meera Joshi",
+                patientEmail: "meera@test.local",
+                lastMessage: "Doctor, my fasting sugar was 138 mg/dL this morning.",
+                lastMessageSenderId: 102,
+                lastMessageSenderRole: "PATIENT",
+                lastSentAt: "2026-12-08T10:15:00",
+                unreadCount: 2,
+                totalMessages: 2,
+              },
+              {
+                patientUserId: 101,
+                patientProfileId: 11,
+                patientName: "Aarav Patil",
+                patientEmail: "aarav@test.local",
+                lastMessage: "Thank you doctor!",
+                lastMessageSenderId: 101,
+                lastMessageSenderRole: "PATIENT",
+                lastSentAt: "2026-12-07T09:00:00",
+                unreadCount: 0,
+                totalMessages: 4,
+              },
+            ],
+          },
+        });
+      }
+      if (url.includes("/care-team/messages?targetUserId=102")) {
+        return route.fulfill({
+          json: {
+            success: true,
+            data: [
+              {
+                id: 91,
+                patientUserId: 102,
+                clinicianUserId: 404,
+                senderUserId: 102,
+                senderName: "Meera Joshi",
+                senderRole: "PATIENT",
+                recipientUserId: 404,
+                content: "Doctor, my fasting sugar was 138 mg/dL this morning.",
+                isRead: false,
+                sentAt: "2026-12-08T10:15:00",
+              },
+            ],
+          },
+        });
+      }
+      if (url.endsWith("/care-team/messages") && method === "POST") {
+        const body = route.request().postDataJSON();
+        return route.fulfill({
+          json: {
+            success: true,
+            data: {
+              id: 92,
+              patientUserId: 102,
+              clinicianUserId: 404,
+              senderUserId: 404,
+              senderName: "Dr. Rajesh Rao",
+              senderRole: "DOCTOR",
+              recipientUserId: body.recipientUserId,
+              content: body.content,
+              isRead: false,
+              sentAt: "2026-12-08T10:18:00",
+            },
+          },
+        });
+      }
+      return route.fulfill({ json: { success: true, data: [] } });
+    });
+
+    await page.goto("/doctor");
+    await expect(page.getByTestId("doctor-patient-inbox")).toBeVisible();
+    await expect(page.getByText(/2 Unread/i).first()).toBeVisible();
+    await expect(page.getByText(/fasting sugar was 138 mg\/dL/i).first()).toBeVisible();
+
+    await page.getByRole("link", { name: /Reply Now/i }).first().click();
+    await expect(page).toHaveURL(/\/doctor\/care-team\?patientId=102/);
+    await expect(page.getByTestId("careteam-inbox-list")).toBeVisible();
+    await expect(page.getByText(/Doctor, my fasting sugar was 138 mg\/dL this morning\./i).first()).toBeVisible();
+    await expect(page.getByText(/Doctor, my fasting sugar was 138 mg\/dL this morning\./i).last()).toBeVisible();
+
+    await page.getByPlaceholder("Write a clinical follow-up message...").fill("Reduce refined carbs and recheck tomorrow.");
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(page.getByText(/Reduce refined carbs and recheck tomorrow\./i)).toBeVisible();
+  });
 });
