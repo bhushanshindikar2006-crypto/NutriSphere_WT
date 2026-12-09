@@ -83,12 +83,14 @@ public class MenuService {
         return toResponse(mealRepo.save(meal));
     }
 
+    @Transactional(readOnly = true)
     public List<MealResponse> getMenu(Long hotelUserId) {
         List<HotelMeal> meals = mealRepo.findByHotelUserId(hotelUserId);
         Map<Long, String> catNames = loadCategoryNames(hotelUserId);
         return meals.stream().map(m -> toResponse(m, catNames)).collect(Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
     public List<MealResponse> getAllMenus() {
         List<HotelMeal> availableMeals = mealRepo.findByAvailableTrue();
         if (availableMeals.isEmpty()) {
@@ -114,6 +116,7 @@ public class MenuService {
             .collect(Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
     public MealResponse getById(Long id) {
         return toResponse(mealRepo.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Meal", id)));

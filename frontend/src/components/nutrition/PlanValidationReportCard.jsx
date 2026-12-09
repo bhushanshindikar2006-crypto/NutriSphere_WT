@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ShieldCheck, AlertTriangle, CheckCircle2, Cpu, BookOpen, ChevronDown, ChevronUp } from "lucide-react";
 
-export function GenerationSourceBadge({ source, model }) {
+export function GenerationSourceBadge({ source }) {
   const isAi = source === "AI";
   return (
     <span
@@ -20,7 +20,6 @@ export function GenerationSourceBadge({ source, model }) {
     >
       {isAi ? <Cpu size={13} /> : <BookOpen size={13} />}
       {isAi ? "AI Generated" : "Rule-Based Catalog"}
-      {model ? ` (${model})` : ""}
     </span>
   );
 }

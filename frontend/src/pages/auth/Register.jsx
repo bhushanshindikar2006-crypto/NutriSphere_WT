@@ -94,7 +94,11 @@ export default function Register() {
       }
     } catch (err) {
       console.error("Registration error", err);
-      setError(err.response?.data?.message || "Failed to complete registration. Please check credentials.");
+      const data = err.response?.data;
+      const details = Array.isArray(data?.details) && data.details.length > 0
+        ? data.details.join(" • ")
+        : "";
+      setError(details || data?.message || "Failed to complete registration. Please check credentials.");
     } finally {
       setIsLoading(false);
     }

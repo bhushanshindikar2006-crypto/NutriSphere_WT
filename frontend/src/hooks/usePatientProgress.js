@@ -110,7 +110,8 @@ export default function usePatientProgress() {
       setAnalytics(data);
     } catch (err) {
       console.error("Failed to load progress analytics", err);
-      setError("Unable to retrieve progress telemetry. Please check your connection and try again.");
+      const detail = err.response?.data?.message || (err.response?.status ? `HTTP ${err.response.status}` : err.message);
+      setError(detail ? `Unable to retrieve progress telemetry (${detail}).` : "Unable to retrieve progress telemetry. Please check your connection and try again.");
     } finally {
       setLoading(false);
       setRefreshing(false);

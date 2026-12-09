@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import { AuthContext } from "../../context/AuthContext";
 import { Heart, Plus, Trash2 } from "lucide-react";
 import api from "../../services/api";
+import { foodService } from "../../services/foodService";
 import FoodSearch from "../../components/nutrition/FoodSearch";
 import FoodCard from "../../components/nutrition/FoodCard";
 
@@ -11,6 +12,8 @@ export default function FoodDatabase() {
   const isAdmin = user?.role === "ADMIN";
 
   const [selectedFood, setSelectedFood] = useState(null);
+  const [catalog, setCatalog] = useState([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
   const [favorites, setFavorites] = useState([]);
   const [showAddForm, setShowAddForm] = useState(false);
   const [feedback, setFeedback] = useState("");
@@ -31,8 +34,21 @@ export default function FoodDatabase() {
     api.get("/food/favorites").then((res) => setFavorites(res.data?.data || [])).catch(() => {});
   };
 
+  const loadCatalog = () => {
+    setCatalogLoading(true);
+    foodService.searchFoods("", undefined, 0, 50)
+      .then((res) => {
+        const raw = res.data?.data || res.data;
+        const list = Array.isArray(raw) ? raw : (raw?.content || []);
+        setCatalog(list);
+      })
+      .catch(() => setCatalog([]))
+      .finally(() => setCatalogLoading(false));
+  };
+
   useEffect(() => {
     loadFavorites();
+    loadCatalog();
   }, []);
 
   const handleToggleFavorite = async (food) => {
@@ -70,6 +86,7 @@ export default function FoodDatabase() {
       setShowAddForm(false);
       setForm({ name: "", category: "Grains", caloriesPer100g: "", proteinG: "", carbsG: "", fatG: "", fiberG: "", source: "IFCT_2017", sourceVersion: "IFCT-2017-v1" });
       setFeedback("Food item added to catalog.");
+      loadCatalog();
     } catch (err) {
       setErrorMsg(err.response?.data?.message || "Failed to add food item to catalog.");
     }
@@ -81,6 +98,7 @@ export default function FoodDatabase() {
       await api.delete(`/food/${foodId}`);
       setSelectedFood(null);
       setFeedback("Food item deactivated from active catalog.");
+      loadCatalog();
     } catch (err) {
       setErrorMsg(err.response?.data?.message || "Failed to deactivate food item.");
     }
@@ -189,6 +207,21 @@ export default function FoodDatabase() {
           </div>
         </div>
       )}
+
+      <div>
+        <h4 style={{ margin: "0 0 0.85rem 0" }}>
+          Food Catalog ({catalogLoading ? "Loading..." : `${catalog.length} items`})
+        </h4>
+        {!catalogLoading && catalog.length === 0 ? (
+          <div className="ns-card text-muted">No food items found in the catalog.</div>
+        ) : (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "1rem" }}>
+            {catalog.map((f) => (
+              <FoodCard key={f.id} food={f} onSelect={setSelectedFood} showAddButton={false} />
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

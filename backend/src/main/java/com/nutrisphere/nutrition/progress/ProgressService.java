@@ -559,8 +559,8 @@ public class ProgressService {
         double avgDailyWat = daysWithWaterData > 0 ? sumActualWater / daysWithWaterData : 0.0;
 
         Double overallAdherence = elapsedScheduledAcrossPeriod > 0
-                ? round1(((double) elapsedEatenAcrossPeriod / elapsedScheduledAcrossPeriod) * 100.0)
-                : (daysWithNutritionData > 0 ? 0.0 : null);
+                ? Double.valueOf(round1(((double) elapsedEatenAcrossPeriod / elapsedScheduledAcrossPeriod) * 100.0))
+                : (daysWithNutritionData > 0 ? Double.valueOf(0.0) : null);
 
         // 5. Compute Previous Equivalent Period Comparison (Strictly when historical data exists)
         Double avgDailyCalPrev = null;

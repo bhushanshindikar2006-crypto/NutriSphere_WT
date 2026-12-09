@@ -205,6 +205,11 @@ textarea:focus-visible {
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
+  position: sticky;
+  top: 61px;
+  height: calc(100vh - 61px);
+  overflow-y: auto;
+  align-self: flex-start;
   transition: transform 0.2s ease;
 }
 

@@ -64,7 +64,7 @@ export default function DietPlanActionModals({ todayStr, handleGenerate30DayPlan
                   value={genMode}
                   onChange={(e) => setGenMode(e.target.value)}
                 >
-                  <option value="AI">AI Personalized 30-Day Engine (3-Day Batched, OpenAI Key Required)</option>
+                  <option value="AI">AI Personalized 30-Day Engine (3-Day Batched)</option>
                   <option value="RULE_BASED">Rule-Based ICMR-NIN Clinical Catalog Engine</option>
                 </select>
                 <span style={{ fontSize: "0.74rem", color: "var(--text-muted)", marginTop: "0.25rem", display: "block" }}>

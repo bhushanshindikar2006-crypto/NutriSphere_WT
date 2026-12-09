@@ -295,8 +295,8 @@ export default function ProgressHeaderAndKpis({
               </span>
             </div>
             {/* Tier 2: Main Value */}
-            <div style={{ height: "2.25rem", display: "flex", alignItems: "baseline" }}>
-              <span style={{ fontSize: "0.98rem", fontWeight: 700, color: "var(--text-main)", lineHeight: 1.25 }}>
+            <div style={{ minHeight: "2.25rem", display: "flex", alignItems: "flex-start" }}>
+              <span style={{ fontSize: "0.84rem", fontWeight: 700, color: "var(--text-main)", lineHeight: 1.35, wordBreak: "break-word" }}>
                 {analytics?.activitySummary || "Active protocol"}
               </span>
             </div>

@@ -8,6 +8,7 @@ const NutritionTargets = lazy(() => import("../pages/patient/NutritionTargets"))
 const HealthRecords = lazy(() => import("../pages/patient/HealthRecords"));
 const Progress = lazy(() => import("../pages/patient/Progress"));
 const WaterLogging = lazy(() => import("../pages/patient/WaterLogging"));
+const FoodAndWaterLogging = lazy(() => import("../pages/patient/FoodAndWaterLogging"));
 const MealDetails = lazy(() => import("../pages/patient/MealDetails"));
 const DigitalTwin = lazy(() => import("../pages/patient/DigitalTwin"));
 const FoodAlternatives = lazy(() => import("../pages/patient/FoodAlternatives"));
@@ -40,7 +41,7 @@ export default function PatientRoutes() {
         <Route path="/diet-plan" element={<DietPlan />} />
         <Route path="/my-diet-plan" element={<Navigate to="../diet-plan" replace />} />
         <Route path="/log-food" element={<Navigate to="../diet-plan" replace />} />
-        <Route path="/food-logging" element={<Navigate to="../diet-plan" replace />} />
+        <Route path="/food-logging" element={<FoodAndWaterLogging />} />
         <Route path="/barriers" element={<Navigate to="../diet-plan" replace />} />
         <Route path="/meal-deviation" element={<Navigate to="../diet-plan" replace />} />
         <Route path="/meals/:id" element={<MealDetails />} />

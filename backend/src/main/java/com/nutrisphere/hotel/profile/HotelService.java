@@ -10,6 +10,7 @@ public class HotelService {
     private final HotelRepository hotelRepo;
     private final UserRepository userRepo;
 
+    @Transactional(readOnly = true)
     public HotelProfileResponse getProfile(Long userId) {
         HotelProfile p = hotelRepo.findByUserId(userId).orElseGet(() -> {
             var user = userRepo.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User", userId));
@@ -43,6 +44,7 @@ public class HotelService {
     }
 
     /** Admin-approved, active partner kitchens with ACTIVE accounts visible to patients. */
+    @Transactional(readOnly = true)
     public java.util.List<HotelProfileResponse> listApprovedKitchens() {
         return hotelRepo.findByVerificationStatus("APPROVED").stream()
             .filter(h -> h.isActive() && h.getUser() != null && h.getUser().getStatus() == com.nutrisphere.common.enums.Status.ACTIVE)
@@ -50,6 +52,7 @@ public class HotelService {
             .collect(java.util.stream.Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
     public HotelProfileResponse getApprovedKitchen(Long hotelUserId) {
         HotelProfile p = hotelRepo.findByUserId(hotelUserId)
             .filter(h -> h.isActive() && "APPROVED".equals(h.getVerificationStatus())

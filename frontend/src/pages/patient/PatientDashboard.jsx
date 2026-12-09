@@ -105,7 +105,7 @@ export default function PatientDashboard() {
               <Flame size={14} /> {streak.currentStreakDays || 0} {t("patient.streakDays")}
             </span>
           )}
-          <Link to="/patient/diet-plan" className="btn btn-primary">
+          <Link to="/patient/food-logging" className="btn btn-primary">
             <PlusCircle size={17} /> Log Food &amp; Water
           </Link>
           <Link to="/patient/nutrition-targets" className="btn btn-outline">

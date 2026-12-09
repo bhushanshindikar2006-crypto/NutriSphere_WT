@@ -339,7 +339,7 @@ export default function MainLayout() {
 
       <div className="ns-body-layout">
         <aside className={`ns-sidebar ${sidebarOpen ? "is-open" : ""}`} aria-label="Workspace Navigation">
-          <div style={{ flex: 1 }}>
+          <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
             <div style={{ padding: "0 0.75rem 0.65rem", fontSize: "0.72rem", fontWeight: 700, color: "var(--ns-text-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
               {isHotelUser ? "Hotel Kitchen Portal" : `${user?.role || ""} Workspace`}
             </div>
@@ -363,7 +363,7 @@ export default function MainLayout() {
           </div>
 
           {isPatientUser && (
-            <div style={{ marginTop: "1rem", paddingTop: "1rem", borderTop: "1px dashed var(--ns-border)" }}>
+            <div style={{ flexShrink: 0, marginTop: "0.75rem", paddingTop: "0.85rem", borderTop: "1px dashed var(--ns-border)" }}>
               <Link
                 to="/patient/hotel/menu"
                 className={`ns-nav-link ${isPatientInHotel ? "is-active" : ""}`}

@@ -161,13 +161,15 @@ export function useClinicalPlanReview({ patientParamId, directPlanId, initialOpe
     }
   }, []);
 
-  const fetchMealsForDate = useCallback(async (patientId, date) => {
+  const fetchMealsForDate = useCallback(async (patientId, date, planIdOverride = null) => {
     if (!patientId || !date) return;
     setLoadingMeals(true);
     try {
+      const targetPlanId = planIdOverride || directPlanId || activePlan?.id;
+      const planParam = targetPlanId ? `&planId=${targetPlanId}` : "";
       const [mealsRes, reviewRes] = await Promise.allSettled([
-        api.get(`/nutrition/diet-plans/date/${date}?patientUserId=${patientId}`),
-        api.get(`/nutrition/diet-plans/daily-review/${date}?patientUserId=${patientId}`),
+        api.get(`/nutrition/diet-plans/date/${date}?patientUserId=${patientId}${planParam}`),
+        api.get(`/nutrition/diet-plans/daily-review/${date}?patientUserId=${patientId}${planParam}`),
       ]);
       setDateMeals(mealsRes.status === "fulfilled" && Array.isArray(mealsRes.value.data?.data || mealsRes.value.data)
         ? (mealsRes.value.data?.data || mealsRes.value.data)
@@ -241,7 +243,7 @@ export function useClinicalPlanReview({ patientParamId, directPlanId, initialOpe
     if (effectivePatientId && selectedDate) {
       fetchMealsForDate(effectivePatientId, selectedDate);
     }
-  }, [effectivePatientId, selectedDate, fetchMealsForDate]);
+  }, [effectivePatientId, selectedDate, activePlan?.id, fetchMealsForDate]);
 
   const handlePrevMonth = () => {
     if (viewMonth === 1) {

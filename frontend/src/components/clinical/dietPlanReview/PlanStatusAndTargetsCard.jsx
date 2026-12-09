@@ -92,31 +92,44 @@ export default function PlanStatusAndTargetsCard({ activePlan, planVersions, nut
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem", minWidth: "320px" }}>
-            <div style={{ background: "var(--ns-surface-alt)", border: "1px solid var(--ns-border)", borderRadius: "10px", padding: "0.75rem 1rem", display: "flex", flexDirection: "column", gap: "0.25rem" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Doctor Review</span>
-                <span style={{ fontSize: "0.72rem", fontWeight: 700, color: activePlan?.doctorReviewStatus === "APPROVED" ? "#15803d" : activePlan?.doctorReviewStatus === "CHANGES_REQUESTED" ? "#c2410c" : "#64748b" }}>
-                  {activePlan?.doctorReviewStatus || "Pending"}
-                </span>
-              </div>
-              <div style={{ fontSize: "0.78rem", color: "var(--text-main)", fontWeight: 500 }}>
-                {activePlan?.doctorNotes ? <span style={{ fontStyle: "italic" }}>"{activePlan.doctorNotes.slice(0, 90)}..."</span> : <span style={{ color: "var(--text-muted)" }}>Awaiting physician review</span>}
-              </div>
-            </div>
+          {(() => {
+            const docApprovedOnly = isApproved && activePlan?.doctorReviewStatus === "APPROVED" && !activePlan?.dietitianReviewStatus;
+            const dietApprovedOnly = isApproved && activePlan?.dietitianReviewStatus === "APPROVED" && !activePlan?.doctorReviewStatus;
+            const showDoctorCard = !dietApprovedOnly;
+            const showDietitianCard = !docApprovedOnly;
+            const cols = showDoctorCard && showDietitianCard ? "1fr 1fr" : "1fr";
+            return (
+              <div style={{ display: "grid", gridTemplateColumns: cols, gap: "1rem", minWidth: showDoctorCard && showDietitianCard ? "320px" : "240px" }}>
+                {showDoctorCard && (
+                  <div style={{ background: "var(--ns-surface-alt)", border: "1px solid var(--ns-border)", borderRadius: "10px", padding: "0.75rem 1rem", display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Doctor Review</span>
+                      <span style={{ fontSize: "0.72rem", fontWeight: 700, color: activePlan?.doctorReviewStatus === "APPROVED" ? "#15803d" : activePlan?.doctorReviewStatus === "CHANGES_REQUESTED" ? "#c2410c" : "#64748b" }}>
+                        {activePlan?.doctorReviewStatus || "Pending"}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: "0.78rem", color: "var(--text-main)", fontWeight: 500 }}>
+                      {activePlan?.doctorNotes ? <span style={{ fontStyle: "italic" }}>"{activePlan.doctorNotes.slice(0, 90)}..."</span> : <span style={{ color: "var(--text-muted)" }}>Awaiting physician review</span>}
+                    </div>
+                  </div>
+                )}
 
-            <div style={{ background: "var(--ns-surface-alt)", border: "1px solid var(--ns-border)", borderRadius: "10px", padding: "0.75rem 1rem", display: "flex", flexDirection: "column", gap: "0.25rem" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Dietitian Review</span>
-                <span style={{ fontSize: "0.72rem", fontWeight: 700, color: activePlan?.dietitianReviewStatus === "APPROVED" ? "#15803d" : activePlan?.dietitianReviewStatus === "CHANGES_REQUESTED" ? "#c2410c" : "#64748b" }}>
-                  {activePlan?.dietitianReviewStatus || "Pending"}
-                </span>
+                {showDietitianCard && (
+                  <div style={{ background: "var(--ns-surface-alt)", border: "1px solid var(--ns-border)", borderRadius: "10px", padding: "0.75rem 1rem", display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Dietitian Review</span>
+                      <span style={{ fontSize: "0.72rem", fontWeight: 700, color: activePlan?.dietitianReviewStatus === "APPROVED" ? "#15803d" : activePlan?.dietitianReviewStatus === "CHANGES_REQUESTED" ? "#c2410c" : "#64748b" }}>
+                        {activePlan?.dietitianReviewStatus || "Pending"}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: "0.78rem", color: "var(--text-main)", fontWeight: 500 }}>
+                      {activePlan?.dietitianNotes ? <span style={{ fontStyle: "italic" }}>"{activePlan.dietitianNotes.slice(0, 90)}..."</span> : <span style={{ color: "var(--text-muted)" }}>Awaiting dietitian review</span>}
+                    </div>
+                  </div>
+                )}
               </div>
-              <div style={{ fontSize: "0.78rem", color: "var(--text-main)", fontWeight: 500 }}>
-                {activePlan?.dietitianNotes ? <span style={{ fontStyle: "italic" }}>"{activePlan.dietitianNotes.slice(0, 90)}..."</span> : <span style={{ color: "var(--text-muted)" }}>Awaiting dietitian review</span>}
-              </div>
-            </div>
-          </div>
+            );
+          })()}
         </div>
 
         <PlanValidationReportCard report={activePlan?.validationReport} generationSource={activePlan?.generationSource} />

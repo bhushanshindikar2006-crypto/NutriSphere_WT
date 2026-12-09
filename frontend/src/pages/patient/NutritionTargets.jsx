@@ -149,7 +149,7 @@ export default function NutritionTargets() {
                 value={state.planMode || "AI"}
                 onChange={(e) => state.setPlanMode?.(e.target.value)}
               >
-                <option value="AI">AI Personalized 30-Day Engine (Requires OpenAI Key)</option>
+                <option value="AI">AI Personalized 30-Day Engine</option>
                 <option value="RULE_BASED">Rule-Based ICMR-NIN Clinical Catalog Engine</option>
               </select>
             </div>

@@ -1539,7 +1539,15 @@ public class DietPlanService {
             }
         }
 
-        List<Long> monthMealIds = monthMeals.stream().map(DietPlanMeal::getId).filter(Objects::nonNull).toList();
+        List<DietPlanMeal> templateMeals = Collections.emptyList();
+        if (dateMealMap.isEmpty()) {
+            templateMeals = mealRepo.findByDietPlanIdOrderBySortOrder(plan.getId()).stream()
+                .filter(m -> m.getPlanDate() == null)
+                .toList();
+        }
+
+        List<Long> monthMealIds = (monthMeals.isEmpty() ? templateMeals : monthMeals).stream()
+            .map(DietPlanMeal::getId).filter(Objects::nonNull).toList();
         Map<Long, List<MealItem>> monthItemsByMealId = monthMealIds.isEmpty()
             ? Collections.emptyMap()
             : itemRepo.findByDietPlanMealIdIn(monthMealIds).stream()
@@ -1548,6 +1556,11 @@ public class DietPlanService {
         LocalDate cur = startOfMonth;
         while (!cur.isAfter(endOfMonth)) {
             List<DietPlanMeal> dMeals = dateMealMap.getOrDefault(cur, Collections.emptyList());
+            if (dMeals.isEmpty() && !templateMeals.isEmpty()
+                    && (plan.getStartDate() == null || !cur.isBefore(plan.getStartDate()))
+                    && (plan.getEndDate() == null || !cur.isAfter(plan.getEndDate()))) {
+                dMeals = templateMeals;
+            }
             boolean hasPlanForDay = !dMeals.isEmpty();
 
             int mealCount = dMeals.size();
@@ -1635,6 +1648,13 @@ public class DietPlanService {
 
         DietPlan plan = optPlan.get();
         List<DietPlanMeal> meals = mealRepo.findByDietPlanIdAndPlanDateOrderBySortOrder(plan.getId(), date);
+        if (meals.isEmpty()
+                && (plan.getStartDate() == null || !date.isBefore(plan.getStartDate()))
+                && (plan.getEndDate() == null || !date.isAfter(plan.getEndDate()))) {
+            meals = mealRepo.findByDietPlanIdOrderBySortOrder(plan.getId()).stream()
+                .filter(m -> m.getPlanDate() == null)
+                .toList();
+        }
         return toMealResponseList(meals);
     }
 
@@ -2504,10 +2524,13 @@ public class DietPlanService {
         if (req.getMeals() != null && !req.getMeals().isEmpty()) {
             int order = 1;
             for (DietPlanRequest.MealItemDto m : req.getMeals()) {
+                String mealTitle = m.getMealName() != null && !m.getMealName().isBlank()
+                    ? m.getMealName()
+                    : (m.getDescription() != null && !m.getDescription().isBlank() ? m.getDescription() : m.getMealType());
                 DietPlanMeal meal = DietPlanMeal.builder()
                     .dietPlan(plan)
                     .mealType(m.getMealType() != null ? m.getMealType() : "MEAL")
-                    .mealName(m.getMealName() != null ? m.getMealName() : m.getMealType())
+                    .mealName(mealTitle)
                     .scheduledTime(m.getTime())
                     .sortOrder(order++)
                     .notes(m.getDescription())
@@ -2517,7 +2540,7 @@ public class DietPlanService {
 
                 MealItem item = MealItem.builder()
                     .dietPlanMeal(meal)
-                    .foodName(m.getDescription() != null ? m.getDescription() : m.getMealType() + " nutrition portion")
+                    .foodName(m.getDescription() != null && !m.getDescription().isBlank() ? m.getDescription() : m.getMealType() + " nutrition portion")
                     .calories(m.getTargetCalories() != null ? m.getTargetCalories() : 400.0)
                     .quantityG(150.0)
                     .servingDescription("1 serving")
