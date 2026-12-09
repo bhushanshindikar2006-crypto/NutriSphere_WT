@@ -9,10 +9,10 @@ import org.springframework.context.annotation.Configuration;
 @Data
 public class AIProviderConfig {
     private boolean enabled = true;
-    private String provider = "openai";
+    private String provider = "gemini";
     private String apiKey = "";
-    private String model = "gpt-4o-mini";
-    private String baseUrl = "https://api.openai.com/v1";
+    private String model = "gemini-2.5-flash";
+    private String baseUrl = "https://generativelanguage.googleapis.com/v1beta/openai";
     private double temperature = 0.3;
     private int maxTokens = 6000;
 
